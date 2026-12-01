@@ -5,7 +5,7 @@ import { createServer } from 'vite'
 import { readFile } from 'node:fs/promises'
 import { createWorker, PSM } from 'tesseract.js'
 import { getReliableOcrLines, parseBillStatement, parseDebtStatement, parsePaymentPlanScan } from './statementData.js'
-import { electricScooterMarkerOcrData, homeDepotOcrData, loveseatActivityLines, onePayCheckoutOcrData } from './statementOcrFixture.js'
+import { electricScooterMarkerOcrData, homeDepotOcrData, loveseatActivityLines, onePayCheckoutOcrData, onePaySegmentedCheckoutOcrData } from './statementOcrFixture.js'
 import { createDebtPayment, loadDebts, saveDebts, synchronizeDebtBills } from './debtData.js'
 import { createPayInFourSchedule, createPaymentPlan, createRecurringSchedule, getDebtInstallmentProgress, getInstallmentStatus, scheduleFromForm } from './debtSchedule.js'
 import { createBackupSnapshot, parseBackup, restoreBackup } from './backupData.js'
@@ -344,7 +344,7 @@ test('real Wayfair image OCR populates all Add Payment Plan amounts, survives re
     const values = [...form.querySelectorAll('input[aria-label^="Installment"][aria-label$="amount"]')].map(input => input.value)
     assert.deepEqual(values, amounts)
     assert.equal(values.reduce((sum, value) => sum + Math.round(Number(value) * 100), 0), 20616)
-    assert.equal(form.querySelector('[aria-label="Current balance · amount still owed"]').value, '206.16')
+    assert.equal(form.querySelector('[aria-label="Balance Owing"]').value, '206.16')
   }
   assert.equal(form.querySelector('[aria-label="Debt name"]').value, 'Wayfair')
   assertRows()
@@ -384,7 +384,7 @@ test('activity timeline OCR scan fills the payment plan form and saves exact sca
   await chooseStatementFile(container, 'Statement image')
   const form = container.querySelector('form')
   assert.equal(form.querySelector('[aria-label="Debt name"]').value, 'Electric Scooter')
-  assert.equal(form.querySelector('[aria-label="Current balance · amount still owed"]').value, '628.98')
+  assert.equal(form.querySelector('[aria-label="Balance Owing"]').value, '628.98')
   assert.equal(form.querySelector('[aria-label="Number of payments"]').value, '12')
   assert.equal(form.querySelector('[aria-label="First payment date"]').value, dates[0])
   assert.equal(form.querySelector('[aria-label="Generated schedule frequency"]').value, 'monthly')
@@ -431,7 +431,7 @@ test('Loveseat scan reviews all six statuses, saves history without transactions
   await chooseStatementFile(container, 'Statement image')
   let form = container.querySelector('[aria-label="Add payment plan form"] form')
   assert.ok(form)
-  assert.equal(form.querySelector('[aria-label="Current balance · amount still owed"]').value, '197.38')
+  assert.equal(form.querySelector('[aria-label="Balance Owing"]').value, '197.38')
   assert.equal(form.querySelector('[aria-label="Number of payments"]').value, '6')
   assert.equal(form.querySelector('[aria-label="First payment date"]').value, expected[0][0])
   const summaries = [...form.querySelectorAll('details > summary')].filter(row => row.textContent.startsWith('Installment '))
@@ -710,7 +710,7 @@ test('manual payment plans generate immediately and save using only the required
   assert.equal(form.querySelector('[aria-label="Number of payments"]').value, '4')
   await changeValue(form.querySelector('[aria-label="Debt name"]'), 'Example Store')
   await changeValue(form.querySelector('[aria-label="Purchase Category"]'), 'Shopping')
-  await changeValue(form.querySelector('[aria-label="Current balance · amount still owed"]'), '188.28')
+  await changeValue(form.querySelector('[aria-label="Balance Owing"]'), '188.28')
   await changeValue(form.querySelector('[aria-label="First payment date"]'), '2026-11-20')
   assert.deepEqual([...form.querySelectorAll('input[aria-label^="Installment"][type="date"]')].map(input => input.value),
     ['2026-11-20', '2026-12-04', '2026-12-18', '2027-01-01'])
@@ -728,6 +728,59 @@ test('manual payment plans generate immediately and save using only the required
   assert.equal(loadDebts()[0].currentBalance, 188.28)
   assert.equal(loadDebts()[0].paymentSchedule.installments.length, 4)
   assert.deepEqual(readAccountData(), before)
+})
+
+test('editing a partially paid plan keeps its verified balance, legacy totals, linked history and backup', async () => {
+  saveDebts([{
+    id: 7, name: 'Verified plan', provider: 'Example Finance', type: 'Other',
+    startingBalance: 100, currentBalance: 67.42, interestRate: 0, minimumPayment: 30,
+    accountId: 1, paymentHistory: [],
+    statementDetails: { purchaseAmount: 100, totalRepayment: 110, totalInterest: 10 },
+    paymentSchedule: createPaymentPlan([
+      { dueDate: '2027-01-18', amount: 20, paid: true },
+      { dueDate: '2027-02-18', amount: 30 },
+      { dueDate: '2027-03-18', amount: 50 }
+    ])
+  }])
+  synchronizeDebtBills()
+  createDebtPayment(7, 'verified-payment', { total: 30, principal: 30, date: '2027-02-17', accountId: 1 })
+  const before = loadDebts()[0]
+  const accounts = readAccountData()
+  const container = await render(Debt)
+  await click(container.querySelector('[aria-label="Debt row: Verified plan"]'))
+  await click(button(container, 'Edit Debt'))
+  let form = container.querySelector('form')
+  assert.equal(form.querySelector('[aria-label="Balance Owing"]').value, '37.42')
+  assert.equal(form.querySelector('[aria-label="Plan provider"]').value, 'Example Finance')
+  assert.equal(form.querySelector('[aria-label="Total interest"]').value, '10')
+  for (const label of ['Purchase amount', 'Total repayment', 'Current balance · amount still owed', 'Starting balance · original amount borrowed or owed']) {
+    assert.equal(form.querySelector(`[aria-label="${label}"]`), null)
+  }
+  assert.ok(button(form, 'Use unpaid installment balance ($50.00)'))
+  assert.equal(form.querySelector('[aria-label="Installment 2 status"]').disabled, true)
+  await submit(form)
+  assert.equal(container.querySelector('form'), null)
+  let saved = loadDebts()[0]
+  assert.equal(saved.currentBalance, before.currentBalance)
+  assert.equal(saved.startingBalance, before.startingBalance)
+  assert.deepEqual(saved.statementDetails, before.statementDetails)
+  assert.deepEqual(saved.paymentHistory, before.paymentHistory)
+  assert.deepEqual(saved.paymentSchedule, before.paymentSchedule)
+  await click(container.querySelector('[aria-label="Debt row: Verified plan"]'))
+  await click(button(container, 'Edit Debt'))
+  form = container.querySelector('form')
+  await changeValue(form.querySelector('[aria-label="Balance Owing"]'), '40.17')
+  await changeValue(form.querySelector('[aria-label="Installment 3 amount"]'), '55')
+  assert.equal(form.querySelector('[aria-label="Balance Owing"]').value, '40.17')
+  assert.ok(button(form, 'Use unpaid installment balance ($55.00)'))
+  await submit(form)
+  saved = loadDebts()[0]
+  assert.equal(saved.currentBalance, 40.17)
+  assert.deepEqual(saved.paymentHistory, before.paymentHistory)
+  assert.deepEqual(readAccountData(), accounts)
+  const backup = parseBackup(JSON.stringify(createBackupSnapshot(browser.localStorage)), browser.localStorage).backup
+  await act(async () => restoreBackup(backup, browser.localStorage))
+  assert.deepEqual(loadDebts()[0], saved)
 })
 
 test('partial scanned schedules are preserved when plan inputs change', async () => {
@@ -748,7 +801,7 @@ test('partial scanned schedules are preserved when plan inputs change', async ()
   await submit(form)
   assert.ok(form.querySelector('[role="alert"]'))
   assert.equal(loadDebts().length, 0)
-  await changeValue(form.querySelector('[aria-label="Current balance · amount still owed"]'), '110.03')
+  await changeValue(form.querySelector('[aria-label="Balance Owing"]'), '110.03')
   assert.equal(form.querySelector('[aria-label="Installment 1 amount"]').value, '30')
   assert.equal(form.querySelector('[aria-label="Installment 2 amount"]').value, '')
   assert.equal(loadDebts().length, 0)
@@ -2517,7 +2570,7 @@ test('touch pointerup selects before a delayed click after blur', async () => {
   assert.equal(input.getAttribute('aria-expanded'), 'false')
 })
 
-test('real horizontal yearless image upload preserves dates and fills all six after year-only confirmation', { timeout: 30000 }, async () => {
+test('replica horizontal yearless image upload fills six payments and calculates balance after year-only confirmation', { timeout: 30000 }, async () => {
   saveDebts([{
     id: 7, name: 'Existing plan', type: 'Other', startingBalance: 50, currentBalance: 50,
     interestRate: 0, minimumPayment: 25, paymentHistory: [],
@@ -2562,6 +2615,12 @@ test('real horizontal yearless image upload preserves dates and fills all six af
   await changeValue(form.querySelector('[aria-label="Year of first payment"]'), '2026')
   assert.equal(form.querySelector('[aria-label="First payment date"]').value, dates[0])
   assert.deepEqual(installmentValues('date'), dates)
+  assert.equal(form.querySelector('[aria-label="Balance Owing"]').value, '639.31')
+  assert.ok([...form.querySelectorAll('.payment-plan-row')].every(row => !row.open))
+  assert.ok([...form.querySelectorAll('select[aria-label$="status"]')].every(select => select.value === 'due'))
+  for (const label of ['Purchase amount', 'Total repayment', 'Current balance · amount still owed']) {
+    assert.equal(form.querySelector(`[aria-label="${label}"]`), null)
+  }
   await changeValue(form.querySelector('[aria-label="Debt name"]'), 'OnePay reviewed')
   await act(async () => {
     window.dispatchEvent(new browser.Event('pageshow'))
@@ -2571,10 +2630,11 @@ test('real horizontal yearless image upload preserves dates and fills all six af
   assert.deepEqual(installmentValues('amount'), amounts)
   const unchanged = createBackupSnapshot(browser.localStorage)
   assert.deepEqual(unchanged.data, before.data)
-  await changeValue(form.querySelector('[aria-label="Current balance · amount still owed"]'), '639.31')
   await submit(form)
   const saved = loadDebts().find(debt => debt.name === 'OnePay reviewed')
   assert.ok(saved)
+  assert.equal(saved.currentBalance, 639.31)
+  assert.deepEqual(saved.paymentHistory, [])
   assert.deepEqual(saved.paymentSchedule.installments.map(row => [row.dueDate, row.amount]),
     dates.map((date, index) => [date, Number(amounts[index])]))
   const backup = parseBackup(JSON.stringify(createBackupSnapshot(browser.localStorage)), browser.localStorage).backup
@@ -2598,19 +2658,48 @@ test('explicit next-payment year reaches all six horizontal timeline dates in Re
   assert.doesNotMatch(form.textContent, /Missing date|confirm.*year/i)
 })
 
-test('checkout scan hands exact installments and independent totals to the editable plan form', async () => {
+test('rescanning an editable plan carries date hints through suggestion review without resetting its saved balance', async () => {
+  saveDebts([{
+    id: 7, name: 'Editable plan', type: 'Other', startingBalance: 20, currentBalance: 20,
+    interestRate: 0, minimumPayment: 10, paymentHistory: [],
+    paymentSchedule: createPaymentPlan([
+      { dueDate: '2027-01-18', amount: 10 }, { dueDate: '2027-02-18', amount: 10 }
+    ])
+  }])
   const container = await render(() => React.createElement(Debt, { statementExtractor: async () =>
-    parsePaymentPlanScan(getReliableOcrLines(onePayCheckoutOcrData, { paymentPlan: true })) }))
+    parsePaymentPlanScan(getReliableOcrLines(onePaySegmentedCheckoutOcrData, { paymentPlan: true })) }))
+  const before = createBackupSnapshot(browser.localStorage)
+  await click(container.querySelector('[aria-label="Debt row: Editable plan"]'))
+  await click(button(container, 'Edit Debt'))
+  const form = container.querySelector('form')
+  await click(button(form, 'Scan / Upload Statement'))
+  await chooseStatementFile(form, 'Statement image')
+  await click(button(form, 'Apply Suggestions to Form'))
+  assert.equal(form.querySelector('[aria-label="Installment 1 date"]').value, 'dec 18')
+  assert.equal(form.querySelector('[aria-label="Generated schedule frequency"]').value, 'monthly')
+  await changeValue(form.querySelector('[aria-label="Year of first payment"]'), '2026')
+  assert.equal(form.querySelector('[aria-label="Installment 1 date"]').value, '2026-12-18')
+  assert.equal(form.querySelector('[aria-label="Installment 6 date"]').value, '2027-05-18')
+  assert.equal(form.querySelector('[aria-label="Installment 6 amount"]').value, '106.56')
+  assert.equal(form.querySelector('[aria-label="Balance Owing"]').value, '20')
+  await click(button(form, 'Use unpaid installment balance ($639.31)'))
+  assert.equal(form.querySelector('[aria-label="Balance Owing"]').value, '639.31')
+  assert.deepEqual(createBackupSnapshot(browser.localStorage).data, before.data)
+})
+
+test('checkout scan keeps legacy totals hidden and calculates one editable balance from unpaid installments', async () => {
+  const container = await render(() => React.createElement(Debt, { statementExtractor: async () =>
+    parsePaymentPlanScan(getReliableOcrLines(onePaySegmentedCheckoutOcrData, { paymentPlan: true })) }))
   const before = browser.localStorage.getItem('money-honey-debts')
   await openPaymentPlan(container, true)
   await chooseStatementFile(container, 'Statement image')
   const form = container.querySelector('[aria-label="Add payment plan form"]')
   assert.equal(form.querySelector('[aria-label="Plan provider"]').value, 'OnePay Later')
-  assert.equal(form.querySelector('[aria-label="Purchase amount"]').value, '581.23')
+  assert.equal(form.querySelector('[aria-label="Purchase amount"]'), null)
   assert.equal(form.querySelector('[aria-label="Total interest"]').value, '58.08')
-  assert.equal(form.querySelector('[aria-label="Total repayment"]').value, '639.31')
+  assert.equal(form.querySelector('[aria-label="Total repayment"]'), null)
   assert.equal(form.querySelector('[aria-label="Plan APR"]').value, '33.49')
-  assert.equal(form.querySelector('[aria-label="Current balance · amount still owed"]').value, '')
+  assert.equal(form.querySelector('[aria-label="Balance Owing"]').value, '')
   assert.equal(form.querySelector('[aria-label="Number of payments"]').value, '6')
   assert.equal(form.querySelector('[aria-label="Generated schedule frequency"]').value, 'monthly')
   assert.equal(form.querySelector('[aria-label="First payment date"]').value, 'dec 18 (year needed)')
@@ -2632,7 +2721,14 @@ test('checkout scan hands exact installments and independent totals to the edita
   assert.equal(form.querySelector('[aria-label="First payment date"]').value, '2026-12-18')
   assert.deepEqual([...form.querySelectorAll('.payment-plan-row')].map(row => row.querySelector('.payment-plan-row-date').textContent.trim()),
     ['2026-12-18', '2027-01-18', '2027-02-18', '2027-03-18', '2027-04-18', '2027-05-18'].map((date, index) => `Installment ${index + 1} · ${date}`))
-  assert.equal(form.querySelector('[aria-label="Current balance · amount still owed"]').value, '')
+  assert.equal(form.querySelector('[aria-label="Balance Owing"]').value, '639.31')
+  await changeValue(form.querySelector('[aria-label="Installment 1 status"]'), 'paid')
+  assert.equal(form.querySelector('[aria-label="Balance Owing"]').value, '532.76')
+  await changeValue(form.querySelector('[aria-label="Balance Owing"]'), '520.25')
+  await changeValue(form.querySelector('[aria-label="Installment 6 amount"]'), '100')
+  assert.equal(form.querySelector('[aria-label="Balance Owing"]').value, '520.25')
+  await click(button(form, 'Use unpaid installment balance ($526.20)'))
+  assert.equal(form.querySelector('[aria-label="Balance Owing"]').value, '526.2')
   assert.doesNotMatch(form.textContent, /some scanned dates have no year/i)
   await changeValue(form.querySelector('[aria-label="Installment 6 date"]'), '2027-05-19')
   await changeValue(form.querySelector('[aria-label="First payment date"]'), '2027-12-18')

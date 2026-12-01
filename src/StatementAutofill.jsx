@@ -8,7 +8,8 @@ export default function StatementAutofill({
   initialOpen = false, onExtract, onManual, onClose, mode = 'debt'
 }) {
   const fields = mode === 'bill' ? BILL_STATEMENT_FIELDS
-    : STATEMENT_FIELDS.filter(field => !['totalInstallments', 'completedInstallments'].includes(field.key))
+    : STATEMENT_FIELDS.filter(field => !['totalInstallments', 'completedInstallments',
+      ...(mode === 'payment plan' ? ['purchaseAmount', 'totalRepayment'] : [])].includes(field.key))
   const extractor = extract ?? (mode === 'bill' ? extractBillStatement : mode === 'payment plan'
     ? (file, options) => extractDebtStatement(file, { ...options, parse: parsePaymentPlanScan })
     : extractDebtStatement)
@@ -21,6 +22,7 @@ export default function StatementAutofill({
   const [applied, setApplied] = useState(0)
   const [installments, setInstallments] = useState(null)
   const [warnings, setWarnings] = useState([])
+  const [scheduleDetails, setScheduleDetails] = useState({})
   const camera = useRef(null)
   const photos = useRef(null)
   const pdf = useRef(null)
@@ -55,6 +57,7 @@ export default function StatementAutofill({
       setSuggestions(result.values)
       setInstallments(result.installments ?? null)
       setWarnings(result.warnings ?? [])
+      setScheduleDetails({ dateHints: result.dateHints, planTerms: result.planTerms })
       setSelected(Object.fromEntries(fields.filter(field => Object.hasOwn(result.values, field.key))
         .map(field => [field.key, true])))
     } catch (failure) {
@@ -103,7 +106,7 @@ export default function StatementAutofill({
       if ((overwritten.length || replacesPlan) && !window.confirm(
         `Replace existing form values for ${[...overwritten.map(field => field.label), ...(replacesPlan ? ['installment schedule'] : [])].join(', ')}? Nothing is saved until you save the ${mode}.`
       )) return
-      onApply(values, { installments, warnings })
+      onApply(values, { installments, warnings, ...scheduleDetails })
       setSuggestions(null)
       setSelected({})
       setError('')

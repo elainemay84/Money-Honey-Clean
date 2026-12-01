@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { getReliableOcrLines, parseBillStatement, parseDebtStatement, parsePaymentPlanScan, resolveScannedMonthlyDates, resolveScannedPaymentYear, validateStatementSuggestions } from './statementData.js'
-import { electricScooterMarkerOcrData, electricScooterOcrData, homeDepotOcrData, loveseatActivityLines, onePayCheckoutOcrData, wayfairColumnOcrData } from './statementOcrFixture.js'
+import { electricScooterMarkerOcrData, electricScooterOcrData, homeDepotOcrData, loveseatActivityLines, onePayCheckoutOcrData, onePaySegmentedCheckoutOcrData, wayfairColumnOcrData } from './statementOcrFixture.js'
 import { flattenStatementBackground, getPdfTextLines, getStatementFileKind, hasPaymentPlanContent, MAX_STATEMENT_BYTES, statementCanvasScale } from './statementExtraction.js'
 import { getInstallmentStatus } from './debtSchedule.js'
 
@@ -38,6 +38,41 @@ test('one explicit monthly installment anchors the yearless first payment across
   const result = parsePaymentPlanScan(['Payment schedule', 'Payment 1 Dec 18 $10.00', 'Payment 2 Jan 18, 2027 $10.00'])
   assert.equal(result.planTerms.firstDate, '2026-12-18')
   assert.equal(result.installments[0].dueDate, '2026-12-18')
+})
+
+test('horizontal OCR pairs fragmented blocks by position, not reading order or currency token count', () => {
+  const result = parsePaymentPlanScan(getReliableOcrLines(onePaySegmentedCheckoutOcrData, { paymentPlan: true }))
+  const expected = parsePaymentPlanScan(getReliableOcrLines(onePayCheckoutOcrData, { paymentPlan: true }))
+  assert.deepEqual(result, expected)
+  const uncertain = structuredClone(onePaySegmentedCheckoutOcrData)
+  uncertain.blocks[3].paragraphs[0].lines[0].words[1].confidence = 45
+  const partial = parsePaymentPlanScan(getReliableOcrLines(uncertain, { paymentPlan: true }))
+  assert.equal(partial.installments.length, 6)
+  assert.deepEqual(partial.dateHints, expected.dateHints)
+  assert.deepEqual(partial.installments.map(row => row.amount), ['106.55', '106.55', '', '106.55', '108.55', '106.56'])
+  const ambiguous = structuredClone(onePaySegmentedCheckoutOcrData)
+  ambiguous.blocks.push(structuredClone(ambiguous.blocks[1]))
+  const unmatched = parsePaymentPlanScan(getReliableOcrLines(ambiguous, { paymentPlan: true }))
+  assert.equal(unmatched.installments, undefined)
+  const duplicateDates = structuredClone(onePaySegmentedCheckoutOcrData)
+  const otherDates = structuredClone(duplicateDates.blocks.slice(-6))
+  for (const block of otherDates) {
+    for (const word of block.paragraphs[0].lines[0].words) {
+      word.bbox.y0 -= 25
+      word.bbox.y1 -= 25
+    }
+  }
+  duplicateDates.blocks.push(...otherDates)
+  assert.equal(parsePaymentPlanScan(getReliableOcrLines(duplicateDates, { paymentPlan: true })).installments, undefined)
+})
+
+test('colon-separated horizontal dates retain the exact visible month/day and amount pairs', () => {
+  const result = parsePaymentPlanScan(['OnePay Later', '6 payments',
+    'Dec 18: $106.55 Jan 18: $106.55 Feb 18: $106.55 Mar 18: $106.55 Apr 18: $106.55 May 18: $106.56'])
+  assert.deepEqual(result.dateHints, ['dec 18', 'jan 18', 'feb 18', 'mar 18', 'apr 18', 'may 18'])
+  assert.equal(result.planTerms.frequency, 'monthly')
+  assert.deepEqual(result.installments.map(row => row.amount), ['106.55', '106.55', '106.55', '106.55', '106.55', '106.56'])
+  assert.ok(result.installments.every(row => !row.paid))
 })
 
 test('horizontal yearless dates use an explicit matching payment date, never an unrelated document year', () => {

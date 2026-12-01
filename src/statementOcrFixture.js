@@ -22,6 +22,24 @@ export const onePayCheckoutOcrData = { blocks: [{ paragraphs: [{ lines: [
   onePayLine('Total with interest $639.31', 290)
 ] }] }] }
 
+// Mobile-sized timeline text can be segmented into individual columns, with amounts read first.
+export const onePaySegmentedCheckoutOcrData = structuredClone(onePayCheckoutOcrData)
+{
+  const lines = onePaySegmentedCheckoutOcrData.blocks[0].paragraphs[0].lines
+  const dates = lines[4].words
+  const amounts = lines[5].words
+  onePaySegmentedCheckoutOcrData.blocks = [
+    { paragraphs: [{ lines: [...lines.slice(0, 4), ...lines.slice(6)] }] },
+    ...amounts.map(word => ({ paragraphs: [{ lines: [{ words: [
+      { ...word, text: '$', bbox: { ...word.bbox, x1: word.bbox.x0 + 8 } },
+      { ...word, text: word.text.slice(1), bbox: { ...word.bbox, x0: word.bbox.x0 + 10 } }
+    ] }] }] })),
+    ...Array.from({ length: 6 }, (_, index) => ({ paragraphs: [{ lines: [{
+      words: dates.slice(index * 2, index * 2 + 2).map(word => ({ ...word, confidence: 55 }))
+    }] }] }))
+  ]
+}
+
 const ocrLines = [
   [['3:03', 96, 97, 191], ['5G', 96, 991, 1043]],
   [['Payment', 96, 426, 634], ['plan', 96, 652, 751]],
