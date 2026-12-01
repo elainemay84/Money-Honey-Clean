@@ -66,6 +66,23 @@ test('horizontal OCR pairs fragmented blocks by position, not reading order or c
   assert.equal(parsePaymentPlanScan(getReliableOcrLines(duplicateDates, { paymentPlan: true })).installments, undefined)
 })
 
+test('sloping checkout rows pair by each column even when their full row bounds overlap', () => {
+  const data = structuredClone(onePayCheckoutOcrData)
+  const lines = data.blocks[0].paragraphs[0].lines
+  for (const [index, word] of lines[4].words.entries()) {
+    word.bbox.y0 += Math.floor(index / 2) * 5
+    word.bbox.y1 += Math.floor(index / 2) * 5
+  }
+  for (const [index, word] of lines[5].words.entries()) {
+    word.bbox.y0 += index * 5
+    word.bbox.y1 += index * 5
+  }
+  const result = parsePaymentPlanScan(getReliableOcrLines(data, { paymentPlan: true }))
+  const expected = parsePaymentPlanScan(getReliableOcrLines(onePayCheckoutOcrData, { paymentPlan: true }))
+  assert.deepEqual(result, expected)
+  assert.equal(result.requiresPlanReview, true)
+})
+
 test('colon-separated horizontal dates retain the exact visible month/day and amount pairs', () => {
   const result = parsePaymentPlanScan(['OnePay Later', '6 payments',
     'Dec 18: $106.55 Jan 18: $106.55 Feb 18: $106.55 Mar 18: $106.55 Apr 18: $106.55 May 18: $106.56'])

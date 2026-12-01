@@ -359,6 +359,7 @@ export function parseDebtStatement(lines, { paymentPlan = false } = {}) {
     values, missing: missing.filter(key => !Object.hasOwn(values, key)),
     conflicts: conflicts.filter(key => !Object.hasOwn(values, key)),
     ...(rows.length ? { installments: rows, planTerms } : {}),
+    ...(paymentPlan && planDetails.requiresReview ? { requiresPlanReview: true } : {}),
     ...(paymentPlan && planDetails.unresolvedDates.length ? { dateHints: planDetails.dateHints } : {}),
     ...(warnings.length ? { warnings } : {})
   }
@@ -524,7 +525,8 @@ export function parsePaymentPlanStatement(lines, { paymentPlan = false, paymentD
         paid: /\b(?:paid|completed)\b/i.test(rowText) && !/\b(?:unpaid|not(?: yet)? (?:paid|completed)|partially paid|pending|failed|due|upcoming|scheduled)\b/i.test(rowText),
         ...(paymentPlan && /\bpending\b/i.test(rowText) ? { status: 'pending' } : {}),
         ...(yearless?.month ? { partial: yearless } : {}),
-        ...(rowLabel ? { labeled: true } : {})
+        ...(rowLabel ? { labeled: true } : {}),
+        statusExplicit: /\b(?:paid|completed|unpaid|pending|due|upcoming|scheduled|overdue)\b/i.test(rowText)
       })
       index += consumed
     }
@@ -546,7 +548,11 @@ export function parsePaymentPlanStatement(lines, { paymentPlan = false, paymentD
   if (merchants.size === 1) values.merchant = [...merchants][0]
   if (categories.size === 1) values.purchaseCategory = [...categories][0]
   const planContext = paymentPlan || provider.size > 0 || lines.some(line => /\b(?:installments?|payments completed|payment plan|pay in \d+|\d+ (?:monthly |biweekly )?payments)\b/i.test(line))
-  return { values, installments: planContext ? rows : [], unresolvedDates, dateHints, partialFrequency }
+  return {
+    values, installments: planContext ? rows : [], unresolvedDates, dateHints, partialFrequency,
+    requiresReview: planContext && (relevantRows.some(row => !row.statusExplicit)
+      || lines.some(line => /\b(?:checkout|accept and continue|loan agreement)\b/i.test(line)))
+  }
 }
 
 export const BILL_STATEMENT_FIELDS = [
@@ -755,11 +761,13 @@ function horizontalDateHints(rawLines, lines) {
   const matches = dateGroups.map(group => ({
     ...group,
     candidates: amountGroups.filter(amounts => amounts.cells.length === group.dates.length
-      && amounts.box.y0 >= group.box.y1
-      && amounts.box.y0 - group.box.y1 <= (group.box.y1 - group.box.y0) * 2
       && group.dates.every((date, index) => {
         const overlaps = cell => cell.box.x1 > date.box.x0 && cell.box.x0 < date.box.x1
-        return overlaps(amounts.cells[index]) && amounts.cells.filter(overlaps).length === 1
+        const amount = amounts.cells[index]
+        // A photographed timeline can slope: compare each column, not the two entire row bounds.
+        return amount.box.y0 >= date.box.y1
+          && amount.box.y0 - date.box.y1 <= (date.box.y1 - date.box.y0) * 2
+          && overlaps(amount) && amounts.cells.filter(overlaps).length === 1
       }))
   }))
   for (const group of matches) {

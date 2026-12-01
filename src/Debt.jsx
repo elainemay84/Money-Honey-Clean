@@ -133,6 +133,7 @@ export default function Debt({ statementExtractor } = {}) {
   const addMenuRef = useRef(null)
   const statementDialogRef = useRef(null)
   const [statementReview, setStatementReview] = useState(null)
+  const [planReviewConfirmed, setPlanReviewConfirmed] = useState(false)
   const [editingDebtId, setEditingDebtId] = useState(null)
   const [formValues, setFormValues] = useState(blankDebt)
   const [paymentMethodWasSelected, setPaymentMethodWasSelected] = useState(false)
@@ -375,6 +376,9 @@ export default function Debt({ statementExtractor } = {}) {
     event.preventDefault()
     const numeric = (value, label) => parseFinancialAmount(value, label, { optional: true })
     try {
+      if (isPlanForm && statementReview?.requiresPlanReview && !planReviewConfirmed) {
+        throw new Error('Confirm the plan is active and review the installment payment statuses before saving.')
+      }
       const values = { ...formValues }
       delete values.customAssignee
       if (isPlanForm && values.statementDetails) {
@@ -944,6 +948,7 @@ export default function Debt({ statementExtractor } = {}) {
                 }
                 setFormValues(draft)
                 setStatementReview(result)
+                setPlanReviewConfirmed(false)
                 setSelectedDebtId(null)
                 setEditingDebtId(null)
                 setFormError('')
@@ -1023,6 +1028,8 @@ export default function Debt({ statementExtractor } = {}) {
                   setFormError(result.installments?.length && hasHistory
                     ? 'Scanned details applied. The installment rows were not replaced because this debt has payment history.' : '')
                   setFormValues(current => applyStatement(values, current, result))
+                  setStatementReview({ ...result, values })
+                  setPlanReviewConfirmed(false)
                 }}
               />}
               {isPlanForm && <>
@@ -1222,6 +1229,12 @@ export default function Debt({ statementExtractor } = {}) {
                   paymentHistory={formValues.paymentHistory} hasBillHistory={Boolean(editingDebtBill?.paymentHistory?.length)}
                   fieldStyle={inputStyle} labelStyle={formLabel} balance={formBalance} allowGenerate={false}
                   awaitingYear={Boolean(scannedYearRows)} />
+                {statementReview?.requiresPlanReview && <label style={formLabel}>
+                  <span>Unmarked installments are treated as unpaid. A checkout offer may not be an active loan; no payments are inferred from dates.</span>
+                  <span><input type="checkbox" checked={planReviewConfirmed}
+                    onChange={event => setPlanReviewConfirmed(event.target.checked)} />
+                    I confirmed this plan is active and reviewed the payment statuses.</span>
+                </label>}
               </>}
               {!isPlanForm && <DebtScheduleFields value={formSchedule} nextDate={formValues.nextPaymentDue}
                 nextPayment={formScheduleStatus} error={schedulePreviewError}
