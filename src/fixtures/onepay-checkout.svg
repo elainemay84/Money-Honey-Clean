@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1152" height="1536" viewBox="0 0 1152 1536">
+  <defs>
+    <linearGradient id="background" x2="1" y2="1">
+      <stop stop-color="#324b50"/>
+      <stop offset=".5" stop-color="#17130f"/>
+      <stop offset="1" stop-color="#55504b"/>
+    </linearGradient>
+  </defs>
+  <rect width="1152" height="1536" fill="#bcb19e"/>
+  <rect width="1152" height="100" fill="#506c98"/>
+  <rect y="215" width="1152" height="1300" rx="45" fill="url(#background)"/>
+  <g fill="#f8f2e7" font-family="Arial, sans-serif">
+    <text x="500" y="62" font-size="36" font-weight="bold">Checkout</text>
+    <text x="470" y="325" font-size="34" font-weight="bold">OnePay Later</text>
+    <text x="460" y="370" font-size="27">Powered by Klarna</text>
+    <text x="18" y="530" font-size="40" font-weight="bold">6 payments</text>
+    <text x="18" y="605" font-size="48" font-weight="bold">$106.55 <tspan font-size="28">per month</tspan></text>
+    <g fill="none" stroke="#bababa" stroke-width="3">
+      <path d="M22 698H1080"/>
+      <circle cx="133" cy="698" r="22" fill="#242b2c"/>
+      <circle cx="316" cy="698" r="22" fill="#242b2c"/>
+      <circle cx="498" cy="698" r="22" fill="#242b2c"/>
+      <circle cx="678" cy="698" r="22" fill="#242b2c"/>
+      <circle cx="860" cy="698" r="22" fill="#242b2c"/>
+      <circle cx="1044" cy="698" r="22" fill="#242b2c"/>
+    </g>
+    <g font-size="24" font-weight="bold" text-anchor="middle">
+      <text x="133" y="782">Dec 18</text>
+      <text x="316" y="784">Jan 18</text>
+      <text x="498" y="786">Feb 18</text>
+      <text x="678" y="790">Mar 18</text>
+      <text x="860" y="794">Apr 18</text>
+      <text x="1044" y="798">May 18</text>
+      <text x="133" y="820">$106.55</text>
+      <text x="316" y="822">$106.55</text>
+      <text x="498" y="824">$106.55</text>
+      <text x="678" y="828">$106.55</text>
+      <text x="860" y="832">$106.55</text>
+      <text x="1044" y="836">$106.56</text>
+    </g>
+    <path d="M26 867H1120" stroke="#bababa"/>
+    <g font-size="28" font-weight="bold">
+      <text x="26" y="935">Purchase amount</text><text x="1010" y="935">$581.23</text>
+      <text x="26" y="1005">Interest (33.49% APR)</text><text x="1020" y="1005">$58.08</text>
+      <text x="26" y="1080">Total with interest</text><text x="1000" y="1080">$639.31</text>
+    </g>
+    <rect x="34" y="1145" width="1075" height="178" rx="30" fill="none" stroke="#bababa"/>
+    <rect x="65" y="1175" width="44" height="44" rx="8" fill="none" stroke="#bababa" stroke-width="4"/>
+    <g font-size="24">
+      <text x="126" y="1195">I agree to the Autopay Authorization, the Truth in Lending Disclosure and the Loan</text>
+      <text x="126" y="1225">Agreement, and I acknowledge I have received the Credit Score Notice.</text>
+      <text x="126" y="1255">Financing issued by WebBank. Privacy Policy. Walmart Terms of Use.</text>
+    </g>
+    <rect x="38" y="1360" width="1064" height="80" rx="40" fill="#a59f92"/>
+    <text x="420" y="1414" font-size="32">Accept and continue</text>
+  </g>
+</svg>

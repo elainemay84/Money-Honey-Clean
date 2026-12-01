@@ -57,7 +57,7 @@ export default function StatementAutofill({
       setSuggestions(result.values)
       setInstallments(result.installments ?? null)
       setWarnings(result.warnings ?? [])
-      setScheduleDetails({ dateHints: result.dateHints, planTerms: result.planTerms })
+      setScheduleDetails({ dateHints: result.dateHints, planTerms: result.planTerms, requiresPlanReview: result.requiresPlanReview })
       setSelected(Object.fromEntries(fields.filter(field => Object.hasOwn(result.values, field.key))
         .map(field => [field.key, true])))
     } catch (failure) {

@@ -18,6 +18,13 @@ If you are developing a production application, we recommend using TypeScript wi
 ## Checks
 
 Run `npm test`, `npm run lint`, and `npm run build` to validate the application.
+For browser regressions, install Chromium with `npx playwright install chromium`,
+then run `npm run test:e2e`. These tests build and serve the app, upload a
+representative dark OnePay checkout image through the real canvas/OCR worker,
+and check the rendered form at desktop and mobile viewport sizes, plus manual
+entry and saved-plan editing. The image intentionally has a sloping timeline
+and no printed year or payment statuses. Chromium mobile emulation is not a
+substitute for testing Photos/camera uploads on a physical iPhone in Safari.
 
 ## Home financial calculations
 
@@ -191,6 +198,11 @@ Horizontal dates and amounts are paired by their image positions, including when
 OCR splits them into separate blocks, reads amounts first, or separates currency
 symbols from numbers. A checkout offer never establishes paid status: its installments
 start outstanding, and their sum supplies Balance Owing after date confirmation.
+Sloping photographed timelines are matched within each date/amount column rather
+than by non-overlapping bounds for the entire date and amount rows. If the scan
+does not explicitly identify every payment status, or shows a checkout offer,
+confirm that the plan is active and that you reviewed the statuses before saving.
+This confirmation is draft-only; it does not create payments or change the backup format.
 Recognized rows automatically populate the editable list, including partially
 read rows. Review every suggestion; ambiguous installment dates and unreadable
 amounts are left blank, never guessed. A yearless date such as "Dec 15" in a
