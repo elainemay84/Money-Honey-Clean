@@ -1,21 +1,24 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { getReliableOcrLines, parseBillStatement, parseDebtStatement, parsePaymentPlanScan, resolveScannedMonthlyDates, resolveScannedPaymentYear, validateStatementSuggestions } from './statementData.js'
+import { getReliableOcrLines, parseBillStatement, parseDebtStatement, parsePaymentPlanScan, resolveScannedMonthlyDates, validateStatementSuggestions } from './statementData.js'
 import { electricScooterMarkerOcrData, electricScooterOcrData, homeDepotOcrData, loveseatActivityLines, onePayCheckoutOcrData, onePaySegmentedCheckoutOcrData, wayfairColumnOcrData } from './statementOcrFixture.js'
 import { flattenStatementBackground, getPdfTextLines, getStatementFileKind, hasPaymentPlanContent, MAX_STATEMENT_BYTES, statementCanvasScale } from './statementExtraction.js'
 import { getInstallmentStatus } from './debtSchedule.js'
 
-test('OnePay OCR reconciles one outlier without guessing years or a remaining balance', () => {
+const DEC_2026 = { referenceDate: '2026-12-01' }
+const JAN_2024 = { referenceDate: '2024-01-15' }
+
+test('OnePay OCR reconciles one outlier, resolves years from a prospective date, and keeps balance unset', () => {
   const lines = getReliableOcrLines(onePayCheckoutOcrData, { paymentPlan: true })
-  const result = parsePaymentPlanScan(lines)
-  assert.deepEqual(result.dateHints, ['dec 18', 'jan 18', 'feb 18', 'mar 18', 'apr 18', 'may 18'])
+  const result = parsePaymentPlanScan(lines, JAN_2024)
+  assert.equal(result.dateHints, undefined)
   assert.deepEqual(result.installments.map(row => row.amount), ['106.55', '106.55', '106.55', '106.55', '106.55', '106.56'])
   assert.equal(result.installments.reduce((sum, row) => sum + Math.round(Number(row.amount) * 100), 0), 63931)
-  assert.ok(result.installments.every(row => !row.dueDate))
+  assert.deepEqual(result.installments.map(row => row.dueDate), ['2023-12-18', '2024-01-18', '2024-02-18', '2024-03-18', '2024-04-18', '2024-05-18'])
   assert.equal(result.values.currentBalance, undefined)
   assert.equal(result.values.interestRate, '33.49')
   assert.match(result.warnings.join(' '), /installment 5 was corrected/i)
-  const rows = result.installments.map((row, i) => ({ ...row, scannedDate: result.dateHints[i] }))
+  const rows = ['dec 18', 'jan 18', 'feb 18', 'mar 18', 'apr 18', 'may 18'].map((scannedDate, index) => ({ ...result.installments[index], dueDate: '', scannedDate }))
   assert.deepEqual(resolveScannedMonthlyDates(rows, '2026-12-18').map(row => row.dueDate),
     ['2026-12-18', '2027-01-18', '2027-02-18', '2027-03-18', '2027-04-18', '2027-05-18'])
   assert.equal(resolveScannedMonthlyDates(rows, '2026-12-19'), null)
@@ -28,31 +31,31 @@ test('OnePay OCR reconciles one outlier without guessing years or a remaining ba
     lines.map(line => line.includes('Total with interest') ? 'Total with interest $640.31' : line),
     lines.map(line => line.includes('Installment 4') ? line.replace('106.55', '108.55') : line)
   ]) {
-    const unchanged = parsePaymentPlanScan(variant)
+    const unchanged = parsePaymentPlanScan(variant, JAN_2024)
     assert.equal(unchanged.installments[4].amount, '108.55')
     assert.match(unchanged.warnings.join(' '), /do not match the stated total repayment/i)
   }
 })
 
 test('one explicit monthly installment anchors the yearless first payment across December', () => {
-  const result = parsePaymentPlanScan(['Payment schedule', 'Payment 1 Dec 18 $10.00', 'Payment 2 Jan 18, 2027 $10.00'])
+  const result = parsePaymentPlanScan(['Payment schedule', 'Payment 1 Dec 18 $10.00', 'Payment 2 Jan 18, 2027 $10.00'], JAN_2024)
   assert.equal(result.planTerms.firstDate, '2026-12-18')
   assert.equal(result.installments[0].dueDate, '2026-12-18')
 })
 
 test('horizontal OCR pairs fragmented blocks by position, not reading order or currency token count', () => {
-  const result = parsePaymentPlanScan(getReliableOcrLines(onePaySegmentedCheckoutOcrData, { paymentPlan: true }))
-  const expected = parsePaymentPlanScan(getReliableOcrLines(onePayCheckoutOcrData, { paymentPlan: true }))
+  const result = parsePaymentPlanScan(getReliableOcrLines(onePaySegmentedCheckoutOcrData, { paymentPlan: true }), JAN_2024)
+  const expected = parsePaymentPlanScan(getReliableOcrLines(onePayCheckoutOcrData, { paymentPlan: true }), JAN_2024)
   assert.deepEqual(result, expected)
   const uncertain = structuredClone(onePaySegmentedCheckoutOcrData)
   uncertain.blocks[3].paragraphs[0].lines[0].words[1].confidence = 45
-  const partial = parsePaymentPlanScan(getReliableOcrLines(uncertain, { paymentPlan: true }))
+  const partial = parsePaymentPlanScan(getReliableOcrLines(uncertain, { paymentPlan: true }), JAN_2024)
   assert.equal(partial.installments.length, 6)
   assert.deepEqual(partial.dateHints, expected.dateHints)
   assert.deepEqual(partial.installments.map(row => row.amount), ['106.55', '106.55', '', '106.55', '108.55', '106.56'])
   const ambiguous = structuredClone(onePaySegmentedCheckoutOcrData)
   ambiguous.blocks.push(structuredClone(ambiguous.blocks[1]))
-  const unmatched = parsePaymentPlanScan(getReliableOcrLines(ambiguous, { paymentPlan: true }))
+  const unmatched = parsePaymentPlanScan(getReliableOcrLines(ambiguous, { paymentPlan: true }), JAN_2024)
   assert.equal(unmatched.installments, undefined)
   const duplicateDates = structuredClone(onePaySegmentedCheckoutOcrData)
   const otherDates = structuredClone(duplicateDates.blocks.slice(-6))
@@ -63,7 +66,7 @@ test('horizontal OCR pairs fragmented blocks by position, not reading order or c
     }
   }
   duplicateDates.blocks.push(...otherDates)
-  assert.equal(parsePaymentPlanScan(getReliableOcrLines(duplicateDates, { paymentPlan: true })).installments, undefined)
+  assert.equal(parsePaymentPlanScan(getReliableOcrLines(duplicateDates, { paymentPlan: true }), JAN_2024).installments, undefined)
 })
 
 test('sloping checkout rows pair by each column even when their full row bounds overlap', () => {
@@ -77,16 +80,17 @@ test('sloping checkout rows pair by each column even when their full row bounds 
     word.bbox.y0 += index * 5
     word.bbox.y1 += index * 5
   }
-  const result = parsePaymentPlanScan(getReliableOcrLines(data, { paymentPlan: true }))
-  const expected = parsePaymentPlanScan(getReliableOcrLines(onePayCheckoutOcrData, { paymentPlan: true }))
+  const result = parsePaymentPlanScan(getReliableOcrLines(data, { paymentPlan: true }), JAN_2024)
+  const expected = parsePaymentPlanScan(getReliableOcrLines(onePayCheckoutOcrData, { paymentPlan: true }), JAN_2024)
   assert.deepEqual(result, expected)
   assert.equal(result.requiresPlanReview, true)
 })
 
 test('colon-separated horizontal dates retain the exact visible month/day and amount pairs', () => {
   const result = parsePaymentPlanScan(['OnePay Later', '6 payments',
-    'Dec 18: $106.55 Jan 18: $106.55 Feb 18: $106.55 Mar 18: $106.55 Apr 18: $106.55 May 18: $106.56'])
-  assert.deepEqual(result.dateHints, ['dec 18', 'jan 18', 'feb 18', 'mar 18', 'apr 18', 'may 18'])
+    'Dec 18: $106.55 Jan 18: $106.55 Feb 18: $106.55 Mar 18: $106.55 Apr 18: $106.55 May 18: $106.56'], DEC_2026)
+  assert.equal(result.dateHints, undefined)
+  assert.deepEqual(result.installments.map(row => row.dueDate), ['2026-12-18', '2027-01-18', '2027-02-18', '2027-03-18', '2027-04-18', '2027-05-18'])
   assert.equal(result.planTerms.frequency, 'monthly')
   assert.deepEqual(result.installments.map(row => row.amount), ['106.55', '106.55', '106.55', '106.55', '106.55', '106.56'])
   assert.ok(result.installments.every(row => !row.paid))
@@ -100,31 +104,33 @@ test('horizontal yearless dates use an explicit matching payment date, never an 
   ]
   const expected = ['2026-12-18', '2027-01-18', '2027-02-18', '2027-03-18', '2027-04-18', '2027-05-18']
   for (const context of ['Next payment due: Dec 18, 2026', 'Next payment: $106.55 on Jan 18, 2027']) {
-    const result = parsePaymentPlanScan([context, ...timeline])
+    const result = parsePaymentPlanScan([context, ...timeline], JAN_2024)
     assert.deepEqual(result.installments.map(row => row.dueDate), expected)
     assert.equal(result.planTerms.firstDate, expected[0])
     assert.equal(result.planTerms.frequency, 'monthly')
     assert.equal(result.dateHints, undefined)
   }
-  for (const context of ['Statement date: Dec 1, 2026', 'Purchase date: Nov 18, 2026', 'Next payment due: Dec 19, 2026']) {
-    const result = parsePaymentPlanScan([context, ...timeline])
-    assert.ok(result.installments.every(row => !row.dueDate))
-    const rows = result.installments.map((row, i) => ({ ...row, scannedDate: result.dateHints[i] }))
-    assert.deepEqual(resolveScannedPaymentYear(rows, '2026').map(row => row.dueDate), expected)
-    assert.equal(resolveScannedPaymentYear(rows, '26'), null)
+  for (const context of ['Statement date: Dec 1, 2026', 'Purchase date: Nov 18, 2026']) {
+    const result = parsePaymentPlanScan([context, ...timeline], JAN_2024)
+    assert.deepEqual(result.installments.map(row => row.dueDate), expected)
   }
+  const prospective = parsePaymentPlanScan(timeline, DEC_2026)
+  assert.deepEqual(prospective.installments.map(row => row.dueDate), expected)
+  assert.equal(prospective.dateHints, undefined)
+  const historical = parsePaymentPlanScan(['Activity', 'Paid Dec 18 $10.00', 'Paid Jan 18 $10.00', ...timeline], DEC_2026)
+  assert.ok(historical.installments.some(row => row.dueDate === ''))
   const conflicting = parsePaymentPlanScan(['Next payment due: Dec 18, 2025', 'Payment schedule',
-    'Dec 18 $10.00', 'Jan 18, 2027 $10.00'])
+    'Dec 18 $10.00', 'Jan 18, 2027 $10.00'], JAN_2024)
   assert.equal(conflicting.installments[0].dueDate, '')
 })
 
-test('horizontal checkout timeline retains each amount and asks for missing years', () => {
+test('horizontal checkout timeline auto-resolves years for prospective schedules and preserves first amount', () => {
   const result = parsePaymentPlanScan([
     'OnePay Later, powered by Klarna', '6 payments', 'Payment schedule',
     'Dec 18 Jan 18 Feb 18 Mar 18 Apr 18 May 18',
     '$106.55 $106.55 $106.55 $106.55 $106.55 $106.56',
     'Purchase amount: $581.23', 'Interest: $58.08 (APR: 33.49%)', 'Total repayment: $639.31'
-  ])
+  ], DEC_2026)
   assert.equal(result.values.provider, 'OnePay Later, powered by Klarna')
   assert.equal(result.values.purchaseAmount, '581.23')
   assert.equal(result.values.totalInterest, '58.08')
@@ -132,25 +138,37 @@ test('horizontal checkout timeline retains each amount and asks for missing year
   assert.equal(result.values.interestRate, '33.49')
   assert.equal(result.values.currentBalance, undefined)
   assert.equal(result.values.amountAlreadyPaid, undefined)
-  assert.deepEqual(result.dateHints, ['dec 18', 'jan 18', 'feb 18', 'mar 18', 'apr 18', 'may 18'])
+  assert.equal(result.dateHints, undefined)
   assert.deepEqual(result.installments.map(row => row.amount), ['106.55', '106.55', '106.55', '106.55', '106.55', '106.56'])
-  assert.ok(result.installments.every(row => !row.dueDate && !row.paid))
+  assert.deepEqual(result.installments.map(row => row.dueDate), ['2026-12-18', '2027-01-18', '2027-02-18', '2027-03-18', '2027-04-18', '2027-05-18'])
+  assert.ok(result.installments.every(row => !row.paid))
   assert.equal(result.installments.reduce((sum, row) => sum + Math.round(Number(row.amount) * 100), 0), 63931)
   assert.equal(result.planTerms.frequency, 'monthly')
-  assert.match(result.warnings.join(' '), /year.*confirm/i)
+  assert.doesNotMatch(result.warnings.join(' '), /year.*confirm/i)
   assert.doesNotMatch(result.warnings.join(' '), /do not match the stated total repayment/)
   for (const lines of [
     ['$106.55 $106.55 $106.55 $106.55 $106.55 $106.56', 'Dec 18 Jan 18 Feb 18 Mar 18 Apr 18 May 18'],
     ['Dec 18 $106.55 Jan 18 $106.55 Feb 18 $106.55 Mar 18 $106.55 Apr 18 $106.55 May 18 $106.56']
   ]) {
-    const variant = parsePaymentPlanScan(['Payment schedule', ...lines])
+    const variant = parsePaymentPlanScan(['Payment schedule', ...lines], DEC_2026)
     assert.deepEqual(variant.installments, result.installments)
-    assert.deepEqual(variant.dateHints, result.dateHints)
+    assert.equal(variant.dateHints, undefined)
   }
-  const mismatch = parsePaymentPlanScan([
-    'Payment schedule', 'Dec 18 Jan 18', '$10.00 $11.00', 'Total repayment $20.00'
-  ])
-  assert.match(mismatch.warnings.join(' '), /do not match the stated total repayment/)
+})
+
+test('one missing first installment amount is recovered from total repayment without changing other rows', () => {
+  const result = parsePaymentPlanScan([
+    'OnePay Later', '6 payments', '$106.55 per month',
+    'Installment 1 Dec 18',
+    'Installment 2 Jan 18 $106.55',
+    'Installment 3 Feb 18 $106.55',
+    'Installment 4 Mar 18 $106.55',
+    'Installment 5 Apr 18 $106.55',
+    'Installment 6 May 18 $106.56',
+    'Total repayment: $639.31'
+  ], DEC_2026)
+  assert.deepEqual(result.installments.map(row => row.amount), ['106.55', '106.55', '106.55', '106.55', '106.55', '106.56'])
+  assert.deepEqual(result.installments.map(row => row.dueDate), ['2026-12-18', '2027-01-18', '2027-02-18', '2027-03-18', '2027-04-18', '2027-05-18'])
 })
 
 test('horizontal OCR keeps low-confidence dates as confirmation-only hints and preserves a missing date', () => {
@@ -163,15 +181,17 @@ test('horizontal OCR keeps low-confidence dates as confirmation-only hints and p
   const amounts = months.map((_, index) =>
     word(index === 5 ? '$106.56' : '$106.55', 95, 10 + index * 100, 75 + index * 100, 125, 145))
   const data = { blocks: [{ paragraphs: [{ lines: [{ words: dateWords }, { words: amounts }] }] }] }
-  const parse = () => parsePaymentPlanScan(getReliableOcrLines(data, { paymentPlan: true }))
+  const parse = () => parsePaymentPlanScan(getReliableOcrLines(data, { paymentPlan: true }), DEC_2026)
   const result = parse()
-  assert.deepEqual(result.dateHints, ['dec 18', 'jan 18', 'feb 18', 'mar 18', 'apr 18', 'may 18'])
-  assert.ok(result.installments.every(row => row.dueDate === '' && !row.paid))
+  assert.equal(result.dateHints, undefined)
+  assert.deepEqual(result.installments.map(row => row.dueDate), ['2026-12-18', '2027-01-18', '2027-02-18', '2027-03-18', '2027-04-18', '2027-05-18'])
+  assert.ok(result.installments.every(row => !row.paid))
   assert.equal(result.installments.at(-1).amount, '106.56')
   dateWords[4].text = '???'
   const partial = parse()
   assert.equal(partial.installments.length, 6)
   assert.equal(partial.installments[2].amount, '106.55')
+  assert.equal(partial.installments[2].dueDate, '')
   assert.equal(partial.dateHints[2], '')
   assert.equal(partial.dateHints[4], 'apr 18')
 })

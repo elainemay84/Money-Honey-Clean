@@ -209,13 +209,14 @@ amounts are left blank, never guessed. A yearless date such as "Dec 15" in a
 chronological timeline takes its year from explicitly dated rows beside
 it (for example, the next row "Jan 15, 2027"). A continuous monthly timeline can
 also use an explicitly dated next payment that uniquely matches a visible month
-and day. Otherwise, detected months and days remain visible in the first-payment
-field and installment rows, even when OCR confidence is low. For a fully detected
-monthly timeline, confirm only the **Year of first payment**; all six dates (or
-the visible count) are completed together, including December-to-January rollover,
-without generating a replacement schedule or changing amounts.
-The current year, file modification time, and unrelated document years are not
-treated as proof of the payment year. Matches
+and day. When no explicit year is printed, payment plans then try statement or
+purchase dates; if still unresolved, they can use the current local date only
+when the visible timeline is clearly prospective and chronological. This resolves
+December-to-January rollover automatically for active schedules (for example,
+Dec 2026 through May 2027) while preserving exact scanned amounts. Historical
+or ambiguous timelines stay unresolved for review, rather than inventing years.
+File modification time and unrelated document years are never used as payment-year
+proof. Matches
 with neither a usable date nor an amount are not added as rows. Correct these
 fields or add missing rows.
 

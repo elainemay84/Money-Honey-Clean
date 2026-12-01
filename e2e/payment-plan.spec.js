@@ -17,11 +17,29 @@ async function openPlan(page, scan) {
   await page.getByRole('button', { name: scan ? 'Scan / Upload Payment Plan' : 'Enter Manually', exact: true }).click()
 }
 
+async function freezeToDec2026(page) {
+  await page.addInitScript(() => {
+    const now = new Date('2026-12-01T12:00:00').valueOf()
+    const RealDate = Date
+    class FrozenDate extends RealDate {
+      constructor(...args) {
+        if (args.length) super(...args)
+        else super(now)
+      }
+      static now() { return now }
+      static parse(value) { return RealDate.parse(value) }
+      static UTC(...args) { return RealDate.UTC(...args) }
+    }
+    globalThis.Date = FrozenDate
+  })
+}
+
 test.beforeEach(async ({ page }) => {
   await page.route('https://fonts.googleapis.com/**', route => route.abort())
 })
 
 test('real checkout image reaches the rendered form through canvas and the bundled OCR worker', async ({ page }) => {
+  await freezeToDec2026(page)
   await openPlan(page, true)
   const before = await savedData(page)
   // Representative dark checkout photo: no schedule heading, sloping timeline, and no printed year/status.
@@ -35,15 +53,12 @@ test('real checkout image reaches the rendered form through canvas and the bundl
   await expect(form.getByLabel('Generated schedule frequency')).toHaveValue('monthly')
   await expect(form.getByLabel('Total interest', { exact: true })).toHaveValue('58.08')
   await expect(form.getByLabel('Plan APR')).toHaveValue('33.49')
-  await expect(form.getByLabel('First payment date', { exact: true })).toHaveValue('dec 18 (year needed)')
-  for (const [index, month] of ['dec', 'jan', 'feb', 'mar', 'apr', 'may'].entries()) {
-    await expect(form.locator('.payment-plan-row').nth(index).locator('summary')).toContainText(`${month} 18 (year needed)`)
+  await expect(form.getByLabel('First payment date', { exact: true })).toHaveValue(dates[0])
+  await expect(form.getByLabel('Year of first payment')).toHaveCount(0)
+  for (const [index, date] of dates.entries()) {
+    await expect(form.locator('.payment-plan-row').nth(index).locator('summary')).toContainText(date)
     await expect(form.getByLabel(`Installment ${index + 1} amount`, { exact: true })).toHaveValue(amounts[index])
   }
-  await form.getByLabel('Year of first payment').fill('202')
-  await expect(form.getByLabel('First payment date', { exact: true })).toHaveValue('dec 18 (year needed)')
-  await form.getByLabel('Year of first payment').fill('2026')
-  await expect(form.getByLabel('First payment date', { exact: true })).toHaveValue(dates[0])
   await expect(form.getByLabel('Balance Owing')).toHaveValue('639.31')
   for (const [index, date] of dates.entries()) {
     const row = form.locator('.payment-plan-row').nth(index)
