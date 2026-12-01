@@ -131,6 +131,18 @@ function isoDate(year, month, day) {
   return parseDate(value)
 }
 
+function localIsoDate(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+function addDays(date, days) {
+  const parsed = parseDate(date)
+  if (!parsed) return null
+  const value = new Date(`${parsed}T00:00:00Z`)
+  value.setUTCDate(value.getUTCDate() + days)
+  return value.toISOString().slice(0, 10)
+}
+
 export function resolveScannedMonthlyDates(rows, firstDate) {
   if (!parseDate(firstDate) || rows.length < 2 || rows.some(row => row.dueDate || !row.scannedDate)) return null
   const partials = rows.map(row => parseDatePrefix(row.scannedDate))
@@ -151,11 +163,12 @@ export function resolveScannedPaymentYear(rows, year) {
   return firstDate ? resolveScannedMonthlyDates(rows, firstDate) : null
 }
 
-export function parseDebtStatement(lines, { paymentPlan = false } = {}) {
+export function parseDebtStatement(lines, { paymentPlan = false, referenceDate = localIsoDate() } = {}) {
   const candidates = Object.fromEntries(STATEMENT_FIELDS.map(field => [field.key, new Set()]))
   const scheduledPayments = new Set()
   const yearlessDue = new Set()
   const purchaseDates = new Set()
+  const statementDates = new Set()
   const headings = new Set()
   const isAmount = line => /^\$\s*(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?$/.test(line ?? '')
   const add = (key, value) => {
@@ -207,6 +220,11 @@ export function parseDebtStatement(lines, { paymentPlan = false } = {}) {
     if (purchased) {
       const date = parseDatePrefix(purchased[1] || textLines[index + 1] || '')
       if (typeof date === 'string') purchaseDates.add(date)
+    }
+    const statement = /^(?:statement|order) date\s*:?\s*(.*)$/i.exec(line)
+    if (statement) {
+      const date = parseDatePrefix(statement[1] || textLines[index + 1] || '')
+      if (typeof date === 'string') statementDates.add(date)
     }
     // Large summary amounts are often displayed above a short caption such as "Remaining".
     const captioned = /^(?:remaining|remaining balance|balance remaining|current balance)$/i.test(line) && isAmount(textLines[index - 1])
@@ -278,7 +296,12 @@ export function parseDebtStatement(lines, { paymentPlan = false } = {}) {
   }
   const scheduleWarnings = []
   const planDetails = parsePaymentPlanStatement(textLines, {
-    paymentPlan, paymentDate: candidates.nextPaymentDue.size === 1 ? [...candidates.nextPaymentDue][0] : ''
+    paymentPlan,
+    paymentDate: candidates.nextPaymentDue.size === 1 ? [...candidates.nextPaymentDue][0] : '',
+    purchaseDate: purchaseDates.size === 1 ? [...purchaseDates][0] : '',
+    statementDate: statementDates.size === 1 ? [...statementDates][0] : '',
+    statedTotalRepayment: candidates.totalRepayment.size === 1 ? [...candidates.totalRepayment][0] : '',
+    referenceDate
   })
   Object.assign(values, planDetails.values)
   if (paymentPlan) {
@@ -365,8 +388,8 @@ export function parseDebtStatement(lines, { paymentPlan = false } = {}) {
   }
 }
 
-export function parsePaymentPlanScan(lines) {
-  return parseDebtStatement(pairHorizontalTimeline(lines), { paymentPlan: true })
+export function parsePaymentPlanScan(lines, options = {}) {
+  return parseDebtStatement(pairHorizontalTimeline(lines), { paymentPlan: true, ...options })
 }
 
 const ROW_DATE = /\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+\d{1,2}(?:,\s*|\s+)\d{4}|\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?,?\s+\d{4})\b/i
@@ -439,7 +462,7 @@ function resolveYearlessRows(rows) {
   })
 }
 
-function resolveMonthlyTimelineYear(rows, paymentDate) {
+function resolveMonthlyTimelineYear(rows, { paymentDate = '', purchaseDate = '', statementDate = '', referenceDate = localIsoDate() } = {}) {
   const dates = rows.map(row => row.partial ?? (row.dueDate
     ? { month: Number(row.dueDate.slice(5, 7)), day: Number(row.dueDate.slice(8, 10)) } : null))
   if (dates.length < 2 || dates.some(date => !date)) return
@@ -449,20 +472,58 @@ function resolveMonthlyTimelineYear(rows, paymentDate) {
       date.month === Number(paymentDate.slice(5, 7)) && date.day === Number(paymentDate.slice(8, 10)) ? [index] : [])
     if (matches.length === 1) anchors.push({ index: matches[0], date: paymentDate })
   }
-  if (!anchors.length) return
-  const firstYears = anchors.map(anchor => Number(anchor.date.slice(0, 4))
-    - Math.floor((dates[0].month - 1 + anchor.index) / 12))
-  if (new Set(firstYears).size !== 1) return
   const unresolved = rows.map((row, index) => ({
     ...row, dueDate: '', scannedDate: `${MONTHS[dates[index].month - 1]} ${dates[index].day}`
   }))
-  const resolved = resolveScannedPaymentYear(unresolved, firstYears[0])
-  if (resolved && anchors.every(anchor => resolved[anchor.index].dueDate === anchor.date)) {
-    rows.forEach((row, index) => { row.dueDate = resolved[index].dueDate })
+  if (anchors.length) {
+    const firstYears = anchors.map(anchor => Number(anchor.date.slice(0, 4))
+      - Math.floor((dates[0].month - 1 + anchor.index) / 12))
+    if (new Set(firstYears).size !== 1) return
+    const resolved = resolveScannedPaymentYear(unresolved, firstYears[0])
+    if (resolved && anchors.every(anchor => resolved[anchor.index].dueDate === anchor.date)) {
+      rows.forEach((row, index) => { row.dueDate = resolved[index].dueDate })
+      return
+    }
+    if (rows.some(row => row.dueDate)) return
+  }
+  const years = [0, -1, 1, -2, 2].map(offset => Number(referenceDate.slice(0, 4)) + offset)
+  const candidates = years.flatMap(year => {
+    const trial = resolveScannedPaymentYear(unresolved, year)
+    return trial ? [trial.map(item => item.dueDate)] : []
+  })
+  const unique = [...new Set(candidates.map(candidate => candidate.join('|')))].map(
+    key => key.split('|')
+  )
+  if (!unique.length) return
+  const inWindow = (date, start, end) => date >= start && date <= end
+  const anchored = unique.filter(candidate => {
+    const first = candidate[0]
+    const last = candidate.at(-1)
+    const paymentMatch = !paymentDate || candidate.includes(paymentDate)
+    const purchaseMatch = !purchaseDate || inWindow(purchaseDate, addDays(first, -62), addDays(last, 31))
+    const statementMatch = !statementDate || inWindow(statementDate, addDays(first, -62), addDays(last, 31))
+    return paymentMatch && purchaseMatch && statementMatch
+  })
+  if (anchored.length === 1) {
+    rows.forEach((row, index) => { row.dueDate = anchored[0][index] })
+    return
+  }
+  const hasHistoricalSignal = rows.some(row => row.paid || row.status === 'paid')
+  if (hasHistoricalSignal) return
+  const todayBased = anchored.filter(candidate => {
+    const first = candidate[0]
+    const last = candidate.at(-1)
+    return referenceDate >= addDays(first, -31) && referenceDate <= addDays(last, 31)
+  }).sort((a, b) => a[0].localeCompare(b[0]))
+  if (todayBased.length === 1) {
+    rows.forEach((row, index) => { row.dueDate = todayBased[0][index] })
   }
 }
 
-export function parsePaymentPlanStatement(lines, { paymentPlan = false, paymentDate = '' } = {}) {
+export function parsePaymentPlanStatement(lines, {
+  paymentPlan = false, paymentDate = '', purchaseDate = '', statementDate = '',
+  statedTotalRepayment = '', referenceDate = localIsoDate()
+} = {}) {
   const values = {}
   const provider = new Set()
   const merchants = new Set()
@@ -531,9 +592,9 @@ export function parsePaymentPlanStatement(lines, { paymentPlan = false, paymentD
       index += consumed
     }
   }
-  if (paymentPlan) resolveMonthlyTimelineYear(installments, paymentDate)
-  resolveYearlessRows(installments)
   const relevantRows = installments.filter(row => row.labeled || row.dueDate || row.amount)
+  if (paymentPlan) resolveMonthlyTimelineYear(relevantRows, { paymentDate, purchaseDate, statementDate, referenceDate })
+  resolveYearlessRows(relevantRows)
   const dateHints = relevantRows.map(row => !row.dueDate && row.partial
     ? `${MONTHS[row.partial.month - 1].slice(0, 3)} ${row.partial.day}` : '')
   const unresolvedDates = dateHints.filter(Boolean)
@@ -544,6 +605,23 @@ export function parsePaymentPlanStatement(lines, { paymentPlan = false, paymentD
   // An unlabeled match with neither a usable date nor an amount is OCR noise, not an installment.
   const rows = relevantRows
     .map(({ dueDate, amount, paid, status }) => ({ dueDate, amount, paid, ...(status ? { status } : {}) }))
+  const summaryMonthly = new Set(lines.flatMap(line => {
+    const match = /^\s*(\$\s*[\d,]+\.\d{2})\s+per month\s*$/i.exec(line)
+    const amount = match && parseValue('nextPaymentAmount', match[1])
+    return amount == null ? [] : [Math.round(Number(amount) * 100)]
+  }))
+  if (paymentPlan && rows.length > 1 && rows.filter(row => row.amount === '').length === 1
+    && rows.every(row => row.amount === '' || /^\d+(?:\.\d{1,2})?$/.test(row.amount))
+    && statedTotalRepayment !== '') {
+    const total = Math.round(Number(statedTotalRepayment) * 100)
+    const known = rows.reduce((sum, row) => sum + (row.amount === '' ? 0 : Math.round(Number(row.amount) * 100)), 0)
+    const missing = total - known
+    const [regular] = summaryMonthly
+    if (missing > 0 && (summaryMonthly.size === 0 || Math.abs(missing - regular) <= 1)) {
+      const index = rows.findIndex(row => row.amount === '')
+      rows[index].amount = (missing / 100).toFixed(2)
+    }
+  }
   if (provider.size === 1) values.provider = [...provider][0]
   if (merchants.size === 1) values.merchant = [...merchants][0]
   if (categories.size === 1) values.purchaseCategory = [...categories][0]
