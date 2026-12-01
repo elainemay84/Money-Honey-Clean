@@ -383,8 +383,9 @@ function pairHorizontalTimeline(lines) {
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index]
     const next = lines[index + 1] ?? ''
-    const pairs = [...line.matchAll(new RegExp(`(${datePattern})\\s+(\\$\\s*[\\d,]+(?:\\.\\d{1,2})?)`, 'gi'))]
-    if (pairs.length > 1 && empty(line.replace(new RegExp(`(${datePattern})\\s+(\\$\\s*[\\d,]+(?:\\.\\d{1,2})?)`, 'gi'), ''))) {
+    const pairPattern = `(${datePattern})\\s*:?\\s+(\\$\\s*[\\d,]+(?:\\.\\d{1,2})?)`
+    const pairs = [...line.matchAll(new RegExp(pairPattern, 'gi'))]
+    if (pairs.length > 1 && empty(line.replace(new RegExp(pairPattern, 'gi'), ''))) {
       result.push(...pairs.map(pair => `${pair[1]} ${pair[2]}`))
       continue
     }
@@ -712,30 +713,64 @@ function pairInstallmentColumns(lines) {
 // Retain positioned month/day tokens even when confidence filtering would remove them.
 function horizontalDateHints(rawLines, lines) {
   const result = [...lines]
-  for (let index = 0; index + 1 < rawLines.length; index += 1) {
-    const words = rawLines[index]?.words ?? []
-    const amounts = rawLines[index + 1]?.words ?? []
-    if (words.length < 4 || words.length !== amounts.length * 2) continue
-    const pairs = amounts.map((amount, i) => {
-      const month = words[i * 2]
-      const day = words[i * 2 + 1]
-      const monthIndex = MONTHS.findIndex(item => item === month.text.toLowerCase() || item.slice(0, 3) === month.text.toLowerCase())
-      const value = Number(day.text)
-      const dateBox = lineBounds({ words: [month, day] })
-      const amountBox = lineBounds({ words: [amount] })
-      if (!trusted(amount) || !/^\$\s*[\d,]+\.\d{2}$/.test(amount.text)
-        || !dateBox || !amountBox || amountBox.y0 < dateBox.y0
-        || amountBox.y0 - dateBox.y1 > (dateBox.y1 - dateBox.y0) * 2
-        || amountBox.x1 < dateBox.x0 || amountBox.x0 > dateBox.x1) return null
-      const date = monthIndex >= 0 && /^\d{1,2}$/.test(day.text) && isoDate(2000, monthIndex + 1, value)
-        ? `${month.text} ${day.text}` : ''
-      return { ...lines[index], text: `Installment ${i + 1} ${date} ${amount.text}` }
-    })
-    if (pairs.every(Boolean) && lines[index + 1] && pairs.length === amounts.length) {
-      result[index] = pairs
-      result[index + 1] = undefined
-      index += 1
+  const groups = []
+  for (const [index, line] of rawLines.entries()) {
+    const box = lineBounds(line)
+    if (!box) continue
+    let group = groups.find(item => Math.min(item.box.y1, box.y1) - Math.max(item.box.y0, box.y0)
+      >= Math.min(item.box.y1 - item.box.y0, box.y1 - box.y0) * 0.5)
+    if (!group) {
+      group = { box, words: [], indices: [] }
+      groups.push(group)
     }
+    group.words.push(...line.words)
+    group.indices.push(index)
+  }
+  for (const group of groups) group.words.sort((a, b) => a.bbox.x0 - b.bbox.x0)
+  const amountGroups = groups.flatMap(group => {
+    const cells = []
+    for (let i = 0; i < group.words.length; i++) {
+      const words = [group.words[i]]
+      if (words[0].text === '$' && group.words[i + 1]) words.push(group.words[++i])
+      const text = words.map(word => word.text).join('')
+      if (!/^\$\s*[\d,]+\.\d{2}$/.test(text)) return []
+      cells.push({ text: words.every(trusted) ? text : '', box: lineBounds({ words }) })
+    }
+    return cells.length > 1 ? [{ ...group, cells }] : []
+  })
+  const dateGroups = groups.flatMap(group => {
+    const dates = []
+    for (let i = 0; i < group.words.length; i++) {
+      const words = [group.words[i]]
+      if (!/^[a-z?]+\.?\s+\d{1,2}:?$/i.test(words[0].text) && group.words[i + 1]) words.push(group.words[++i])
+      const text = words.map(word => word.text).join(' ').replace(/:$/, '')
+      const parsed = parseDatePrefix(text)
+      dates.push({
+        text: parsed && typeof parsed !== 'string' && isoDate(2000, parsed.month, parsed.day) ? text : '',
+        box: lineBounds({ words })
+      })
+    }
+    return dates.length > 1 && dates.filter(date => date.text).length > 1 ? [{ ...group, dates }] : []
+  })
+  const matches = dateGroups.map(group => ({
+    ...group,
+    candidates: amountGroups.filter(amounts => amounts.cells.length === group.dates.length
+      && amounts.box.y0 >= group.box.y1
+      && amounts.box.y0 - group.box.y1 <= (group.box.y1 - group.box.y0) * 2
+      && group.dates.every((date, index) => {
+        const overlaps = cell => cell.box.x1 > date.box.x0 && cell.box.x0 < date.box.x1
+        return overlaps(amounts.cells[index]) && amounts.cells.filter(overlaps).length === 1
+      }))
+  }))
+  for (const group of matches) {
+    if (group.candidates.length !== 1) continue
+    const [amounts] = group.candidates
+    if (matches.filter(other => other.candidates.includes(amounts)).length !== 1) continue
+    if ([...group.indices, ...amounts.indices].some(index => result[index] === undefined)) continue
+    for (const index of [...group.indices, ...amounts.indices]) result[index] = undefined
+    result[Math.min(...group.indices)] = group.dates.map((date, index) => ({
+      text: `Installment ${index + 1} ${date.text} ${amounts.cells[index].text}`
+    }))
   }
   return result.flat()
 }

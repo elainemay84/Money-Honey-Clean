@@ -5,7 +5,7 @@ import FinancialInput from './FinancialInput'
 import DebtScheduleFields from './DebtScheduleFields'
 import PaymentPlanFields from './PaymentPlanFields'
 import { getCategories, loadCategoryConfig } from './categoryData.js'
-import { defaultSchedule, generatePaymentPlan, getDebtInstallmentProgress, getDebtScheduledPayments, getInstallmentStatus, getPaidInstallmentNumbers, PAYMENT_FREQUENCY_OPTIONS, scheduleFromForm, sortPaymentPlanInstallments, validatePaymentSchedule } from './debtSchedule.js'
+import { defaultSchedule, generatePaymentPlan, getDebtInstallmentProgress, getDebtScheduledPayments, getInstallmentStatus, getPaidInstallmentNumbers, inferPaymentFrequency, PAYMENT_FREQUENCY_OPTIONS, scheduleFromForm, sortPaymentPlanInstallments, validatePaymentSchedule } from './debtSchedule.js'
 import { parseFinancialAmount } from './financialAmounts.js'
 import { resolveScannedMonthlyDates, resolveScannedPaymentYear } from './statementData.js'
 import { loadSavedAccountData } from './accountStorage.js'
@@ -129,6 +129,7 @@ export default function Debt({ statementExtractor } = {}) {
   const [isNewPaymentPlan, setIsNewPaymentPlan] = useState(false)
   const [planTerms, setPlanTerms] = useState({ count: '4', firstDate: '', frequency: 'biweekly' })
   const [preservePlanRows, setPreservePlanRows] = useState(false)
+  const [planBalanceOverridden, setPlanBalanceOverridden] = useState(false)
   const addMenuRef = useRef(null)
   const statementDialogRef = useRef(null)
   const [statementReview, setStatementReview] = useState(null)
@@ -184,21 +185,32 @@ export default function Debt({ statementExtractor } = {}) {
     } catch { /* Keep incomplete scanned rows visible until generation inputs are supplied. */ }
   }
   const isPlanForm = isNewPaymentPlan || formSchedule?.kind === 'payment-plan'
-  const scannedYearRows = isNewPaymentPlan && preservePlanRows && planTerms.frequency === 'monthly'
+  const scannedYearRows = isPlanForm && preservePlanRows && planTerms.frequency === 'monthly'
     && formSchedule?.installments?.length > 1
     && formSchedule.installments.every(row => !row.dueDate && row.scannedDate)
     ? formSchedule.installments : null
   let formScheduleStatus
+  let calculatedPlanBalance = null
   let schedulePreviewError = ''
   try {
     if (formSchedule) {
       const paymentSchedule = scheduleFromForm(formSchedule, formValues.nextPaymentDue)
       validatePaymentSchedule(paymentSchedule)
+      if (paymentSchedule.kind === 'payment-plan'
+        && (!statementReview?.values.totalInstallments
+          || Number(statementReview.values.totalInstallments) === paymentSchedule.installments.length)) {
+        const recorded = getPaidInstallmentNumbers({ ...formValues, paymentSchedule })
+        calculatedPlanBalance = paymentSchedule.installments
+          .filter(row => !row.paid && !recorded.has(row.installmentNumber))
+          .reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100
+      }
       formScheduleStatus = scheduleStatusFor({ ...formValues, paymentSchedule })
     }
   } catch (error) {
     schedulePreviewError = error.message
   }
+  const formBalance = isPlanForm && !planBalanceOverridden && calculatedPlanBalance != null
+    ? String(calculatedPlanBalance) : formValues.currentBalance
   const selectedDueLabel = selectedScheduleStatus?.isDueToday
     ? 'Due Today'
     : displayDate(selectedScheduleStatus?.nextDueDate)
@@ -283,6 +295,7 @@ export default function Debt({ statementExtractor } = {}) {
     setSelectedDebtId(null)
     setEditingDebtId(null)
     setIsNewPaymentPlan(false)
+    setPlanBalanceOverridden(false)
     setFormValues(blankDebt())
     setPaymentMethodWasSelected(false)
     setFormError('')
@@ -299,6 +312,10 @@ export default function Debt({ statementExtractor } = {}) {
 
   function openEditDebt(debt) {
     setIsNewPaymentPlan(false)
+    setPlanBalanceOverridden(true)
+    setPreservePlanRows(true)
+    const rows = debt.paymentSchedule?.installments ?? []
+    setPlanTerms({ count: String(rows.length), firstDate: rows[0]?.dueDate ?? '', frequency: inferPaymentFrequency(rows) })
     setStatementReview(null)
     setSelectedDebtId(null)
     setEditingDebtId(debt.id)
@@ -360,7 +377,7 @@ export default function Debt({ statementExtractor } = {}) {
     try {
       const values = { ...formValues }
       delete values.customAssignee
-      if (isNewPaymentPlan && values.statementDetails) {
+      if (isPlanForm && values.statementDetails) {
         values.statementDetails = Object.fromEntries(Object.entries(values.statementDetails)
           .filter(([, value]) => String(value ?? '').trim() !== '')
           .map(([key, value]) => [key, parseFinancialAmount(value, key)]))
@@ -371,13 +388,13 @@ export default function Debt({ statementExtractor } = {}) {
       const debt = validateDebt({
         ...values,
         id: editingDebtId ?? createDebtId(debts),
-        startingBalance: isNewPaymentPlan
-          ? parseFinancialAmount(formValues.startingBalance === '' ? formValues.currentBalance : formValues.startingBalance, 'Starting balance')
+        startingBalance: isPlanForm
+          ? editingDebt?.startingBalance ?? parseFinancialAmount(formValues.startingBalance === '' ? formBalance : formValues.startingBalance, 'Starting balance')
           : formValues.type === 'Credit Card' || formSchedule?.kind === 'pay-in-4'
           ? editingDebt?.startingBalance ?? parseFinancialAmount(formValues.currentBalance, 'Current balance')
           : parseFinancialAmount(formValues.startingBalance, 'Starting balance'),
         creditLimit: numeric(formValues.creditLimit, 'Credit limit'),
-        currentBalance: parseFinancialAmount(formValues.currentBalance, 'Current balance'),
+        currentBalance: parseFinancialAmount(formBalance, isPlanForm ? 'Balance owing' : 'Current balance'),
         interestRate: numeric(formValues.interestRate, 'APR'),
         minimumPayment: numeric(formValues.minimumPayment, 'Minimum payment'),
         ...(formSchedule ? { paymentSchedule: formSchedule === editingDebt?.paymentSchedule
@@ -430,6 +447,7 @@ export default function Debt({ statementExtractor } = {}) {
 
   function changeNewPlanRows(installments) {
     setPreservePlanRows(true)
+    setPlanTerms(current => ({ ...current, count: String(installments.length) }))
     setFormValues(current => ({ ...current, paymentSchedule: { ...current.paymentSchedule, installments: sortPaymentPlanInstallments(installments) } }))
   }
 
@@ -910,6 +928,7 @@ export default function Debt({ statementExtractor } = {}) {
                 const draft = applyStatement(result.values, { ...blankDebt(), type: '' }, result)
                 const paymentPlan = addMode === 'plan-scan' || draft.paymentSchedule?.kind === 'payment-plan'
                 setIsNewPaymentPlan(paymentPlan)
+                setPlanBalanceOverridden(String(draft.currentBalance ?? '').trim() !== '')
                 setPreservePlanRows(paymentPlan)
                 const total = Number(result.values.totalInstallments)
                 const completed = Number(result.values.completedInstallments || 0)
@@ -986,24 +1005,37 @@ export default function Debt({ statementExtractor } = {}) {
               </p>}
               {(statementReview?.warnings ?? []).filter(warning =>
                 !(isNewPaymentPlan && statementReview.installments?.length && warning === 'Schedule found from statement. Review before saving.')
-                && !(isNewPaymentPlan && warning === 'Some scanned dates have no year. The detected months and days are preserved; confirm the year.'
+                && !(isPlanForm && warning === 'Some scanned dates have no year. The detected months and days are preserved; confirm the year.'
                   && formValues.paymentSchedule?.installments?.every(row => row.dueDate || !row.scannedDate))
               ).map(warning => <p key={warning} role="status" style={{ margin: 0, fontSize: 11 }}>{warning}</p>)}
-              {isNewPaymentPlan && <>
+              {(editingDebt || (!isNewPaymentPlan && isPlanForm)) && <StatementAutofill
+                currentValues={formValues}
+                fieldStyle={inputStyle}
+                buttonStyle={control}
+                extract={statementExtractor}
+                mode={isPlanForm ? 'payment plan' : 'debt'}
+                onApply={(values, result) => {
+                  const hasHistory = formValues.paymentHistory.length || editingDebtBill?.paymentHistory?.length
+                  if (result.installments?.length && !hasHistory) {
+                    setPreservePlanRows(true)
+                    if (result.planTerms) setPlanTerms(result.planTerms)
+                  }
+                  setFormError(result.installments?.length && hasHistory
+                    ? 'Scanned details applied. The installment rows were not replaced because this debt has payment history.' : '')
+                  setFormValues(current => applyStatement(values, current, result))
+                }}
+              />}
+              {isPlanForm && <>
                 <label style={formLabel}>Plan Name
                   <input aria-label="Debt name" value={formValues.name} onChange={event => setFormValues({ ...formValues, name: event.target.value })} style={inputStyle} required />
                 </label>
                 <label style={formLabel}>Provider (optional)
                   <input aria-label="Plan provider" value={formValues.provider ?? ''} onChange={event => setFormValues({ ...formValues, provider: event.target.value })} style={inputStyle} />
                 </label>
-                {[
-                  ['purchaseAmount', 'Purchase amount'],
-                  ['totalInterest', 'Total interest'],
-                  ['totalRepayment', 'Total repayment']
-                ].map(([key, label]) => <label key={key} style={formLabel}>{label} (optional)
-                  <FinancialInput aria-label={label} value={formValues.statementDetails?.[key] ?? ''} style={inputStyle}
-                    onChange={event => setFormValues({ ...formValues, statementDetails: { ...formValues.statementDetails, [key]: event.target.value } })} />
-                </label>)}
+                <label style={formLabel}>Total interest (optional)
+                  <FinancialInput aria-label="Total interest" value={formValues.statementDetails?.totalInterest ?? ''} style={inputStyle}
+                    onChange={event => setFormValues({ ...formValues, statementDetails: { ...formValues.statementDetails, totalInterest: event.target.value } })} />
+                </label>
                 <label style={formLabel}>APR (optional)
                   <FinancialInput aria-label="Plan APR" value={formValues.interestRate} style={inputStyle}
                     onChange={event => setFormValues({ ...formValues, interestRate: event.target.value })} />
@@ -1016,25 +1048,21 @@ export default function Debt({ statementExtractor } = {}) {
                     {formValues.purchaseCategory && !expenseCategories.includes(formValues.purchaseCategory) && <option>{formValues.purchaseCategory}</option>}
                   </select>
                 </label>
-                <label style={formLabel}>Remaining Balance
-                  <FinancialInput aria-label="Current balance · amount still owed" value={formValues.currentBalance} style={inputStyle} required
-                    onChange={event => setFormValues({ ...formValues, currentBalance: event.target.value })} />
+                <label style={formLabel}>Balance Owing
+                  <FinancialInput aria-label="Balance Owing" value={formBalance} style={inputStyle} required
+                    onChange={event => {
+                      setPlanBalanceOverridden(true)
+                      setFormValues({ ...formValues, currentBalance: event.target.value })
+                    }} />
                 </label>
+                <p style={{ margin: 0, fontSize: 11 }}>{planBalanceOverridden
+                  ? 'Your entered or saved balance is kept, even if it differs from the installments.'
+                  : 'Calculated from unpaid installments when the schedule is complete. You can enter a verified balance instead.'}</p>
+                {planBalanceOverridden && calculatedPlanBalance != null && <button type="button" style={control}
+                  onClick={() => setPlanBalanceOverridden(false)}>Use unpaid installment balance ({money(calculatedPlanBalance)})</button>}
               </>}
-              {!isNewPaymentPlan && <>
-              {(editingDebt || formSchedule?.kind === 'payment-plan') && <StatementAutofill
-                currentValues={formValues}
-                fieldStyle={inputStyle}
-                buttonStyle={control}
-                extract={statementExtractor}
-                onApply={(values, result) => {
-                  if (isNewPaymentPlan && result.installments?.length) setPreservePlanRows(true)
-                  setFormError(result.installments?.length && (formValues.paymentHistory.length || editingDebtBill?.paymentHistory?.length)
-                    ? 'Scanned details applied. The installment rows were not replaced because this debt has payment history.' : '')
-                  setFormValues(current => applyStatement(values, current, result))
-                }}
-              />}
-              <label style={formLabel}>{isNewPaymentPlan ? 'Plan Name' : 'Debt Name'}
+              {!isPlanForm && <>
+              <label style={formLabel}>Debt Name
                 <input aria-label="Debt name" placeholder="e.g. Auto loan" value={formValues.name} onChange={event => setFormValues({ ...formValues, name: event.target.value })} style={inputStyle} required />
               </label>
               <label style={formLabel}>Purchase Category (optional)
@@ -1046,15 +1074,6 @@ export default function Debt({ statementExtractor } = {}) {
                 </select>
               </label>
               <p style={{ margin: 0, fontSize: 11 }}>Category describes the purchase only. Record the original purchase once in Accounts for spending reports. Debt repayments are excluded from spending; scanning never creates a purchase transaction.</p>
-              {isPlanForm && <details open={isNewPaymentPlan} style={{ fontSize: 12 }}>
-                <summary>Purchase details (optional)</summary>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>
-                  {[['provider', 'Provider'], ['merchant', 'Merchant']].map(([key, label]) => <label key={key} style={formLabel}>{label}
-                    <input aria-label={label} value={formValues[key] ?? ''} style={inputStyle}
-                      onChange={event => setFormValues({ ...formValues, [key]: event.target.value })} />
-                  </label>)}
-                </div>
-              </details>}
               {!isNewPaymentPlan && <label style={formLabel}>Debt Type
                 <select aria-label="Debt type" value={formValues.type} onChange={event => setFormValues({ ...formValues, type: event.target.value })} style={inputStyle} required>
                   {!formValues.type && <option value="">Choose debt type</option>}
@@ -1156,7 +1175,7 @@ export default function Debt({ statementExtractor } = {}) {
                   <option value="plan">Payment Plan</option>
                 </select>
               </label>}
-              {isNewPaymentPlan && <>
+              {isPlanForm && <>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
                   <label style={formLabel}>Number of payments
                     <input aria-label="Number of payments" type="number" min="1" max="600" value={planTerms.count} style={inputStyle}
@@ -1169,7 +1188,7 @@ export default function Debt({ statementExtractor } = {}) {
                       onChange={event => {
                         const firstDate = event.target.value
                         setPlanTerms({ ...planTerms, firstDate })
-                        if (isNewPaymentPlan && preservePlanRows && planTerms.frequency === 'monthly') {
+                        if (preservePlanRows && planTerms.frequency === 'monthly') {
                           const rows = resolveScannedMonthlyDates(formValues.paymentSchedule?.installments ?? [], firstDate)
                           if (rows) changeNewPlanRows(rows)
                         }
@@ -1200,14 +1219,11 @@ export default function Debt({ statementExtractor } = {}) {
                   </select>
                 </label>
                 <PaymentPlanFields rows={formSchedule?.installments ?? []} onChange={changeNewPlanRows}
-                  fieldStyle={inputStyle} labelStyle={formLabel} balance={formValues.currentBalance} allowGenerate={false}
+                  paymentHistory={formValues.paymentHistory} hasBillHistory={Boolean(editingDebtBill?.paymentHistory?.length)}
+                  fieldStyle={inputStyle} labelStyle={formLabel} balance={formBalance} allowGenerate={false}
                   awaitingYear={Boolean(scannedYearRows)} />
               </>}
-              {!isNewPaymentPlan && (formSchedule?.kind === 'payment-plan' ? <PaymentPlanFields rows={formSchedule.installments}
-                paymentHistory={formValues.paymentHistory} fieldStyle={inputStyle} labelStyle={formLabel}
-                balance={formValues.currentBalance} hasBillHistory={Boolean(editingDebtBill?.paymentHistory?.length)}
-                onChange={installments => setFormValues({ ...formValues, paymentSchedule: { ...formSchedule, installments } })} />
-                : <DebtScheduleFields value={formSchedule} nextDate={formValues.nextPaymentDue}
+              {!isPlanForm && <DebtScheduleFields value={formSchedule} nextDate={formValues.nextPaymentDue}
                 nextPayment={formScheduleStatus} error={schedulePreviewError}
                 onChange={paymentSchedule => {
                   if (editingDebt?.paymentSchedule?.totalInstallments != null
@@ -1218,7 +1234,7 @@ export default function Debt({ statementExtractor } = {}) {
                   setFormError('')
                   setFormValues({ ...formValues, paymentSchedule })
                 }}
-                fieldStyle={inputStyle} labelStyle={formLabel} />)}
+                fieldStyle={inputStyle} labelStyle={formLabel} />}
               {formSchedule?.kind !== 'payment-plan' && <label style={formLabel}>Next Payment Due
                 <input
                   aria-label="Next Payment Due"
@@ -1243,7 +1259,7 @@ export default function Debt({ statementExtractor } = {}) {
                   style={inputStyle}
                 />
               </label>}
-              {!isNewPaymentPlan && <label style={formLabel}>Payment Balance Method
+              {!isPlanForm && <label style={formLabel}>Payment Balance Method
                 <select
                   aria-label="Payment balance method"
                   value={formValues.paymentCalculationMethod}

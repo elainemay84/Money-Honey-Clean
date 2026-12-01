@@ -166,8 +166,8 @@ are rejected before restore.
 ### Payment plans and purchase categories
 
 Choose **Add Payment Plan** from the Debt **+** menu, then enter it manually or
-scan a statement. Enter a merchant or plan name, an optional purchase category,
-remaining balance, number of remaining payments, first upcoming date, and frequency. The
+scan a statement. Enter a plan/provider name, optional total interest, APR and purchase
+category, **Balance Owing**, number of payments, first payment date, and frequency. The
 editable installment list is calculated automatically: amounts differ by at
 most one cent and sum to the balance, and monthly dates keep their original day
 where possible. Frequencies include weekly, every two weeks, twice monthly,
@@ -178,12 +178,19 @@ purchase amount, remaining balance, explicit categories, and visible dated
 installments, including separate date/amount/status lines and dated table rows.
 For payment-plan screenshots with separate date and amount columns, OCR coordinates
 pair confident amounts on the same horizontal row, even when OCR reads each column
-separately. Original purchase and remaining scheduled balance stay distinct;
+separately. Original purchase and repayment totals remain compatible with saved plans
+and backups but are not competing amount inputs in Add/Edit Payment Plan.
+**Balance Owing** is calculated from unpaid installments once the complete schedule
+has valid dates and amounts. Recorded payments are excluded only once. An entered,
+scanned provider balance or existing saved balance is preserved even if it differs;
+you can edit it or explicitly choose **Use unpaid installment balance**.
+Incomplete scans never replace a verified balance with a partial sum;
 ambiguous or unreadable installment amounts stay blank rather than being divided
 from either total.
-Horizontal rows of dates and corresponding amounts are paired when both rows
-have the same number of clearly readable entries. A checkout offer does not
-establish a remaining balance or paid status; enter those only after confirming.
+Horizontal dates and amounts are paired by their image positions, including when
+OCR splits them into separate blocks, reads amounts first, or separates currency
+symbols from numbers. A checkout offer never establishes paid status: its installments
+start outstanding, and their sum supplies Balance Owing after date confirmation.
 Recognized rows automatically populate the editable list, including partially
 read rows. Review every suggestion; ambiguous installment dates and unreadable
 amounts are left blank, never guessed. A yearless date such as "Dec 15" in a
