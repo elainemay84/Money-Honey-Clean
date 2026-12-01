@@ -7,7 +7,7 @@ import PaymentPlanFields from './PaymentPlanFields'
 import { getCategories, loadCategoryConfig } from './categoryData.js'
 import { defaultSchedule, generatePaymentPlan, getDebtInstallmentProgress, getDebtScheduledPayments, getInstallmentStatus, getPaidInstallmentNumbers, PAYMENT_FREQUENCY_OPTIONS, scheduleFromForm, sortPaymentPlanInstallments, validatePaymentSchedule } from './debtSchedule.js'
 import { parseFinancialAmount } from './financialAmounts.js'
-import { resolveScannedMonthlyDates } from './statementData.js'
+import { resolveScannedMonthlyDates, resolveScannedPaymentYear } from './statementData.js'
 import { loadSavedAccountData } from './accountStorage.js'
 import { getTodayDate, loadBillData } from './billData.js'
 import {
@@ -184,6 +184,10 @@ export default function Debt({ statementExtractor } = {}) {
     } catch { /* Keep incomplete scanned rows visible until generation inputs are supplied. */ }
   }
   const isPlanForm = isNewPaymentPlan || formSchedule?.kind === 'payment-plan'
+  const scannedYearRows = isNewPaymentPlan && preservePlanRows && planTerms.frequency === 'monthly'
+    && formSchedule?.installments?.length > 1
+    && formSchedule.installments.every(row => !row.dueDate && row.scannedDate)
+    ? formSchedule.installments : null
   let formScheduleStatus
   let schedulePreviewError = ''
   try {
@@ -982,7 +986,7 @@ export default function Debt({ statementExtractor } = {}) {
               </p>}
               {(statementReview?.warnings ?? []).filter(warning =>
                 !(isNewPaymentPlan && statementReview.installments?.length && warning === 'Schedule found from statement. Review before saving.')
-                && !(isNewPaymentPlan && warning === 'Some scanned dates have no year. Confirm each scanned month and day and enter its full date.'
+                && !(isNewPaymentPlan && warning === 'Some scanned dates have no year. The detected months and days are preserved; confirm the year.'
                   && formValues.paymentSchedule?.installments?.every(row => row.dueDate || !row.scannedDate))
               ).map(warning => <p key={warning} role="status" style={{ margin: 0, fontSize: 11 }}>{warning}</p>)}
               {isNewPaymentPlan && <>
@@ -1159,7 +1163,9 @@ export default function Debt({ statementExtractor } = {}) {
                       onChange={event => setPlanTerms({ ...planTerms, count: event.target.value })} />
                   </label>
                   <label style={formLabel}>First payment date
-                    <input aria-label="First payment date" type="date" value={planTerms.firstDate} style={inputStyle}
+                    <input aria-label="First payment date" type={scannedYearRows ? 'text' : 'date'}
+                      value={scannedYearRows ? `${scannedYearRows[0].scannedDate} (year needed)` : planTerms.firstDate}
+                      readOnly={Boolean(scannedYearRows)} style={inputStyle}
                       onChange={event => {
                         const firstDate = event.target.value
                         setPlanTerms({ ...planTerms, firstDate })
@@ -1170,8 +1176,22 @@ export default function Debt({ statementExtractor } = {}) {
                       }} />
                   </label>
                 </div>
-                {preservePlanRows && formValues.paymentSchedule?.installments?.some(row => !row.dueDate && row.scannedDate)
-                  && <p style={{ margin: 0, fontSize: 11 }}>Confirm the first payment date and year to fill a matching monthly timeline. Review all scanned dates.</p>}
+                {scannedYearRows && <label style={formLabel}>Year of first payment
+                  <input aria-label="Year of first payment" type="text" inputMode="numeric" pattern="[0-9]{4}" maxLength={4}
+                    placeholder="YYYY" style={inputStyle} onChange={event => {
+                      const year = event.target.value
+                      if (year.length !== 4) return
+                      const rows = resolveScannedPaymentYear(scannedYearRows, year)
+                      if (!rows) {
+                        setFormError('This year does not give valid dates for the scanned monthly timeline. Review the scanned dates.')
+                        return
+                      }
+                      setFormError('')
+                      setPlanTerms(current => ({ ...current, firstDate: rows[0].dueDate }))
+                      changeNewPlanRows(rows)
+                    }} />
+                  <span style={{ fontSize: 11 }}>Confirm only the year of {scannedYearRows[0].scannedDate}. All scanned months, days, and amounts are kept.</span>
+                </label>}
                 <label style={formLabel}>Frequency
                   <select aria-label="Generated schedule frequency" value={planTerms.frequency} style={inputStyle}
                     onChange={event => setPlanTerms({ ...planTerms, frequency: event.target.value })}>
@@ -1180,7 +1200,8 @@ export default function Debt({ statementExtractor } = {}) {
                   </select>
                 </label>
                 <PaymentPlanFields rows={formSchedule?.installments ?? []} onChange={changeNewPlanRows}
-                  fieldStyle={inputStyle} labelStyle={formLabel} balance={formValues.currentBalance} allowGenerate={false} />
+                  fieldStyle={inputStyle} labelStyle={formLabel} balance={formValues.currentBalance} allowGenerate={false}
+                  awaitingYear={Boolean(scannedYearRows)} />
               </>}
               {!isNewPaymentPlan && (formSchedule?.kind === 'payment-plan' ? <PaymentPlanFields rows={formSchedule.installments}
                 paymentHistory={formValues.paymentHistory} fieldStyle={inputStyle} labelStyle={formLabel}

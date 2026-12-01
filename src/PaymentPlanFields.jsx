@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import FinancialInput from './FinancialInput'
 import { createPaymentPlan, generatePaymentPlan, getInstallmentStatus, PAYMENT_FREQUENCY_OPTIONS, sortPaymentPlanInstallments, validatePaymentSchedule } from './debtSchedule.js'
 
-export default function PaymentPlanFields({ rows: sourceRows, onChange, fieldStyle, labelStyle, paymentHistory = [], balance, hasBillHistory = false, allowGenerate = true }) {
+export default function PaymentPlanFields({ rows: sourceRows, onChange, fieldStyle, labelStyle, paymentHistory = [], balance, hasBillHistory = false, allowGenerate = true, awaitingYear = false }) {
   const rows = useMemo(() => sortPaymentPlanInstallments(sourceRows), [sourceRows])
   const [expanded, setExpanded] = useState(null)
   const [count, setCount] = useState('4')
@@ -73,7 +73,7 @@ export default function PaymentPlanFields({ rows: sourceRows, onChange, fieldSty
               event.preventDefault()
               setExpanded(current => current === row.installmentNumber ? null : row.installmentNumber)
             }}>
-              <span className="payment-plan-row-date"><span className="payment-plan-row-number">Installment {index + 1} · </span>{row.dueDate || 'Missing date'}</span>
+              <span className="payment-plan-row-date"><span className="payment-plan-row-number">Installment {index + 1} · </span>{row.dueDate || (row.scannedDate ? `${row.scannedDate} (year needed)` : 'Missing date')}</span>
               <strong>{String(row.amount ?? '').trim() ? `$${row.amount}` : 'Missing amount'}</strong>
               <span className={`payment-plan-row-status status-${locked ? 'paid' : getInstallmentStatus(row)}`}>
                 {locked || getInstallmentStatus(row) === 'paid' ? 'Paid' : getInstallmentStatus(row) === 'pending' ? 'Pending' : 'Due'}
@@ -81,8 +81,9 @@ export default function PaymentPlanFields({ rows: sourceRows, onChange, fieldSty
               <span className="payment-plan-row-chevron" aria-hidden="true">›</span>
             </summary>
             <div className="payment-plan-row-editor">
-              <label style={labelStyle}>Due Date {row.scannedDate && `(scanned ${row.scannedDate}; ${row.dueDate ? 'review date' : 'confirm date and year'})`}
-                <input aria-label={`Installment ${index + 1} date`} type="date" value={row.dueDate} disabled={locked}
+              <label style={labelStyle}>Due Date {row.scannedDate && `(scanned ${row.scannedDate}; ${row.dueDate ? 'review date' : 'confirm year'})`}
+                <input aria-label={`Installment ${index + 1} date`} type={awaitingYear ? 'text' : 'date'}
+                  value={awaitingYear ? row.scannedDate : row.dueDate} readOnly={awaitingYear} disabled={locked}
                   onChange={event => change(index, { dueDate: event.target.value, scannedDate: '' })} style={fieldStyle} />
               </label>
               <label style={labelStyle}>Amount

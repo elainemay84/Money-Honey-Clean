@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="800" viewBox="0 0 1440 800">
+  <rect width="1440" height="800" fill="#ffffff"/>
+  <g fill="#181818" font-family="Arial, sans-serif">
+    <text x="60" y="90" font-size="48" font-weight="bold">OnePay Later</text>
+    <text x="60" y="160" font-size="36">6 payments</text>
+    <text x="60" y="225" font-size="36">$106.55 per month</text>
+    <text x="60" y="310" font-size="36" font-weight="bold">Payment schedule</text>
+    <g fill="none" stroke="#333333" stroke-width="3">
+      <path d="M140 365H1240"/>
+      <circle cx="140" cy="365" r="10" fill="#ffffff"/>
+      <circle cx="360" cy="365" r="10" fill="#ffffff"/>
+      <circle cx="580" cy="365" r="10" fill="#ffffff"/>
+      <circle cx="800" cy="365" r="10" fill="#ffffff"/>
+      <circle cx="1020" cy="365" r="10" fill="#ffffff"/>
+      <circle cx="1240" cy="365" r="10" fill="#ffffff"/>
+    </g>
+    <g font-size="34">
+      <text x="70" y="435">Dec 18</text>
+      <text x="290" y="435">Jan 18</text>
+      <text x="510" y="435">Feb 18</text>
+      <text x="730" y="435">Mar 18</text>
+      <text x="950" y="435">Apr 18</text>
+      <text x="1170" y="435">May 18</text>
+      <text x="70" y="495">$106.55</text>
+      <text x="290" y="495">$106.55</text>
+      <text x="510" y="495">$106.55</text>
+      <text x="730" y="495">$106.55</text>
+      <text x="950" y="495">$106.55</text>
+      <text x="1170" y="495">$106.56</text>
+    </g>
+    <text x="60" y="600" font-size="36">Purchase amount: $581.23</text>
+    <text x="60" y="665" font-size="36">Total interest: $58.08 (APR: 33.49%)</text>
+    <text x="60" y="730" font-size="36">Total repayment: $639.31</text>
+  </g>
+</svg>

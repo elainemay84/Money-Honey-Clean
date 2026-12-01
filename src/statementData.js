@@ -143,6 +143,14 @@ export function resolveScannedMonthlyDates(rows, firstDate) {
   return rows.map((row, index) => ({ ...row, dueDate: dates[index] }))
 }
 
+export function resolveScannedPaymentYear(rows, year) {
+  if (!/^\d{4}$/.test(String(year))) return null
+  const first = parseDatePrefix(rows[0]?.scannedDate ?? '')
+  if (!first || typeof first === 'string') return null
+  const firstDate = isoDate(Number(year), first.month, first.day)
+  return firstDate ? resolveScannedMonthlyDates(rows, firstDate) : null
+}
+
 export function parseDebtStatement(lines, { paymentPlan = false } = {}) {
   const candidates = Object.fromEntries(STATEMENT_FIELDS.map(field => [field.key, new Set()]))
   const scheduledPayments = new Set()
@@ -269,7 +277,9 @@ export function parseDebtStatement(lines, { paymentPlan = false } = {}) {
     warnings.push('Some unclear values could not be rechecked. Review and complete the form manually.')
   }
   const scheduleWarnings = []
-  const planDetails = parsePaymentPlanStatement(textLines, { paymentPlan })
+  const planDetails = parsePaymentPlanStatement(textLines, {
+    paymentPlan, paymentDate: candidates.nextPaymentDue.size === 1 ? [...candidates.nextPaymentDue][0] : ''
+  })
   Object.assign(values, planDetails.values)
   if (paymentPlan) {
     const names = new Set(textLines.flatMap(line => {
@@ -296,7 +306,7 @@ export function parseDebtStatement(lines, { paymentPlan = false } = {}) {
       values.name = [values.provider, values.merchant].filter(Boolean).join(' - ')
     }
     if (paymentPlan && planDetails.unresolvedDates.length) {
-      warnings.push('Some scanned dates have no year. Confirm each scanned month and day and enter its full date.')
+      warnings.push('Some scanned dates have no year. The detected months and days are preserved; confirm the year.')
     }
     scheduleWarnings.push('Schedule found from statement. Review before saving.')
     if (values.totalInstallments && Number(values.totalInstallments) !== planDetails.installments.length) {
@@ -427,7 +437,30 @@ function resolveYearlessRows(rows) {
   })
 }
 
-export function parsePaymentPlanStatement(lines, { paymentPlan = false } = {}) {
+function resolveMonthlyTimelineYear(rows, paymentDate) {
+  const dates = rows.map(row => row.partial ?? (row.dueDate
+    ? { month: Number(row.dueDate.slice(5, 7)), day: Number(row.dueDate.slice(8, 10)) } : null))
+  if (dates.length < 2 || dates.some(date => !date)) return
+  const anchors = rows.flatMap((row, index) => row.dueDate ? [{ index, date: row.dueDate }] : [])
+  if (paymentDate) {
+    const matches = dates.flatMap((date, index) =>
+      date.month === Number(paymentDate.slice(5, 7)) && date.day === Number(paymentDate.slice(8, 10)) ? [index] : [])
+    if (matches.length === 1) anchors.push({ index: matches[0], date: paymentDate })
+  }
+  if (!anchors.length) return
+  const firstYears = anchors.map(anchor => Number(anchor.date.slice(0, 4))
+    - Math.floor((dates[0].month - 1 + anchor.index) / 12))
+  if (new Set(firstYears).size !== 1) return
+  const unresolved = rows.map((row, index) => ({
+    ...row, dueDate: '', scannedDate: `${MONTHS[dates[index].month - 1]} ${dates[index].day}`
+  }))
+  const resolved = resolveScannedPaymentYear(unresolved, firstYears[0])
+  if (resolved && anchors.every(anchor => resolved[anchor.index].dueDate === anchor.date)) {
+    rows.forEach((row, index) => { row.dueDate = resolved[index].dueDate })
+  }
+}
+
+export function parsePaymentPlanStatement(lines, { paymentPlan = false, paymentDate = '' } = {}) {
   const values = {}
   const provider = new Set()
   const merchants = new Set()
@@ -495,6 +528,7 @@ export function parsePaymentPlanStatement(lines, { paymentPlan = false } = {}) {
       index += consumed
     }
   }
+  if (paymentPlan) resolveMonthlyTimelineYear(installments, paymentDate)
   resolveYearlessRows(installments)
   const relevantRows = installments.filter(row => row.labeled || row.dueDate || row.amount)
   const dateHints = relevantRows.map(row => !row.dueDate && row.partial
@@ -675,7 +709,7 @@ function pairInstallmentColumns(lines) {
   return result
 }
 
-// Low-confidence yearless dates are hints only: a full date must still be entered by the user.
+// Retain positioned month/day tokens even when confidence filtering would remove them.
 function horizontalDateHints(rawLines, lines) {
   const result = [...lines]
   for (let index = 0; index + 1 < rawLines.length; index += 1) {

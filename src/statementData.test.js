@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { getReliableOcrLines, parseBillStatement, parseDebtStatement, parsePaymentPlanScan, resolveScannedMonthlyDates, validateStatementSuggestions } from './statementData.js'
+import { getReliableOcrLines, parseBillStatement, parseDebtStatement, parsePaymentPlanScan, resolveScannedMonthlyDates, resolveScannedPaymentYear, validateStatementSuggestions } from './statementData.js'
 import { electricScooterMarkerOcrData, electricScooterOcrData, homeDepotOcrData, loveseatActivityLines, onePayCheckoutOcrData, wayfairColumnOcrData } from './statementOcrFixture.js'
 import { flattenStatementBackground, getPdfTextLines, getStatementFileKind, hasPaymentPlanContent, MAX_STATEMENT_BYTES, statementCanvasScale } from './statementExtraction.js'
 import { getInstallmentStatus } from './debtSchedule.js'
@@ -34,10 +34,36 @@ test('OnePay OCR reconciles one outlier without guessing years or a remaining ba
   }
 })
 
-test('first payment date uses the earliest recognized full installment date', () => {
+test('one explicit monthly installment anchors the yearless first payment across December', () => {
   const result = parsePaymentPlanScan(['Payment schedule', 'Payment 1 Dec 18 $10.00', 'Payment 2 Jan 18, 2027 $10.00'])
-  assert.equal(result.planTerms.firstDate, '2027-01-18')
-  assert.equal(result.installments[0].dueDate, '')
+  assert.equal(result.planTerms.firstDate, '2026-12-18')
+  assert.equal(result.installments[0].dueDate, '2026-12-18')
+})
+
+test('horizontal yearless dates use an explicit matching payment date, never an unrelated document year', () => {
+  const timeline = [
+    'OnePay Later', '6 payments', 'Payment schedule',
+    'Dec 18 Jan 18 Feb 18 Mar 18 Apr 18 May 18',
+    '$106.55 $106.55 $106.55 $106.55 $106.55 $106.56'
+  ]
+  const expected = ['2026-12-18', '2027-01-18', '2027-02-18', '2027-03-18', '2027-04-18', '2027-05-18']
+  for (const context of ['Next payment due: Dec 18, 2026', 'Next payment: $106.55 on Jan 18, 2027']) {
+    const result = parsePaymentPlanScan([context, ...timeline])
+    assert.deepEqual(result.installments.map(row => row.dueDate), expected)
+    assert.equal(result.planTerms.firstDate, expected[0])
+    assert.equal(result.planTerms.frequency, 'monthly')
+    assert.equal(result.dateHints, undefined)
+  }
+  for (const context of ['Statement date: Dec 1, 2026', 'Purchase date: Nov 18, 2026', 'Next payment due: Dec 19, 2026']) {
+    const result = parsePaymentPlanScan([context, ...timeline])
+    assert.ok(result.installments.every(row => !row.dueDate))
+    const rows = result.installments.map((row, i) => ({ ...row, scannedDate: result.dateHints[i] }))
+    assert.deepEqual(resolveScannedPaymentYear(rows, '2026').map(row => row.dueDate), expected)
+    assert.equal(resolveScannedPaymentYear(rows, '26'), null)
+  }
+  const conflicting = parsePaymentPlanScan(['Next payment due: Dec 18, 2025', 'Payment schedule',
+    'Dec 18 $10.00', 'Jan 18, 2027 $10.00'])
+  assert.equal(conflicting.installments[0].dueDate, '')
 })
 
 test('horizontal checkout timeline retains each amount and asks for missing years', () => {
@@ -306,7 +332,7 @@ test('payment plan cadence inference handles calendar periods and leaves irregul
     ['annual', ['2026-12-15', '2027-12-15', '2028-12-15']],
     ['monthly', ['2027-01-31', '2027-02-28', '2027-03-31']],
     ['', ['2026-12-15', '2027-01-16', '2027-02-15']],
-    ['', ['2026-12-15', 'Jan 15']]
+    ['monthly', ['2026-12-15', 'Jan 15']]
   ]) {
     const result = parsePaymentPlanScan(['Activity', ...dates.map(date => `${date} $25.00 due`)])
     assert.equal(result.planTerms.frequency, frequency)

@@ -187,10 +187,16 @@ establish a remaining balance or paid status; enter those only after confirming.
 Recognized rows automatically populate the editable list, including partially
 read rows. Review every suggestion; ambiguous installment dates and unreadable
 amounts are left blank, never guessed. A yearless date such as "Dec 15" in a
-chronological timeline takes its year only from the explicitly dated rows beside
-it (for example, the next row "Jan 15, 2027"); otherwise it stays blank and
-the scanned month and day are shown as hints to confirm, even when OCR confidence
-is low. Matches
+chronological timeline takes its year from explicitly dated rows beside
+it (for example, the next row "Jan 15, 2027"). A continuous monthly timeline can
+also use an explicitly dated next payment that uniquely matches a visible month
+and day. Otherwise, detected months and days remain visible in the first-payment
+field and installment rows, even when OCR confidence is low. For a fully detected
+monthly timeline, confirm only the **Year of first payment**; all six dates (or
+the visible count) are completed together, including December-to-January rollover,
+without generating a replacement schedule or changing amounts.
+The current year, file modification time, and unrelated document years are not
+treated as proof of the payment year. Matches
 with neither a usable date nor an amount are not added as rows. Correct these
 fields or add missing rows.
 

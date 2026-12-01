@@ -2517,6 +2517,87 @@ test('touch pointerup selects before a delayed click after blur', async () => {
   assert.equal(input.getAttribute('aria-expanded'), 'false')
 })
 
+test('real horizontal yearless image upload preserves dates and fills all six after year-only confirmation', { timeout: 30000 }, async () => {
+  saveDebts([{
+    id: 7, name: 'Existing plan', type: 'Other', startingBalance: 50, currentBalance: 50,
+    interestRate: 0, minimumPayment: 25, paymentHistory: [],
+    paymentSchedule: createPaymentPlan([
+      { dueDate: '2027-01-01', amount: 25 }, { dueDate: '2027-02-01', amount: 25 }
+    ])
+  }])
+  const image = await readFile(new URL('./fixtures/onepay-yearless-payment-plan.png', import.meta.url))
+  let finishScan
+  const completion = new Promise(resolve => { finishScan = resolve })
+  const container = await render(() => React.createElement(Debt, {
+    statementExtractor: async file => {
+      let worker
+      try {
+        worker = await createWorker('eng', 1, {
+          langPath: new URL('../node_modules/@tesseract.js-data/eng/4.0.0', import.meta.url).pathname,
+          cacheMethod: 'none'
+        })
+        await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO })
+        const { data } = await worker.recognize(Buffer.from(await file.arrayBuffer()), {}, { text: false, blocks: true })
+        return parsePaymentPlanScan(getReliableOcrLines(data, { paymentPlan: true }))
+      } finally {
+        await worker?.terminate()
+        finishScan()
+      }
+    }
+  }))
+  const before = createBackupSnapshot(browser.localStorage)
+  const existing = loadDebts()[0]
+  await openPaymentPlan(container, true)
+  await chooseStatementFile(container, 'Statement image', 'onepay.png', 'image/png', image, completion)
+  const form = container.querySelector('[aria-label="Add payment plan form"] form')
+  const dates = ['2026-12-18', '2027-01-18', '2027-02-18', '2027-03-18', '2027-04-18', '2027-05-18']
+  const amounts = ['106.55', '106.55', '106.55', '106.55', '106.55', '106.56']
+  const installmentValues = field => [...form.querySelectorAll(`input[aria-label^="Installment"][aria-label$="${field}"]`)].map(input => input.value)
+  assert.deepEqual(installmentValues('date'), ['dec 18', 'jan 18', 'feb 18', 'mar 18', 'apr 18', 'may 18'])
+  assert.equal(form.querySelector('[aria-label="First payment date"]').value, 'dec 18 (year needed)')
+  assert.doesNotMatch(form.textContent, /Missing date|generate schedule/i)
+  assert.deepEqual(installmentValues('amount'), amounts)
+  assert.equal(form.querySelector('[aria-label="Number of payments"]').value, '6')
+  assert.equal(form.querySelector('[aria-label="Generated schedule frequency"]').value, 'monthly')
+  await changeValue(form.querySelector('[aria-label="Year of first payment"]'), '2026')
+  assert.equal(form.querySelector('[aria-label="First payment date"]').value, dates[0])
+  assert.deepEqual(installmentValues('date'), dates)
+  await changeValue(form.querySelector('[aria-label="Debt name"]'), 'OnePay reviewed')
+  await act(async () => {
+    window.dispatchEvent(new browser.Event('pageshow'))
+    document.dispatchEvent(new browser.Event('visibilitychange'))
+  })
+  assert.deepEqual(installmentValues('date'), dates)
+  assert.deepEqual(installmentValues('amount'), amounts)
+  const unchanged = createBackupSnapshot(browser.localStorage)
+  assert.deepEqual(unchanged.data, before.data)
+  await changeValue(form.querySelector('[aria-label="Current balance · amount still owed"]'), '639.31')
+  await submit(form)
+  const saved = loadDebts().find(debt => debt.name === 'OnePay reviewed')
+  assert.ok(saved)
+  assert.deepEqual(saved.paymentSchedule.installments.map(row => [row.dueDate, row.amount]),
+    dates.map((date, index) => [date, Number(amounts[index])]))
+  const backup = parseBackup(JSON.stringify(createBackupSnapshot(browser.localStorage)), browser.localStorage).backup
+  await act(async () => restoreBackup(backup, browser.localStorage))
+  assert.deepEqual(loadDebts().find(debt => debt.id === saved.id).paymentSchedule, saved.paymentSchedule)
+  assert.deepEqual(loadDebts().find(debt => debt.id === 7), existing)
+})
+
+test('explicit next-payment year reaches all six horizontal timeline dates in React without manual date entry', async () => {
+  const container = await render(() => React.createElement(Debt, { statementExtractor: async () =>
+    parsePaymentPlanScan(['Next payment due: Dec 18, 2026',
+      ...getReliableOcrLines(onePayCheckoutOcrData, { paymentPlan: true })]) }))
+  await openPaymentPlan(container, true)
+  await chooseStatementFile(container, 'Statement image')
+  const form = container.querySelector('[aria-label="Add payment plan form"]')
+  assert.equal(form.querySelector('[aria-label="First payment date"]').value, '2026-12-18')
+  assert.equal(form.querySelector('[aria-label="Year of first payment"]'), null)
+  assert.deepEqual([...form.querySelectorAll('input[aria-label^="Installment"][type="date"]')].map(input => input.value),
+    ['2026-12-18', '2027-01-18', '2027-02-18', '2027-03-18', '2027-04-18', '2027-05-18'])
+  assert.equal(form.querySelector('[aria-label="Generated schedule frequency"]').value, 'monthly')
+  assert.doesNotMatch(form.textContent, /Missing date|confirm.*year/i)
+})
+
 test('checkout scan hands exact installments and independent totals to the editable plan form', async () => {
   const container = await render(() => React.createElement(Debt, { statementExtractor: async () =>
     parsePaymentPlanScan(getReliableOcrLines(onePayCheckoutOcrData, { paymentPlan: true })) }))
@@ -2532,19 +2613,23 @@ test('checkout scan hands exact installments and independent totals to the edita
   assert.equal(form.querySelector('[aria-label="Current balance · amount still owed"]').value, '')
   assert.equal(form.querySelector('[aria-label="Number of payments"]').value, '6')
   assert.equal(form.querySelector('[aria-label="Generated schedule frequency"]').value, 'monthly')
-  assert.equal(form.querySelector('[aria-label="First payment date"]').value, '')
-  assert.match(form.textContent, /confirm the first payment date and year/i)
+  assert.equal(form.querySelector('[aria-label="First payment date"]').value, 'dec 18 (year needed)')
+  assert.match(form.textContent, /confirm only the year of dec 18/i)
+  assert.deepEqual([...form.querySelectorAll('.payment-plan-row-date')].map(row => row.textContent.trim()),
+    ['dec 18', 'jan 18', 'feb 18', 'mar 18', 'apr 18', 'may 18'].map((date, index) => `Installment ${index + 1} · ${date} (year needed)`))
+  assert.doesNotMatch(form.textContent, /Missing date|generate schedule/i)
   const rows = [...form.querySelectorAll('.payment-plan-row')]
   assert.equal(rows.length, 6)
   assert.match(rows[5].textContent, /\$106\.56/)
   assert.match(rows[4].textContent, /\$106\.55/)
   await click(rows[5].querySelector('summary'))
-  assert.match(rows[5].textContent, /scanned may 18; confirm date and year/i)
+  assert.match(rows[5].textContent, /scanned may 18; confirm year/i)
   assert.equal(rows[5].querySelector('[aria-label="Installment 6 amount"]').value, '106.56')
   assert.equal(rows[5].querySelector('[aria-label="Installment 6 status"]').value, 'due')
-  await changeValue(form.querySelector('[aria-label="First payment date"]'), '2026-12-19')
-  assert.ok([...form.querySelectorAll('.payment-plan-row-date')].every(row => row.textContent.includes('Missing date')))
-  await changeValue(form.querySelector('[aria-label="First payment date"]'), '2026-12-18')
+  await changeValue(form.querySelector('[aria-label="Year of first payment"]'), '202')
+  assert.equal(form.querySelector('[aria-label="Installment 1 date"]').value, 'dec 18')
+  await changeValue(form.querySelector('[aria-label="Year of first payment"]'), '2026')
+  assert.equal(form.querySelector('[aria-label="First payment date"]').value, '2026-12-18')
   assert.deepEqual([...form.querySelectorAll('.payment-plan-row')].map(row => row.querySelector('.payment-plan-row-date').textContent.trim()),
     ['2026-12-18', '2027-01-18', '2027-02-18', '2027-03-18', '2027-04-18', '2027-05-18'].map((date, index) => `Installment ${index + 1} · ${date}`))
   assert.equal(form.querySelector('[aria-label="Current balance · amount still owed"]').value, '')
