@@ -116,13 +116,13 @@ export const THEME_STYLES = {
   },
   'pink-sugar': {
     radius: '18px',
-    shadow: '0 8px 22px rgba(116, 49, 80, 0.12), 0 1px 3px rgba(116, 49, 80, 0.06)',
-    pattern: 'radial-gradient(ellipse at 88% 8%, rgba(255, 255, 255, 0.74) 0%, transparent 28%), radial-gradient(ellipse at 9% 86%, rgba(232, 153, 187, 0.14) 0%, transparent 34%), linear-gradient(135deg, #FFF7FA 0%, #FBEAF1 54%, #F4DDE8 100%)',
+    shadow: '0 10px 26px rgba(142, 53, 94, 0.16), 0 2px 6px rgba(142, 53, 94, 0.08)',
+    pattern: 'radial-gradient(ellipse at 14% 12%, rgba(255, 255, 255, 0.78) 0%, transparent 26%), radial-gradient(ellipse at 88% 26%, rgba(255, 255, 255, 0.38) 0%, transparent 24%), radial-gradient(ellipse at 78% 92%, rgba(207, 108, 153, 0.2) 0%, transparent 34%), linear-gradient(135deg, #F8DCE8 0%, #F5D0E0 42%, #EFC2D6 100%)',
     patternSize: 'auto',
-    nav: '#F8E2EC',
+    nav: '#F7DCE8',
     navActive: '#8B2854',
     navInactive: '#674457',
-    statusBar: '#FCEBF2',
+    statusBar: '#F6D8E5',
     buttonText: '#FFFFFF'
   },
   'moody-plum': {
@@ -406,7 +406,7 @@ export const THEME_PRESETS = [
     id: 'pink-sugar',
     name: 'Pink Sugar',
     description: 'Soft pink, frosted glass, and rosy accents',
-    colors: { background: '#FCEBF2', card: '#FFF8FB', accent: '#BF3D76', text: '#492838' },
+    colors: { background: '#F6D8E5', card: '#FFF4F8', accent: '#C63272', text: '#492838' },
     headingFont: 'pacifico',
     bodyFont: 'poppins'
   },
