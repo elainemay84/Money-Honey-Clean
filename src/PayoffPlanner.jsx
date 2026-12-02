@@ -118,9 +118,20 @@ export default function PayoffPlanner({ debts, onClose }) {
     })
   }, [includedDebts, extraPayment, method, orderedIds])
   const allRelevantDebts = [...activeDebts].sort((a, b) => a.name.localeCompare(b.name))
+  const allEligibleDebtsSelected = eligibleDebts.length > 0 && includedDebts.length === eligibleDebts.length
 
   function updateChoice(id, included) {
     setChoices(current => new Map(current).set(id, included))
+    setSaveMessage('')
+  }
+
+  function toggleAllEligibleDebts() {
+    const included = !allEligibleDebtsSelected
+    setChoices(current => {
+      const next = new Map(current)
+      activeDebts.forEach(debt => next.set(debt.id, eligibleDebts.includes(debt) && included))
+      return next
+    })
     setSaveMessage('')
   }
 
@@ -204,6 +215,12 @@ export default function PayoffPlanner({ debts, onClose }) {
           <p style={{ margin: '0 0 9px', fontSize: 10, opacity: 0.75 }}>
             Active debts are loaded from current balances. Fixed installment plans start excluded; no additional interest is applied to them.
           </p>
+          {eligibleDebts.length > 0 && <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}>
+            <button type="button" onClick={toggleAllEligibleDebts}
+              style={{ ...button, minHeight: 30, padding: '5px 8px', fontSize: 11 }}>
+              {allEligibleDebtsSelected ? 'Deselect All' : 'Select All'}
+            </button>
+          </div>}
           {!allRelevantDebts.length && <div style={{ fontSize: 11 }}>No active debt balances to project.</div>}
           <div style={{ display: 'grid', gap: 6 }}>
             {allRelevantDebts.map(debt => {
