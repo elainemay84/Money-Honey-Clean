@@ -3017,7 +3017,7 @@ test('account uncleared net reconciles future and pre-opening register entries i
   assert.deepEqual(values(), ['$200.00', '$155.00', '$45.00'])
 })
 
-test('deleting a linked recurring debt transaction reverses only its bill occurrence and debt payment', async () => {
+test('deleting a cleared recurring debt transaction records a correction and retains its Bill history', async () => {
   seedData({ recurring: true })
   const date = localDate()
   const occurrenceId = `bill:1:${date}`
@@ -3111,15 +3111,15 @@ test('deleting a linked recurring debt transaction reverses only its bill occurr
   const editDialog = container.querySelector('[role="dialog"]')
   await click(button(editDialog, 'Delete Transaction'))
   const confirmation = container.querySelector('[aria-labelledby="delete-transaction-title"]')
-  assert.match(confirmation.textContent, /bill payment/)
-  assert.match(confirmation.textContent, /debt payment/)
-  await click(button(confirmation, 'Delete'))
+  assert.match(confirmation.textContent, /has cleared/)
+  assert.match(confirmation.textContent, /reversal correction/)
+  await click(button(confirmation, 'Delete & Correct History'))
 
   const accountData = readAccountData()
   const billData = JSON.parse(browser.localStorage.getItem('money-honey-bills'))
   const debt = JSON.parse(browser.localStorage.getItem('money-honey-debts')).debts[0]
   assert.deepEqual(accountData.transactions.map(item => item.id), [2, 3])
-  assert.deepEqual(billData.bills[0].paymentHistory.map(entry => entry.dueDate), [nextMonthlyDate(date)])
+  assert.deepEqual(billData.bills[0].paymentHistory.map(entry => entry.dueDate), [date, nextMonthlyDate(date)])
   assert.equal(debt.currentBalance, 200)
   assert.equal(debt.paymentHistory.length, 1)
   assert.ok(debt.paymentHistory[0].reversedAt)
@@ -3183,6 +3183,66 @@ test('deleting a linked income transaction restores only that occurrence to Not 
   await click(button(billsContainer, 'Money In'))
   assert.ok(billsContainer.querySelector('[aria-label="Income row: Paycheck"]'))
   assert.ok(button(billsContainer, 'Receive Paycheck'))
+})
+
+test('regular transaction can link, edit, and delete an extra debt payment without creating a Bill', async () => {
+  seedData()
+  browser.localStorage.setItem('money-honey-debts', JSON.stringify({
+    version: 1,
+    debts: [{
+      id: 77,
+      name: 'Auto loan',
+      type: 'Auto Loan',
+      startingBalance: 1000,
+      currentBalance: 1000,
+      interestRate: 0,
+      paymentCalculationMethod: 'principal-only',
+      paymentHistory: []
+    }]
+  }))
+  const container = await render(Accounts)
+  await click(buttonContaining(container, 'Checking'))
+  await click(button(container, 'Add transaction'))
+  let dialog = container.querySelector('[role="dialog"]')
+  assert.ok(dialog.querySelector('[aria-label="Link to Debt"]'))
+  await changeValue(dialog.querySelector('[aria-label="Payee or description"]'), 'Extra loan payment')
+  await changeValue(dialog.querySelector('[aria-label="Amount"]'), '100')
+  await changeValue(dialog.querySelector('[aria-label="Link to Debt"]'), '77')
+  await submit(dialog.querySelector('form'))
+
+  let transaction = readAccountData().transactions.find(item => item.name === 'Extra loan payment')
+  let debt = loadDebts(browser.localStorage)[0]
+  assert.equal(transaction.linkedDebtId, 77)
+  assert.equal(transaction.linkedDebtPaymentId, debt.paymentHistory[0].id)
+  assert.equal(debt.currentBalance, 900)
+  assert.equal(debt.paymentHistory[0].extraPayment, true)
+  assert.equal(debt.paymentHistory[0].billOccurrenceId, null)
+  assert.equal(JSON.parse(browser.localStorage.getItem('money-honey-bills')).bills[0].paymentHistory.length, 0)
+  const backup = parseBackup(JSON.stringify(createBackupSnapshot(browser.localStorage)), browser.localStorage).backup
+  assert.deepEqual(JSON.parse(backup.data['money-honey-account-data']).transactions, readAccountData().transactions)
+  assert.deepEqual(JSON.parse(backup.data['money-honey-debts']).debts[0].paymentHistory, debt.paymentHistory)
+  const debtView = await render(Debt)
+  await click(debtView.querySelector('[aria-label="Debt row: Auto loan"]'))
+  assert.match(debtView.querySelector('[aria-label="Payment History"]').textContent, /Extra Payment/)
+
+  await click(container.querySelector(`[data-transaction-id="${transaction.id}"]`))
+  dialog = container.querySelector('[role="dialog"]')
+  await changeValue(dialog.querySelector('[aria-label="Amount"]'), '150')
+  await submit(dialog.querySelector('form'))
+  debt = loadDebts(browser.localStorage)[0]
+  assert.equal(debt.currentBalance, 850)
+  assert.equal(debt.paymentHistory.length, 1)
+  assert.equal(debt.paymentHistory[0].total, 150)
+
+  await click(container.querySelector(`[data-transaction-id="${transaction.id}"]`))
+  dialog = container.querySelector('[role="dialog"]')
+  await click(button(dialog, 'Delete Transaction'))
+  const confirmation = container.querySelector('[aria-labelledby="delete-transaction-title"]')
+  await click(button(confirmation, 'Delete'))
+  debt = loadDebts(browser.localStorage)[0]
+  assert.equal(debt.currentBalance, 1000)
+  assert.deepEqual(debt.paymentHistory, [])
+  assert.equal(readAccountData().transactions.length, 0)
 })
 
 test('decimal keypads preserve signed balances and expense amounts without rounding', async () => {

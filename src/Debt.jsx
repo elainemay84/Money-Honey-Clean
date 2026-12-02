@@ -889,10 +889,11 @@ export default function Debt({ statementExtractor } = {}) {
                     <div>
                       <strong>{skip ? payment.skipped ? 'Skipped' : 'Skip undone'
                         : statementPaid || !payment.date ? `Scheduled ${displayDate(payment.scheduledDueDate)}`
-                        : `Paid ${displayDate(payment.date)}`}</strong>
+                        : `${payment.extraPayment ? 'Extra Payment · ' : ''}Paid ${displayDate(payment.date)}`}</strong>
                       {!statementPaid && <div style={{ marginTop: 1, color: '#9B7955', fontSize: 10 }}>
                         {skip ? `Scheduled ${displayDate(payment.scheduledDueDate)}`
-                          : payment.billOccurrenceId ? 'Money Honey · Bills / Accounts' : 'Money Honey · Accounts'}
+                          : payment.extraPayment ? 'Money Honey · Extra Payment'
+                            : payment.billOccurrenceId ? 'Money Honey · Bills / Accounts' : 'Money Honey · Accounts'}
                       </div>}
                     </div>
                     <strong style={{ marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' }}>{money(payment.total)}</strong>

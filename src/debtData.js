@@ -1,7 +1,14 @@
-import { loadSavedAccountData, saveAccountData } from './accountStorage.js'
+import {
+  ACCOUNT_STORAGE_KEY,
+  ACCOUNT_STORAGE_VERSION,
+  loadSavedAccountData,
+  saveAccountData
+} from './accountStorage.js'
 import { getDebtScheduledPayments, getNextScheduledDebtPayment, getPaidInstallmentNumbers, sortPaymentPlanInstallments, validatePaymentSchedule } from './debtSchedule.js'
 import {
   createBillId,
+  BILL_STORAGE_KEY,
+  BILL_STORAGE_VERSION,
   getBillOccurrencesInRange,
   loadBillData,
   saveBillData,
@@ -791,6 +798,60 @@ function updateBalanceReviewFlag(debt) {
   )
 }
 
+function commitLinkedTransactionData({ accountData, debts, bills }, storage) {
+  const debtData = loadDebtData(storage)
+  const nextDebts = debts.map(sortDebtInstallments)
+  assertDebts(nextDebts)
+  const nextDebtData = {
+    version: DEBT_STORAGE_VERSION,
+    debts: nextDebts,
+    assignees: includeDebtAssignees(debtData.assignees, nextDebts)
+  }
+  const changes = [
+    [ACCOUNT_STORAGE_KEY, JSON.stringify({
+      version: ACCOUNT_STORAGE_VERSION,
+      accounts: accountData.accounts,
+      transactions: accountData.transactions
+    })],
+    [DEBT_STORAGE_KEY, JSON.stringify(nextDebtData)]
+  ]
+  if (bills) {
+    changes.push([BILL_STORAGE_KEY, JSON.stringify({
+      version: BILL_STORAGE_VERSION,
+      bills: bills.bills,
+      incomes: bills.incomes
+    })])
+  }
+
+  const previous = changes.map(([key]) => [key, storage.getItem(key)])
+  try {
+    changes.forEach(([key, value]) => storage.setItem(key, value))
+  } catch (error) {
+    let rollbackFailed = false
+    previous.forEach(([key, value]) => {
+      if (value === null) return
+      try {
+        storage.setItem(key, value)
+      } catch {
+        rollbackFailed = true
+      }
+    })
+    if (rollbackFailed) {
+      throw new Error('The linked payment update failed and could not be fully rolled back.', {
+        cause: error
+      })
+    }
+    throw error
+  }
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('money-honey-accounts-updated'))
+    window.dispatchEvent(new Event('money-honey-debts-updated'))
+    if (bills) window.dispatchEvent(new Event('money-honey-bills-updated'))
+  }
+  return nextDebts
+}
+
 export function applyPrincipalOnlyToReviewPayments(debt) {
   let currentBalance = debt.currentBalance
   const paymentHistory = debt.paymentHistory.map(payment => {
@@ -908,7 +969,7 @@ export function recordDebtPaymentFromTransaction(
 
   let { billOccurrenceId, scheduledDueDate } = getLinkedBillOccurrence(transaction, details)
   let inferredOccurrence = false
-  if (!scheduledDueDate && debt.paymentSchedule) {
+  if (!details.extraPayment && !scheduledDueDate && debt.paymentSchedule) {
     const slot = getUnpaidDebtSlot(debt, storage)
     if (slot) {
       scheduledDueDate = slot.scheduledDate
@@ -949,7 +1010,8 @@ export function recordDebtPaymentFromTransaction(
     calculationMethod,
     scheduledDueDate,
     billOccurrenceId,
-    ...(debt.paymentSchedule?.totalInstallments != null ? {
+    ...(details.extraPayment ? { extraPayment: true } : {}),
+    ...(!details.extraPayment && debt.paymentSchedule?.totalInstallments != null ? {
       installmentNumber: getDebtScheduledPayments(debt).find(item => item.scheduledDate === scheduledDueDate)?.installmentNumber
         ?? loadBillData([], storage).bills.find(item => item.id === debt.billId)?.occurrenceOverrides
           ?.find(item => item.scheduledDate === scheduledDueDate)?.installmentNumber ?? null
@@ -961,10 +1023,195 @@ export function recordDebtPaymentFromTransaction(
   debt.paymentHistory = [...debt.paymentHistory, payment]
   debt.currentBalance = roundMoney(Math.max(0, debt.currentBalance - payment.principal))
   updateBalanceReviewFlag(debt)
-  saveAccountData(accountData.accounts, accountData.transactions, storage)
-  saveDebts(debts, storage)
+  commitLinkedTransactionData({ accountData, debts }, storage)
   if (inferredOccurrence) alignDebtBillOccurrence(billOccurrenceId, transaction, storage)
   return payment
+}
+
+export function setDebtPaymentLinkForTransaction(
+  transactionId,
+  debtId,
+  { extraPayment = false } = {},
+  storage = localStorage
+) {
+  const accountData = loadSavedAccountData(storage)
+  const transaction = accountData?.transactions.find(item => item.id === transactionId)
+  if (!transaction) throw new Error('The account transaction is no longer available.')
+  if (debtId != null && (!Number.isInteger(debtId) || transaction.amount >= 0)) {
+    throw new Error('Choose a debt only for an expense transaction.')
+  }
+  const debtData = loadDebtData(storage)
+  const debts = debtData.debts
+  const activePayments = debts.flatMap(debt => debt.paymentHistory
+    .filter(payment => !payment.reversedAt && (
+      payment.transactionId === transactionId
+      || (debt.id === transaction.linkedDebtId && payment.id === transaction.linkedDebtPaymentId)
+    ))
+    .map(payment => ({ debt, payment })))
+  if (activePayments.length > 1) {
+    throw new Error('This transaction has multiple active debt payment records and cannot be edited safely.')
+  }
+  const existingDebt = debts.find(debt => debt.id === transaction.linkedDebtId)
+    ?? debts.find(debt => debt.paymentHistory.some(payment =>
+      payment.id === transaction.linkedDebtPaymentId
+      || (payment.transactionId === transactionId && !payment.reversedAt)
+    ))
+  const existingPayment = existingDebt?.paymentHistory.find(payment =>
+    payment.id === transaction.linkedDebtPaymentId && !payment.reversedAt
+  ) ?? existingDebt?.paymentHistory.find(payment =>
+    payment.transactionId === transactionId && !payment.reversedAt
+  )
+
+  if (existingDebt && existingPayment && existingDebt.id === debtId) {
+    return reconcileDebtPaymentForTransaction(transactionId, storage)
+  }
+
+  if (existingDebt && existingPayment && !existingPayment.reversedAt) {
+    existingDebt.currentBalance = roundMoney(existingDebt.currentBalance + existingPayment.principal)
+    if (transaction.cleared) {
+      existingDebt.paymentHistory = existingDebt.paymentHistory.map(payment =>
+        payment.id === existingPayment.id
+          ? {
+            ...payment,
+            reversedAt: new Date().toISOString(),
+            corrections: [...(payment.corrections ?? []), {
+              total: payment.total,
+              principal: payment.principal,
+              date: payment.date,
+              changedAt: new Date().toISOString(),
+              reason: 'Cleared transaction debt link changed'
+            }]
+          }
+          : payment
+      )
+    } else {
+      existingDebt.paymentHistory = existingDebt.paymentHistory.filter(payment =>
+        payment.id !== existingPayment.id
+      )
+    }
+    updateBalanceReviewFlag(existingDebt)
+  }
+
+  delete transaction.linkedDebtId
+  delete transaction.linkedDebtPaymentId
+  delete transaction.transactionType
+
+  if (debtId == null) {
+    commitLinkedTransactionData({ accountData, debts }, storage)
+    return null
+  }
+
+  const debt = debts.find(item =>
+    item.id === debtId && !item.archived && item.currentBalance !== 0
+  )
+  if (!debt) throw new Error('Choose an active debt.')
+  const {
+    allocation,
+    automaticPrincipal,
+    balanceReviewRequired,
+    calculationMethod
+  } = getLinkedPaymentAllocation(debt, roundMoney(Math.abs(transaction.amount)), {
+    automaticPrincipal: true
+  })
+  if (allocation.principal > debt.currentBalance) {
+    throw new Error('Principal cannot exceed the current debt balance.')
+  }
+  const { billOccurrenceId, scheduledDueDate } = extraPayment
+    ? { billOccurrenceId: null, scheduledDueDate: null }
+    : getLinkedBillOccurrence(transaction, {})
+  const payment = {
+    id: getNextPaymentId(debt),
+    sequence: debt.paymentHistory.length + 1,
+    transactionId,
+    date: transaction.date,
+    total: roundMoney(Math.abs(transaction.amount)),
+    ...allocation,
+    automaticPrincipal,
+    balanceReviewRequired,
+    calculationMethod,
+    ...(extraPayment ? { extraPayment: true } : {}),
+    scheduledDueDate,
+    billOccurrenceId
+  }
+  transaction.linkedDebtId = debt.id
+  transaction.linkedDebtPaymentId = payment.id
+  transaction.transactionType = 'debt-payment'
+  debt.paymentHistory = [...debt.paymentHistory, payment]
+  debt.currentBalance = roundMoney(Math.max(0, debt.currentBalance - payment.principal))
+  updateBalanceReviewFlag(debt)
+  commitLinkedTransactionData({ accountData, debts }, storage)
+  return payment
+}
+
+export function deleteTransactionWithDebtAccounting(
+  transactionId,
+  { returnBill = false } = {},
+  storage = localStorage
+) {
+  const accountData = loadSavedAccountData(storage)
+  const transaction = accountData?.transactions.find(item => item.id === transactionId)
+  if (!transaction) throw new Error('The account transaction is no longer available.')
+  const debts = loadDebts(storage)
+  const linkedPayments = debts.flatMap(debt => debt.paymentHistory
+    .filter(payment => !payment.reversedAt && (
+      payment.transactionId === transactionId
+      || (debt.id === transaction.linkedDebtId && payment.id === transaction.linkedDebtPaymentId)
+    ))
+    .map(payment => ({ debt, payment })))
+  const billData = loadBillData([], storage)
+  const hasBillLink = transaction.linkedBillOccurrenceId != null
+    || transaction.linkedOccurrenceType === 'bill'
+    || billData.bills.some(bill =>
+      bill.paymentHistory?.some(entry => entry.transactionId === transactionId)
+    )
+  const hasIncomeLink = transaction.linkedIncomeOccurrenceId != null
+    || transaction.linkedOccurrenceType === 'income'
+    || billData.incomes.some(income =>
+      income.paymentHistory?.some(entry => entry.transactionId === transactionId)
+    )
+  const hasDebtLink = transaction.linkedDebtId != null
+    || transaction.linkedDebtPaymentId != null
+    || debts.some(debt => debt.paymentHistory.some(payment => payment.transactionId === transactionId))
+  let bills = null
+
+  for (const { debt, payment } of linkedPayments) {
+    debt.currentBalance = roundMoney(debt.currentBalance + payment.principal)
+    debt.paymentHistory = transaction.cleared
+      ? debt.paymentHistory.map(item => item.id === payment.id
+        ? {
+          ...item,
+          reversedAt: new Date().toISOString(),
+          corrections: [...(item.corrections ?? []), {
+            total: payment.total,
+            principal: payment.principal,
+            date: payment.date,
+            changedAt: new Date().toISOString(),
+            reason: 'Cleared transaction deleted'
+          }]
+        }
+        : item)
+      : debt.paymentHistory.filter(item => item.id !== payment.id)
+    updateBalanceReviewFlag(debt)
+  }
+
+  const preserveClearedDebtBill = Boolean(transaction.cleared && hasDebtLink && hasBillLink)
+  if ((hasBillLink || hasIncomeLink || returnBill) && !preserveClearedDebtBill) {
+    bills = {
+      bills: billData.bills.map(bill => ({
+        ...bill,
+        paymentHistory: (bill.paymentHistory ?? [])
+          .filter(entry => entry.transactionId !== transactionId)
+      })),
+      incomes: billData.incomes.map(income => ({
+        ...income,
+        paymentHistory: (income.paymentHistory ?? [])
+          .filter(entry => entry.transactionId !== transactionId)
+      }))
+    }
+  }
+  accountData.transactions = accountData.transactions.filter(item => item.id !== transactionId)
+  commitLinkedTransactionData({ accountData, debts, bills }, storage)
+  return { transaction, returnedBill: Boolean(returnBill && hasBillLink) }
 }
 
 export function createDebtPayment(debtId, paymentId, details, storage = localStorage) {
