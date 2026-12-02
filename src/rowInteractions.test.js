@@ -4125,6 +4125,7 @@ test('Payoff Planner selects all eligible active debts without changing saved pl
     id: 5, name: 'Paid off card', currentBalance: 0, interestRate: 10, minimumPayment: 20
   }]
   const container = await render(() => React.createElement(PayoffPlanner, { debts, onClose() {} }))
+  assert.ok(container.querySelector('[aria-label="Total extra toward all debts each month"]'))
   const checkboxFor = name => {
     const label = [...container.querySelectorAll('label')].find(item =>
       item.textContent.includes(name) && item.querySelector('input[type="checkbox"]')
@@ -4153,6 +4154,17 @@ test('Payoff Planner selects all eligible active debts without changing saved pl
   assert.equal(incompletePlan.checked, false)
   assert.equal(button(container, 'Deselect All').textContent.trim(), 'Deselect All')
   assert.notDeepEqual(estimateText(), beforeSelectAll)
+
+  const chartPoints = () => container.querySelector('polyline').getAttribute('points')
+  const extraInput = container.querySelector('[aria-label="Total extra toward all debts each month"]')
+  const beforeExtraChange = chartPoints()
+  await changeValue(extraInput, '0')
+  assert.notEqual(chartPoints(), beforeExtraChange)
+  await changeValue(extraInput, '100')
+  const beforeMethodChange = chartPoints()
+  await changeValue(container.querySelector('select'), 'snowball')
+  assert.notEqual(chartPoints(), beforeMethodChange)
+  await changeValue(container.querySelector('select'), 'custom')
 
   await click(button(container, 'Save my plan'))
   const savedPlan = JSON.parse(browser.localStorage.getItem('money-honey-payoff-plan'))
