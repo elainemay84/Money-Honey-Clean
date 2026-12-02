@@ -28,6 +28,24 @@ test('snowball and avalanche prioritize balance and APR respectively', () => {
   assert.equal(result.avalanche.paidOrder[0].id, 2)
 })
 
+test('one monthly extra pool is shared across ten selected debts', () => {
+  const debts = Array.from({ length: 10 }, (_, index) => debt(index + 1, 1000, 0, 10))
+  const result = projection(debts, { extraMonthlyPayment: 100 })
+
+  assert.equal(result.selected.monthlyBudget, 200)
+  assert.equal(result.selected.balances[1], 9800)
+})
+
+test('unused extra rolls to the next priority debt in the same month', () => {
+  const result = projection([
+    debt(1, 50, 0, 10),
+    debt(2, 500, 0, 10)
+  ], { extraMonthlyPayment: 100, method: 'custom', customOrder: [1, 2] })
+
+  assert.equal(result.selected.payoffDates.find(item => item.id === 1).month, 1)
+  assert.equal(result.selected.balances[1], 430)
+})
+
 test('custom payoff order is followed and freed minimum payments roll forward', () => {
   const result = projection([
     debt(1, 100, 0, 100),
@@ -35,6 +53,17 @@ test('custom payoff order is followed and freed minimum payments roll forward', 
   ], { extraMonthlyPayment: 0, method: 'custom', customOrder: [2, 1] })
   assert.equal(result.custom.paidOrder[0].id, 1)
   assert.equal(result.custom.payoffDates.find(item => item.id === 2).month, 3)
+  assert.deepEqual(result.custom.balances, [400, 250, 100, 0])
+})
+
+test('custom payoff uses the selected priority order for the shared extra pool', () => {
+  const result = projection([
+    debt(1, 1000, 0, 10),
+    debt(2, 100, 0, 10)
+  ], { extraMonthlyPayment: 100, method: 'custom', customOrder: [1, 2] })
+
+  assert.equal(result.custom.payoffDates.find(item => item.id === 2).month, 10)
+  assert.equal(result.snowball.payoffDates.find(item => item.id === 2).month, 1)
 })
 
 test('more extra payment shortens a payoff and zero APR accrues no interest', () => {

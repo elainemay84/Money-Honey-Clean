@@ -203,8 +203,8 @@ export default function PayoffPlanner({ debts, onClose }) {
             </select>
           </label>
           <label style={{ display: 'grid', gap: 4, fontSize: 11, fontWeight: 700 }}>
-            Extra money toward debt each month
-            <input aria-label="Extra money toward debt each month" type="number" min="0" step="any"
+            Total extra toward all debts each month
+            <input aria-label="Total extra toward all debts each month" type="number" min="0" step="any"
               value={extraPayment} onChange={event => { setExtraPayment(event.target.value); setSaveMessage('') }}
               style={{ minHeight: 40, boxSizing: 'border-box', width: '100%', padding: '7px 9px', border: '1px solid var(--theme-border, #E9D6B7)', borderRadius: 9, background: 'var(--theme-card, #FFFDF8)', color: 'inherit', font: 'inherit' }} />
           </label>
