@@ -19,15 +19,12 @@ import ResponsiveText from './ResponsiveText'
 import {
   createDemoBills,
   getTodayDate,
-  getPaydayBillSummary,
   loadBills,
-  loadIncomeSchedules,
-  loadPaySchedule,
-  savePaySchedule
+  loadIncomeSchedules
 } from './billData.js'
 import { getMainAccountId, loadAccountData, loadSavedAccountData, saveAccountData } from './accountStorage.js'
 import { calculateOverallDebtSummary, getDebtForecastBills, loadDebts } from './debtData.js'
-import { calculatePaycheckForecast } from './paycheckForecast.js'
+import { calculatePaycheckForecast, calculatePayPeriodForecast } from './paycheckForecast.js'
 import { calculateBudgetSnapshot, loadBudgetSettings, loadBudgets } from './budgetData.js'
 import { getHistoricalCategories, getReportingTransactions, loadCategoryConfig } from './categoryData.js'
 import { calculateDailySpending } from './dailySpending.js'
@@ -57,16 +54,11 @@ function App() {
   const [today, setToday] = useState(getTodayDate)
   const [bills, setBills] = useState(() => loadBills(createDemoBills()))
   const [incomeSchedules, setIncomeSchedules] = useState(() => loadIncomeSchedules())
-  const [paySchedule, setPaySchedule] = useState(() => loadPaySchedule())
   const [accountData, setAccountData] = useState(() =>
     loadAccountData(startingAccounts, startingTransactions)
   )
   const [debts, setDebts] = useState(() => loadDebts())
-  const [isForecastOpen, setIsForecastOpen] = useState(false)
   const [isDailyAllowanceOpen, setIsDailyAllowanceOpen] = useState(false)
-  const [isEditingPaySchedule, setIsEditingPaySchedule] = useState(false)
-  const [payFrequency, setPayFrequency] = useState(paySchedule?.frequency ?? 'biweekly')
-  const [nextPayday, setNextPayday] = useState(paySchedule?.nextPayday ?? today)
   const [activePage, setActivePage] = useState(() => hasRestoreNotice() || getProfileActionNotice() ? 'Settings' : 'Home')
   const [editRequest, setEditRequest] = useState(null)
   const [accountRequest, setAccountRequest] = useState(null)
@@ -98,22 +90,15 @@ function App() {
   const isDarkTheme = previewTextColor(themeColor) === '#fffaf2'
   const transactions = accountData?.transactions ?? []
   const forecastBills = getDebtForecastBills(bills, debts)
-  const paycheckForecast = calculatePaycheckForecast({
+  const paycheckForecast = calculatePayPeriodForecast({
     accounts: accountData?.accounts ?? [],
     transactions,
     bills: forecastBills,
+    debts,
     incomes: incomeSchedules,
-    paySchedule,
     today
   })
-  const hasPaycheckForecast = Boolean(paycheckForecast.nextPayday)
-  const paydaySummary = getPaydayBillSummary(
-    forecastBills,
-    hasPaycheckForecast
-      ? { startDate: paycheckForecast.startDate, endDate: paycheckForecast.endDate }
-      : null,
-    transactions
-  )
+  const hasPaycheckForecast = paycheckForecast.hasPayPeriod
   const activeDebts = debts.filter(debt => !debt.archived)
   const debtSummary = calculateOverallDebtSummary(activeDebts)
   const totalStartingDebt = debtSummary.totalStarting
@@ -135,7 +120,6 @@ function App() {
     transactions,
     bills: forecastBills,
     incomes: incomeSchedules,
-    paySchedule,
     today,
     forecastEndDate: rollingForecastEnd.toISOString().slice(0, 10)
   })
@@ -169,14 +153,11 @@ function App() {
     const refreshData = () => {
       setBills(loadBills(createDemoBills()))
       setIncomeSchedules(loadIncomeSchedules())
-      setPaySchedule(loadPaySchedule())
     }
     window.addEventListener('money-honey-bills-updated', refreshData)
-    window.addEventListener('money-honey-pay-schedule-updated', refreshData)
     window.addEventListener('storage', refreshData)
     return () => {
       window.removeEventListener('money-honey-bills-updated', refreshData)
-      window.removeEventListener('money-honey-pay-schedule-updated', refreshData)
       window.removeEventListener('storage', refreshData)
     }
   }, [])
@@ -227,12 +208,6 @@ function App() {
   }, [isProfileActionOpen])
 
   useEffect(() => {
-    if (activePage !== 'Home') return
-    setIsForecastOpen(false)
-    setIsEditingPaySchedule(false)
-  }, [activePage])
-
-  useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
     document.documentElement.scrollTop = 0
     document.body.scrollTop = 0
@@ -254,15 +229,6 @@ function App() {
       window.removeEventListener('storage', refreshAccountData)
     }
   }, [])
-
-  function savePaydaySchedule(event) {
-    event.preventDefault()
-    if (!nextPayday) return
-    const schedule = { frequency: payFrequency, nextPayday }
-    savePaySchedule(schedule)
-    setPaySchedule(schedule)
-    setIsEditingPaySchedule(false)
-  }
 
   function updateSettingsTransactions(nextTransactions) {
     setAccountData(current => ({ ...current, transactions: nextTransactions }))
@@ -366,56 +332,18 @@ function App() {
           marginBottom: 12
         }}>
           <p style={{ margin: 0, color: '#79502A', fontSize: 11, fontWeight: 'bold', letterSpacing: 0.5 }}>
-            LEFT UNTIL PAYDAY
+            PROJECTED BEFORE NEXT PAYDAY
           </p>
           <h2 style={{ fontSize: 32, lineHeight: 1.1, margin: '5px 0 3px', color: '#493320' }}>
             {hasPaycheckForecast
               ? money(paycheckForecast.projectedRemainingFunds)
-              : 'Set up income'}
+              : 'Payday unknown'}
           </h2>
           <p style={{ margin: 0, color: '#79502A', fontSize: 12 }}>
             {hasPaycheckForecast
-              ? `Next payday · ${formatForecastDate(paycheckForecast.nextPayday)}`
-              : 'Set up income to see your forecast'}
+              ? `Current pay period · ${formatForecastDate(paycheckForecast.startDate)} – ${formatForecastDate(paycheckForecast.endDate)}`
+              : paycheckForecast.message}
           </p>
-          <details
-            open={isForecastOpen}
-            onToggle={event => setIsForecastOpen(event.currentTarget.open)}
-            style={{ marginTop: 12, color: '#79502A', fontSize: 12 }}
-          >
-            <summary style={{ cursor: 'pointer', fontWeight: 'bold' }}>
-              Paycheck-to-Paycheck Forecast
-            </summary>
-            {hasPaycheckForecast ? (
-              <div style={{ display: 'grid', gap: 6, marginTop: 9 }}>
-                {[
-                  ['Available Funds', money(paycheckForecast.availableFunds)],
-                  ['Upcoming Income', money(paycheckForecast.upcomingIncome)],
-                  ['Upcoming Expenses', money(paycheckForecast.scheduledBills)],
-                  ['Projected Remaining Funds', money(paycheckForecast.projectedRemainingFunds)]
-                ].map(([label, value]) => (
-                  <div key={label} style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    gap: 10,
-                    paddingBottom: 5,
-                    borderBottom: '1px solid #D8B87F'
-                  }}>
-                    <span>{label}</span>
-                    <strong style={{ color: '#493320', whiteSpace: 'nowrap' }}>{value}</strong>
-                  </div>
-                ))}
-                <p style={{ margin: 0, fontSize: 11 }}>
-                  Available includes cleared and uncleared entries through today in all active
-                  checking, savings, cash and other cash accounts, including negative balances.
-                  Forecast includes payday; expenses include registered payments and unpaid bills
-                  (including overdue bills), counted once.
-                </p>
-              </div>
-            ) : (
-              <p style={{ margin: '9px 0 0' }}>Set up income to see your forecast</p>
-            )}
-          </details>
         </section>
 
         <section style={{
@@ -432,143 +360,64 @@ function App() {
             marginBottom: 10
           }}>
             <h2 style={{ margin: 0, fontSize: 18 }}>Bills Before Payday</h2>
-            <button
-              type="button"
-              onClick={() => setIsEditingPaySchedule(value => !value)}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                color: '#B87522',
-                fontSize: 11,
-                cursor: 'pointer',
-                padding: 4
-              }}
-            >
-              {isEditingPaySchedule ? 'Close settings' : 'Payday settings'}
-            </button>
           </div>
 
-          {isEditingPaySchedule ? (
-            <form onSubmit={savePaydaySchedule} style={{ display: 'grid', gap: 8 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <label style={{ display: 'grid', gap: 4, color: '#79502A', fontSize: 11 }}>
-                  Pay frequency
-                  <select
-                    value={payFrequency}
-                    onChange={event => setPayFrequency(event.target.value)}
-                    style={{ padding: 7, border: '1px solid #E9D6B7', borderRadius: 8, background: '#FFFFFF' }}
-                  >
-                    <option value="weekly">Weekly</option>
-                    <option value="biweekly">Every two weeks</option>
-                    <option value="monthly">Monthly</option>
-                  </select>
-                </label>
-                <label style={{ display: 'grid', gap: 4, color: '#79502A', fontSize: 11 }}>
-                  Next payday
-                  <input
-                    type="date"
-                    value={nextPayday}
-                    onChange={event => setNextPayday(event.target.value)}
-                    required
-                    style={{ padding: 7, border: '1px solid #E9D6B7', borderRadius: 8, background: '#FFFFFF' }}
-                  />
-                </label>
-              </div>
-              <button
-                type="submit"
-                className="theme-primary-action"
-                style={{
-                  justifySelf: 'end',
-                  border: 'none',
-                  borderRadius: 8,
-                  padding: '7px 10px',
-                  background: '#B87522',
-                  color: '#FFFFFF',
-                  fontSize: 12,
-                  fontWeight: 'bold',
-                  cursor: 'pointer'
-                }}
-              >
-                Save schedule
-              </button>
-            </form>
-          ) : paydaySummary ? (
+          {hasPaycheckForecast ? (
             <>
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                gap: 8,
-                marginBottom: 10
-              }}>
+              <p style={{ margin: '0 0 10px', color: '#79502A', fontSize: 11 }}>
+                {formatForecastDate(paycheckForecast.startDate)} through {formatForecastDate(paycheckForecast.endDate)}
+                {' · '}next paycheck {formatForecastDate(paycheckForecast.nextPayday)}
+              </p>
+              <div style={{ display: 'grid', gap: 7 }}>
                 {[
-                  ['TOTAL DUE', paydaySummary.totalDue, '#B87522'],
-                  ['CLEARED', paydaySummary.cleared, '#21834B'],
-                  ['REMAINING', paydaySummary.remaining, '#9B463E']
-                ].map(([label, amount, color]) => (
-                  <div key={label} style={{ minWidth: 0 }}>
-                    <div style={{ color: '#79502A', fontSize: 10, fontWeight: 'bold', letterSpacing: 0.3 }}>
-                      {label}
-                    </div>
+                  ['Pay-period opening funds', paycheckForecast.openingFunds],
+                  ['Starting paycheck', paycheckForecast.startingPaycheck],
+                  ['Total additional income', paycheckForecast.additionalIncome],
+                  ['Total outgoing transactions', paycheckForecast.outgoingTransactions ? -paycheckForecast.outgoingTransactions : 0],
+                  ['Scheduled unpaid Bills and debt payments', paycheckForecast.scheduledBills === 0 ? 0 : -paycheckForecast.scheduledBills],
+                  ['Projected money remaining', paycheckForecast.projectedRemainingFunds]
+                ].map(([label, amount]) => (
+                  <div key={label} style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    paddingBottom: 5,
+                    borderBottom: '1px solid #EEE5D9',
+                    color: '#79502A',
+                    fontSize: 12
+                  }}>
+                    <span>{label}</span>
                     <strong style={{
-                      display: 'block',
-                      marginTop: 3,
-                      color,
-                      fontSize: 15,
+                      color: amount < 0 ? '#9B463E' : '#493320',
                       whiteSpace: 'nowrap',
                       fontVariantNumeric: 'tabular-nums'
-                    }}>
-                      {money(amount)}
-                    </strong>
+                    }}>{money(amount)}</strong>
                   </div>
                 ))}
               </div>
-              <div
-                role="progressbar"
-                aria-label="Bills cleared"
-                aria-valuemin={0}
-                aria-valuemax={paydaySummary.totalCount}
-                aria-valuenow={paydaySummary.clearedCount}
-                style={{ height: 7, overflow: 'hidden', borderRadius: 999, background: '#F1EEE9' }}
-              >
-                <div style={{
-                  width: paydaySummary.totalCount
-                    ? `${(paydaySummary.clearedCount / paydaySummary.totalCount) * 100}%`
-                    : '0%',
-                  height: '100%',
-                  borderRadius: 999,
-                  background: '#6E9A72',
-                  transition: 'width 160ms ease'
-                }} />
-              </div>
-              <p style={{ margin: '6px 0 0', color: '#79502A', fontSize: 11 }}>
-                {paydaySummary.clearedCount} of {paydaySummary.totalCount} bills cleared
-              </p>
-              <p style={{ margin: '6px 0 0', color: '#79502A', fontSize: 11 }}>
-                Remaining: {money(paydaySummary.pending)} paid but uncleared
-                {' · '}{money(paydaySummary.unpaid)} unpaid. All scheduled accounts;
-                includes overdue bills and payday.
-              </p>
-              {hasPaycheckForecast && paycheckForecast.nextPaydayIncome > 0 && (
-                <div style={{
-                  marginTop: 10,
-                  paddingTop: 9,
-                  borderTop: '1px solid #EEE5D9',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                  color: '#79502A',
-                  fontSize: 12
-                }}>
-                  <span>Income expected · {formatForecastDate(paycheckForecast.nextPayday)}</span>
-                  <strong style={{ color: '#21834B', whiteSpace: 'nowrap' }}>
-                    {money(paycheckForecast.nextPaydayIncome)}
-                  </strong>
+              <details style={{ marginTop: 10, color: '#79502A', fontSize: 11 }}>
+                <summary style={{ cursor: 'pointer', fontWeight: 'bold' }}>Pay-period activity</summary>
+                <div style={{ display: 'grid', gap: 5, marginTop: 8 }}>
+                  {paycheckForecast.activity.map((item, index) => (
+                    <div key={`${item.date}:${item.name}:${index}`} style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: 10
+                    }}>
+                      <span>{formatForecastDate(item.date)} · {item.name}</span>
+                      <strong style={{
+                        color: item.amount < 0 ? '#9B463E' : '#21834B',
+                        whiteSpace: 'nowrap'
+                      }}>{money(item.amount)}</strong>
+                    </div>
+                  ))}
+                  {!paycheckForecast.activity.length && <span>No activity recorded in this period.</span>}
                 </div>
-              )}
+              </details>
             </>
           ) : (
-            <p style={{ margin: 0, color: '#79502A', fontSize: 12 }}>
-              Set up a payday schedule to see this summary.
+            <p style={{ margin: 0, color: '#79502A', fontSize: 12 }} role="status">
+              {paycheckForecast.message}
             </p>
           )}
         </section>

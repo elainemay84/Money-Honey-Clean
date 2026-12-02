@@ -11,7 +11,7 @@ import { createPayInFourSchedule, createPaymentPlan, createRecurringSchedule, ge
 import { createBackupSnapshot, parseBackup, restoreBackup } from './backupData.js'
 import { loadPayees, savePayees } from './payeeData.js'
 import { rememberPayeeCategory, suggestRememberedCategory } from './categoryMemoryData.js'
-import { getBillOccurrencesInRange, getIncomeOccurrencesInRange, saveBillData, savePaySchedule } from './billData.js'
+import { getBillOccurrencesInRange, saveBillData } from './billData.js'
 import { createOccurrenceTransaction, saveAccountData, setOccurrenceTransactionCleared, updateOccurrenceTransaction } from './accountStorage.js'
 import { getSpendingByCategory } from './reportData.js'
 import { getBudgetSpendingByCategory } from './budgetData.js'
@@ -1645,98 +1645,94 @@ after(async () => {
   browser.happyDOM.abort()
 })
 
-test('Home reconciles live account, clearing, payment, date, income, debt and payday changes without reload', async () => {
+test('Home pay-period forecast updates live without payday settings or duplicate scheduled items', async () => {
   const today = localDate()
-  const payday = shiftDate(today, 2)
-  const accounts = [
-    { id: 1, name: 'Checking', type: 'Checking', openingBalance: 100, openingDate: today },
-    { id: 2, name: 'Savings', type: 'Savings', openingBalance: 50, openingDate: today }
+  const payday = shiftDate(today, -7)
+  const nextPayday = shiftDate(today, 7)
+  const billDate = shiftDate(today, 1)
+  const accounts = [{
+    id: 1, name: 'Checking', type: 'Checking', openingBalance: 1000,
+    openingDate: shiftDate(payday, -30)
+  }]
+  const transactions = [
+    { id: 1, accountId: 1, name: 'Before payday', amount: -100, date: shiftDate(payday, -1), cleared: true },
+    { id: 2, accountId: 1, name: 'Paycheck', amount: 1000, date: payday, cleared: true, category: 'Paycheck', categoryType: 'income' },
+    { id: 3, accountId: 1, name: 'Cleared expense', amount: -40, date: shiftDate(payday, 1), cleared: true },
+    { id: 4, accountId: 1, name: 'Uncleared expense', amount: -30, date: today, cleared: false },
+    { id: 5, accountId: 1, name: 'Child Support', amount: 50, date: shiftDate(today, -1), cleared: false, category: 'Child Support', categoryType: 'income' },
+    { id: 6, accountId: 1, name: 'Future expense', amount: -20, date: shiftDate(nextPayday, -1), cleared: false },
+    { id: 7, accountId: 1, name: 'Next paycheck', amount: 1000, date: nextPayday, cleared: false, category: 'Paycheck', categoryType: 'income' }
   ]
-  const expenses = [{ id: 1, accountId: 1, amount: -400, date: today, cleared: false }]
   const bills = [{
-    id: 1, name: 'Utility', amount: 80, dueDate: today, accountId: 1,
+    id: 1, name: 'Utility', amount: 80, dueDate: billDate, accountId: 1,
     frequency: 'one-time', paymentHistory: []
   }]
-  const incomes = [{
-    id: 1, name: 'Paycheck', amount: 200, dueDate: payday, accountId: 1,
-    frequency: 'weekly', paymentHistory: []
-  }]
-  saveAccountData(accounts, expenses)
-  saveBillData({ bills, incomes })
-  savePaySchedule({ frequency: 'weekly', nextPayday: payday })
+  saveAccountData(accounts, transactions)
+  saveBillData({ bills, incomes: [] })
   const financialDataBefore = browser.localStorage.getItem('money-honey-account-data')
   const container = await render(App)
   const forecast = [...container.querySelectorAll('section')].find(item =>
-    item.textContent.includes('LEFT UNTIL PAYDAY')
+    item.textContent.includes('PROJECTED BEFORE NEXT PAYDAY')
   )
   const summary = [...container.querySelectorAll('section')].find(item =>
     item.textContent.includes('Bills Before Payday')
   )
-  const amountFor = label => [...forecast.querySelectorAll('strong')].find(item =>
-    item.parentElement.querySelector('span')?.textContent === label
-  )?.textContent
-  const projected = () => amountFor('Projected Remaining Funds')
-  assert.equal(amountFor('Available Funds'), '-$250.00')
-  assert.equal(amountFor('Upcoming Income'), '$200.00')
-  assert.equal(amountFor('Upcoming Expenses'), '$80.00')
-  assert.equal(projected(), '-$130.00')
+  const amountFor = label => [...summary.querySelectorAll('span')].find(item =>
+    item.textContent === label
+  )?.nextElementSibling?.textContent
+  const projected = () => forecast.querySelector('h2').textContent
+  assert.ok(forecast.textContent.includes(`${displayDate(payday)} – ${displayDate(shiftDate(nextPayday, -1))}`))
+  assert.equal(amountFor('Pay-period opening funds'), '$900.00')
+  assert.equal(amountFor('Starting paycheck'), '$1,000.00')
+  assert.equal(amountFor('Total additional income'), '$50.00')
+  assert.equal(amountFor('Total outgoing transactions'), '-$90.00')
+  assert.equal(amountFor('Scheduled unpaid Bills and debt payments'), '-$80.00')
+  assert.equal(amountFor('Projected money remaining'), '$1,780.00')
+  assert.equal(projected(), '$1,780.00')
+  assert.equal(summary.querySelector('button'), null)
+  assert.equal(container.textContent.includes('Payday settings'), false)
   assert.equal(browser.localStorage.getItem('money-honey-account-data'), financialDataBefore)
-  assert.match(summary.textContent, /\$0.00 paid but uncleared.*\$80.00 unpaid/)
 
-  await act(async () => saveAccountData(accounts, [
-    ...expenses, { id: 2, accountId: 1, amount: -20, date: today, cleared: false }
-  ]))
-  assert.equal(projected(), '-$150.00')
-  await act(async () => setOccurrenceTransactionCleared(2, true))
-  assert.equal(projected(), '-$150.00')
-  await act(async () => setOccurrenceTransactionCleared(2, false))
-  assert.equal(projected(), '-$150.00')
+  await act(async () => saveAccountData(accounts, [...transactions, {
+    id: 8, accountId: 1, name: 'Backdated expense', amount: -10,
+    date: shiftDate(payday, 2), cleared: false
+  }]))
+  assert.equal(projected(), '$1,770.00')
+  await act(async () => setOccurrenceTransactionCleared(4, true))
+  assert.equal(projected(), '$1,770.00')
+  await act(async () => setOccurrenceTransactionCleared(4, false))
+  assert.equal(projected(), '$1,770.00')
+  await act(async () => updateOccurrenceTransaction(8, { amount: -15 }))
+  assert.equal(projected(), '$1,765.00')
+  await act(async () => saveAccountData(accounts, transactions))
+  assert.equal(projected(), '$1,780.00')
 
+  await act(async () => {
+    saveBillData({
+      bills: [{ ...bills[0], paymentHistory: [{ dueDate: billDate, skipped: true }] }],
+      incomes: []
+    })
+    browser.dispatchEvent(new Event('money-honey-bills-updated'))
+  })
+  assert.equal(amountFor('Scheduled unpaid Bills and debt payments'), '$0.00')
+  assert.equal(projected(), '$1,860.00')
+
+  await act(async () => {
+    saveBillData({ bills, incomes: [] })
+    browser.dispatchEvent(new Event('money-honey-bills-updated'))
+  })
+  const occurrence = getBillOccurrencesInRange(bills, billDate, billDate, readAccountData().transactions)[0]
   let billPayment
   await act(async () => {
-    const [occurrence] = getBillOccurrencesInRange(bills, today, payday, readAccountData().transactions)
     billPayment = createOccurrenceTransaction('out', occurrence, today).transaction
   })
-  assert.equal(amountFor('Available Funds'), '-$350.00')
-  assert.equal(amountFor('Upcoming Expenses'), '$0.00')
-  assert.equal(projected(), '-$150.00')
-  assert.match(summary.textContent, /\$80.00 paid but uncleared.*\$0.00 unpaid/)
-  assert.match(summary.textContent, /0 of 1 bills cleared/)
-
+  assert.equal(amountFor('Scheduled unpaid Bills and debt payments'), '$0.00')
+  assert.equal(amountFor('Total outgoing transactions'), '-$170.00')
+  assert.equal(projected(), '$1,780.00')
   await act(async () => setOccurrenceTransactionCleared(billPayment.id, true))
-  assert.match(summary.textContent, /1 of 1 bills cleared/)
-  assert.equal(projected(), '-$150.00')
+  assert.equal(projected(), '$1,780.00')
   await act(async () => setOccurrenceTransactionCleared(billPayment.id, false))
-  assert.match(summary.textContent, /0 of 1 bills cleared/)
-  await act(async () => updateOccurrenceTransaction(billPayment.id, { date: shiftDate(today, 1) }))
-  assert.equal(amountFor('Available Funds'), '-$270.00')
-  assert.equal(amountFor('Upcoming Expenses'), '$80.00')
-  assert.equal(projected(), '-$150.00')
-
-  await act(async () => {
-    const [occurrence] = getIncomeOccurrencesInRange(incomes, today, payday, readAccountData().transactions)
-    createOccurrenceTransaction('in', occurrence, today)
-  })
-  assert.equal(amountFor('Available Funds'), '-$70.00')
-  assert.equal(amountFor('Upcoming Income'), '$0.00')
-  assert.equal(projected(), '-$150.00')
-
-  await act(async () => saveDebts([{
-    id: 7, name: 'Plan', type: 'Other', startingBalance: 30, currentBalance: 30,
-    minimumPayment: 30, interestRate: 0, accountId: 1, paymentHistory: [],
-    paymentSchedule: createPaymentPlan([{ dueDate: today, amount: 30 }])
-  }]))
-  assert.equal(projected(), '-$180.00')
-  await act(async () => createDebtPayment(7, '7:1', {
-    total: 30, principal: 30, interest: 0, fees: 0, date: today, accountId: 1
-  }))
-  assert.equal(projected(), '-$180.00')
-  assert.equal(amountFor('Available Funds'), '-$100.00')
-  assert.equal(amountFor('Upcoming Expenses'), '$80.00')
-
-  await act(async () => savePaySchedule({ frequency: 'weekly', nextPayday: today }))
-  assert.match(forecast.textContent, new RegExp(displayDate(today)))
-  assert.equal(amountFor('Upcoming Expenses'), '$80.00')
+  assert.equal(projected(), '$1,780.00')
 })
 
 test('bill row opens editing directly; Pay records once and Paid requires confirmation to undo', async () => {
@@ -2408,13 +2404,14 @@ test('Home Quick Add preselects Main Account, defaults to today and Uncleared, a
   assert.deepEqual(keys.map(key => browser.localStorage.getItem(key)), saved)
 })
 
-test('Home Quick Add changes destination before saving one independent transaction and refreshes Home and running balances', async () => {
+test('Home Quick Add changes destination and does not invent a payday from one paycheck entry', async () => {
   const before = seedDuplicateTransaction()
   before.accounts[1].isMain = true
   saveAccountData(before.accounts, before.transactions)
   const container = await render(App)
-  const forecastFunds = () => [...container.querySelectorAll('span')].find(item => item.textContent === 'Available Funds').nextElementSibling.textContent
-  assert.equal(forecastFunds(), '$1,160.00')
+  const forecastMessage = () => [...container.querySelectorAll('[role="status"]')]
+    .find(item => item.textContent.includes('Paycheck dates'))
+  assert.ok(forecastMessage())
   const linkedBefore = ['money-honey-bills', 'money-honey-debts'].map(key => browser.localStorage.getItem(key))
   await click(button(container, 'Open quick add menu'))
   await click(button(container, 'Quick Add Transaction'))
@@ -2435,7 +2432,7 @@ test('Home Quick Add changes destination before saving one independent transacti
   })
   assert.deepEqual(['money-honey-bills', 'money-honey-debts'].map(key => browser.localStorage.getItem(key)), linkedBefore)
   assert.ok(container.querySelector('.home-fab'))
-  assert.equal(forecastFunds(), '$1,185.50')
+  assert.ok(forecastMessage())
   await click(container.querySelector('nav').children[1])
   await click(container.querySelector('[data-account-id="1"]'))
   assert.deepEqual([...container.querySelectorAll('.account-summary-value')].map(item => item.textContent), [
