@@ -12,6 +12,7 @@ import {
   calculateDebtDueDate,
   calculateOverallDebtSummary,
   createDebtPayment,
+  deleteTransactionWithDebtAccounting,
   debtPaymentNeedsBalanceReview,
   deleteDebt,
   deleteDebtAssignee,
@@ -32,6 +33,7 @@ import {
   renameDebtAssignee,
   renameDebtPurchaseCategory,
   saveDebts,
+  setDebtPaymentLinkForTransaction,
   synchronizeDebtBills,
   getNextDebtPaymentDue,
   validateDebt
@@ -604,6 +606,227 @@ function seed(storage) {
     paymentHistory: []
   }], storage)
 }
+
+test('extra transaction debt links reconcile edits and remove uncleared provisional history', () => {
+  const storage = createStorage()
+  seed(storage)
+  saveDebts(loadDebts(storage).map(debt => ({
+    ...debt,
+    interestRate: 0,
+    paymentCalculationMethod: 'principal-only'
+  })), storage)
+  const accountData = loadSavedAccountData(storage)
+  accountData.transactions.push({
+    id: 12, sequence: 12, accountId: 1, name: 'Extra auto loan payment',
+    amount: -100, date: '2026-04-15', cleared: false
+  })
+  saveAccountData(accountData.accounts, accountData.transactions, storage)
+
+  const payment = setDebtPaymentLinkForTransaction(12, 7, { extraPayment: true }, storage)
+  assert.equal(payment.extraPayment, true)
+  assert.equal(payment.billOccurrenceId, null)
+  assert.equal(loadDebts(storage)[0].currentBalance, 7900)
+
+  const edited = loadSavedAccountData(storage)
+  edited.transactions[0].amount = -175
+  saveAccountData(edited.accounts, edited.transactions, storage)
+  setDebtPaymentLinkForTransaction(12, 7, { extraPayment: true }, storage)
+  assert.equal(loadDebts(storage)[0].currentBalance, 7825)
+  assert.equal(loadDebts(storage)[0].paymentHistory[0].total, 175)
+
+  deleteTransactionWithDebtAccounting(12, {}, storage)
+  assert.equal(loadDebts(storage)[0].currentBalance, 8000)
+  assert.deepEqual(loadDebts(storage)[0].paymentHistory, [])
+  assert.deepEqual(loadSavedAccountData(storage).transactions, [])
+})
+
+test('changing an uncleared extra payment debt moves its balance adjustment and stable link', () => {
+  const storage = createStorage()
+  seed(storage)
+  saveDebts([
+    ...loadDebts(storage).map(debt => ({
+      ...debt,
+      interestRate: 0,
+      paymentCalculationMethod: 'principal-only'
+    })),
+    {
+      id: 8, name: 'Personal loan', type: 'Personal Loan',
+      startingBalance: 5000, currentBalance: 4000, interestRate: 0,
+      paymentCalculationMethod: 'principal-only', paymentHistory: []
+    }
+  ], storage)
+  const accountData = loadSavedAccountData(storage)
+  accountData.transactions.push({
+    id: 12, sequence: 12, accountId: 1, name: 'Extra payment',
+    amount: -125, date: '2026-04-15', cleared: false
+  })
+  saveAccountData(accountData.accounts, accountData.transactions, storage)
+
+  setDebtPaymentLinkForTransaction(12, 7, { extraPayment: true }, storage)
+  const originalPaymentId = loadSavedAccountData(storage).transactions[0].linkedDebtPaymentId
+  setDebtPaymentLinkForTransaction(12, 8, { extraPayment: true }, storage)
+
+  const debts = loadDebts(storage)
+  assert.equal(debts.find(debt => debt.id === 7).currentBalance, 8000)
+  assert.equal(debts.find(debt => debt.id === 7).paymentHistory.length, 0)
+  assert.equal(debts.find(debt => debt.id === 8).currentBalance, 3875)
+  assert.equal(debts.find(debt => debt.id === 8).paymentHistory[0].extraPayment, true)
+  assert.notEqual(debts.find(debt => debt.id === 8).paymentHistory[0].id, originalPaymentId)
+  assert.equal(loadSavedAccountData(storage).transactions[0].linkedDebtId, 8)
+  assert.equal(loadSavedAccountData(storage).transactions[0].linkedDebtPaymentId, debts.find(debt => debt.id === 8).paymentHistory[0].id)
+})
+
+test('deleting an uncleared scheduled debt payment restores its Bill and permits Skip or Pay again', () => {
+  const storage = createStorage()
+  seed(storage)
+  saveDebts(loadDebts(storage).map(debt => ({
+    ...debt,
+    interestRate: 0,
+    paymentCalculationMethod: 'principal-only'
+  })), storage)
+  const bill = {
+    id: 11,
+    name: 'Auto loan',
+    amount: 300,
+    dueDate: '2026-04-15',
+    frequency: 'monthly',
+    accountId: 1,
+    debtId: 7,
+    active: true,
+    archived: false,
+    paymentHistory: []
+  }
+  saveBillData({ bills: [bill], incomes: [] }, storage)
+  const accountData = loadSavedAccountData(storage)
+  accountData.transactions.push({
+    id: 12,
+    sequence: 12,
+    accountId: 1,
+    name: 'Auto loan',
+    amount: -300,
+    date: '2026-04-20',
+    cleared: false,
+    linkedOccurrenceType: 'bill',
+    linkedOccurrenceId: 'bill:11:2026-04-15',
+    linkedBillOccurrenceId: 'bill:11:2026-04-15'
+  })
+  saveAccountData(accountData.accounts, accountData.transactions, storage)
+  recordDebtPaymentFromTransaction(7, 12, {
+    principal: 300,
+    interest: 0,
+    fees: 0,
+    billOccurrenceId: 'bill:11:2026-04-15',
+    scheduledDueDate: '2026-04-15'
+  }, storage)
+  saveBillData({
+    bills: [{
+      ...bill,
+      paymentHistory: [{
+        dueDate: '2026-04-15',
+        actualDate: '2026-04-20',
+        transactionId: 12,
+        paid: true
+      }]
+    }],
+    incomes: []
+  }, storage)
+
+  deleteTransactionWithDebtAccounting(12, { returnBill: true }, storage)
+  assert.equal(loadDebts(storage)[0].currentBalance, 8000)
+  assert.deepEqual(loadDebts(storage)[0].paymentHistory, [])
+  assert.deepEqual(loadBillData([], storage).bills[0].paymentHistory, [])
+  let occurrences = getBillOccurrencesInRange(loadBillData([], storage).bills, '2026-04-01', '2026-04-30')
+  assert.equal(occurrences[0].dueDate, '2026-04-15')
+  assert.equal(occurrences[0].paid, false)
+  assert.equal(occurrences[0].skipped, false)
+
+  const skippedBill = updateBillOccurrenceSkip(loadBillData([], storage).bills[0], '2026-04-15', true)
+  saveBillData({ bills: [skippedBill], incomes: [] }, storage)
+  occurrences = getBillOccurrencesInRange([skippedBill], '2026-04-01', '2026-04-30')
+  assert.equal(occurrences[0].skipped, true)
+  const unskippedBill = updateBillOccurrenceSkip(skippedBill, '2026-04-15', false)
+  saveBillData({ bills: [unskippedBill], incomes: [] }, storage)
+  occurrences = getBillOccurrencesInRange([unskippedBill], '2026-04-01', '2026-04-30')
+  const next = createOccurrenceTransaction('out', occurrences[0], '2026-04-22', storage)
+  recordDebtPaymentFromTransaction(7, next.transaction.id, {
+    principal: 300,
+    interest: 0,
+    fees: 0,
+    billOccurrenceId: occurrences[0].occurrenceId,
+    scheduledDueDate: occurrences[0].scheduledDate
+  }, storage)
+  recordDebtPaymentFromTransaction(7, next.transaction.id, {
+    principal: 300,
+    interest: 0,
+    fees: 0,
+    billOccurrenceId: occurrences[0].occurrenceId,
+    scheduledDueDate: occurrences[0].scheduledDate
+  }, storage)
+  assert.equal(loadSavedAccountData(storage).transactions.length, 1)
+  assert.equal(loadDebts(storage)[0].paymentHistory.filter(payment => !payment.reversedAt).length, 1)
+})
+
+test('deleting a cleared linked transaction preserves an audited reversal', () => {
+  const storage = createStorage()
+  seed(storage)
+  saveDebts(loadDebts(storage).map(debt => ({
+    ...debt,
+    interestRate: 0,
+    paymentCalculationMethod: 'principal-only'
+  })), storage)
+  const accountData = loadSavedAccountData(storage)
+  accountData.transactions.push({
+    id: 12, sequence: 12, accountId: 1, name: 'Extra auto loan payment',
+    amount: -100, date: '2026-04-15', cleared: false
+  })
+  saveAccountData(accountData.accounts, accountData.transactions, storage)
+  setDebtPaymentLinkForTransaction(12, 7, { extraPayment: true }, storage)
+  const cleared = loadSavedAccountData(storage)
+  cleared.transactions[0].cleared = true
+  saveAccountData(cleared.accounts, cleared.transactions, storage)
+
+  deleteTransactionWithDebtAccounting(12, {}, storage)
+  const debt = loadDebts(storage)[0]
+  assert.equal(debt.currentBalance, 8000)
+  assert.equal(debt.paymentHistory.length, 1)
+  assert.ok(debt.paymentHistory[0].reversedAt)
+  assert.equal(debt.paymentHistory[0].corrections.at(-1).reason, 'Cleared transaction deleted')
+  assert.deepEqual(loadSavedAccountData(storage).transactions, [])
+})
+
+test('linked transaction deletion rolls back account and debt records when storage fails', () => {
+  const storage = createStorage()
+  seed(storage)
+  saveBillData({ bills: [], incomes: [] }, storage)
+  saveDebts(loadDebts(storage).map(debt => ({
+    ...debt,
+    interestRate: 0,
+    paymentCalculationMethod: 'principal-only'
+  })), storage)
+  const accountData = loadSavedAccountData(storage)
+  accountData.transactions.push({
+    id: 12, sequence: 12, accountId: 1, name: 'Extra auto loan payment',
+    amount: -100, date: '2026-04-15', cleared: false
+  })
+  saveAccountData(accountData.accounts, accountData.transactions, storage)
+  setDebtPaymentLinkForTransaction(12, 7, { extraPayment: true }, storage)
+  const keys = ['money-honey-account-data', DEBT_STORAGE_KEY, 'money-honey-bills']
+  const before = keys.map(key => storage.getItem(key))
+  let shouldFail = true
+  const failingStorage = {
+    getItem: storage.getItem,
+    setItem(key, value) {
+      if (key === DEBT_STORAGE_KEY && shouldFail) {
+        shouldFail = false
+        throw new Error('simulated debt storage interruption')
+      }
+      storage.setItem(key, value)
+    }
+  }
+
+  assert.throws(() => deleteTransactionWithDebtAccounting(12, {}, failingStorage), /simulated debt storage interruption/)
+  assert.deepEqual(keys.map(key => storage.getItem(key)), before)
+})
 
 test('credit limits calculate available credit independently of historical payoff balances', () => {
   const debt = { type: 'Credit Card', startingBalance: 2000, currentBalance: 1500.25, creditLimit: 5000 }

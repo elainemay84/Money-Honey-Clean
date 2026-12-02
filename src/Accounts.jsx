@@ -10,8 +10,12 @@ import { startingAccounts, startingTransactions } from './accountDefaults.js'
 import { getMainAccountId, loadAccountData, loadSavedAccountData, saveAccountData, setMainAccount } from './accountStorage.js'
 import PageHeader from './PageHeader'
 import ResponsiveText from './ResponsiveText'
-import { BILL_STORAGE_KEY, loadBillData, saveBillData } from './billData.js'
-import { loadDebts, reconcileDebtPaymentForTransaction, removeDebtPaymentForTransaction } from './debtData.js'
+import { BILL_STORAGE_KEY, loadBillData } from './billData.js'
+import {
+  deleteTransactionWithDebtAccounting,
+  loadDebts,
+  setDebtPaymentLinkForTransaction
+} from './debtData.js'
 import {
   getCategories,
   getDefaultCategoryForFlow,
@@ -50,6 +54,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     !item.archived && item.id === entryRequest?.accountId)?.id ?? null)
   const [accounts, setAccounts] = useState(initialAccountData.accounts)
   const [transactions, setTransactions] = useState(initialAccountData.transactions)
+  const [debts, setDebts] = useState(() => loadDebts())
   const nextAccountId = useRef(
     initialAccountData.accounts.reduce((maxId, item) => Math.max(maxId, item.id), 0) + 1
   )
@@ -75,6 +80,12 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
   const [newAmount, setNewAmount] = useState(startEdit ? String(Math.abs(startEdit.transaction.amount)) : '')
   const [newDate, setNewDate] = useState(startEdit?.transaction.date ?? new Date().toLocaleDateString('en-CA'))
   const [kind, setKind] = useState(startEdit && startEdit.transaction.amount > 0 ? 'income' : 'expense')
+  const [linkedDebtId, setLinkedDebtId] = useState(() => {
+    const transaction = startEdit?.transaction
+    const linkedDebt = debts.find(debt => debt.id === transaction?.linkedDebtId)
+      ?? debts.find(debt => debt.paymentHistory.some(payment => payment.transactionId === transaction?.id && !payment.reversedAt))
+    return linkedDebt ? String(linkedDebt.id) : ''
+  })
   const [categoryConfig] = useState(() => loadCategoryConfig())
   const [category, setCategory] = useState(startEdit ? startEdit.transaction.category ?? '' : getDefaultCategoryForFlow('out', categoryConfig))
   const [categoryType, setCategoryType] = useState(startEdit ? getTransactionCategoryType(startEdit.transaction, categoryConfig) : 'expense')
@@ -107,6 +118,16 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     return () => {
       window.removeEventListener('money-honey-accounts-updated', refreshAccountData)
       window.removeEventListener('storage', refreshAccountData)
+    }
+  }, [])
+
+  useEffect(() => {
+    const refreshDebts = () => setDebts(loadDebts())
+    window.addEventListener('money-honey-debts-updated', refreshDebts)
+    window.addEventListener('storage', refreshDebts)
+    return () => {
+      window.removeEventListener('money-honey-debts-updated', refreshDebts)
+      window.removeEventListener('storage', refreshDebts)
     }
   }, [])
 
@@ -150,7 +171,13 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
   const available = registerBalances?.available ?? 0
   const unclearedBalance = registerBalances?.unclearedBalance ?? 0
   const activeAccounts = accounts.filter(item => !item.archived)
+  const activeDebts = debts.filter(item => !item.archived && item.currentBalance !== 0)
   const mainAccountId = getMainAccountId(accounts)
+  const editingTransaction = transactions.find(item => item.id === editingTransactionId)
+  const debtOptions = [
+    ...activeDebts,
+    ...debts.filter(debt => debt.id === Number(linkedDebtId) && debt.archived)
+  ]
 
   function updateAccounts(updater) {
     const nextAccounts = updater(accounts)
@@ -257,6 +284,9 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     setNewAmount(String(Math.abs(transaction.amount)))
     setNewDate(duplicate ? new Date().toLocaleDateString('en-CA') : transaction.date)
     setKind(transaction.amount < 0 ? 'expense' : 'income')
+    const linkedDebt = debts.find(debt => debt.id === transaction.linkedDebtId)
+      ?? debts.find(debt => debt.paymentHistory.some(payment => payment.transactionId === transaction.id && !payment.reversedAt))
+    setLinkedDebtId(duplicate || !linkedDebt ? '' : String(linkedDebt.id))
     setCategory(transaction.category ?? '')
     setCategoryType(getTransactionCategoryType(transaction, categoryConfig))
     setCategoryWasChosen(true)
@@ -304,7 +334,13 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
         || transaction.linkedDebtPaymentId != null
         || debts.some(debt =>
           debt.paymentHistory.some(payment => payment.transactionId === transaction.id)
-        )
+        ),
+      scheduledDebtPayment: Boolean(
+        (transaction.linkedBillOccurrenceId ?? transaction.linkedOccurrenceId)?.startsWith('bill:')
+        && debts.some(debt => debt.paymentHistory.some(payment =>
+          payment.transactionId === transaction.id && payment.billOccurrenceId
+        ))
+      )
     }
   }
 
@@ -313,7 +349,8 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     if (!transaction) return
     setDeleteConfirmation({
       transaction,
-      associations: getTransactionAssociations(transaction)
+      associations: getTransactionAssociations(transaction),
+      clearedDebtPayment: Boolean(transaction.cleared && getTransactionAssociations(transaction).debt)
     })
   }
 
@@ -326,28 +363,16 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
       return
     }
 
-    removeDebtPaymentForTransaction(transaction.id)
-    if (associations.bill || associations.income) {
-      const billData = localStorage.getItem(BILL_STORAGE_KEY) === null
-        ? { bills: [], incomes: [] }
-        : loadBillData([])
-      const bills = billData.bills.map(bill => {
-        const paymentHistory = (bill.paymentHistory ?? [])
-          .filter(entry => entry.transactionId !== transaction.id)
-        return paymentHistory.length === (bill.paymentHistory ?? []).length
-          ? bill
-          : { ...bill, paymentHistory }
+    try {
+      deleteTransactionWithDebtAccounting(transaction.id, {
+        returnBill: associations.scheduledDebtPayment && !transaction.cleared
       })
-      const incomes = billData.incomes.map(income => {
-        const paymentHistory = (income.paymentHistory ?? [])
-          .filter(entry => entry.transactionId !== transaction.id)
-        return paymentHistory.length === (income.paymentHistory ?? []).length
-          ? income
-          : { ...income, paymentHistory }
-      })
-      saveBillData({ bills, incomes })
+    } catch (error) {
+      setInputError(error.message)
+      setDeleteConfirmation(null)
+      return
     }
-    updateTransactions(current => current.filter(item => item.id !== transaction.id))
+    setTransactions(current => current.filter(item => item.id !== transaction.id))
     setDeleteConfirmation(null)
     setIsAddTransactionOpen(false)
     setEditingTransactionId(null)
@@ -370,6 +395,15 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     if (editingTransactionId !== null) {
       const currentTransaction = transactions.find(item => item.id === editingTransactionId)
       if (!currentTransaction) return
+      const currentDebtId = currentTransaction.linkedDebtId == null ? '' : String(currentTransaction.linkedDebtId)
+      const nextDebtId = kind === 'expense' ? linkedDebtId : ''
+      const changedDebtDetails = currentDebtId !== nextDebtId
+        || currentTransaction.amount !== normalizeTransactionAmount(amount, kind)
+        || currentTransaction.date !== newDate
+      if (currentTransaction.cleared && currentTransaction.linkedDebtPaymentId && changedDebtDetails
+        && !window.confirm('This cleared debt payment will be corrected in its payment history. Continue?')) {
+        return
+      }
       const sequence = currentTransaction.date === newDate
         ? currentTransaction.sequence
         : nextTransactionSequence.current++
@@ -386,9 +420,20 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
           }
           : item
       ))
-      reconcileDebtPaymentForTransaction(editingTransactionId)
+      try {
+        setDebtPaymentLinkForTransaction(
+          editingTransactionId,
+          nextDebtId === '' ? null : Number(nextDebtId),
+          { extraPayment: !currentTransaction.linkedBillOccurrenceId && !currentTransaction.linkedOccurrenceId }
+        )
+      } catch (error) {
+        setTransactions(transactions)
+        saveAccountData(accounts, transactions)
+        setInputError(error.message)
+        return
+      }
     } else {
-      updateTransactions(current => [...current, {
+      const transaction = {
         id: nextTransactionId.current++,
         sequence: nextTransactionSequence.current++,
         accountId: isDuplicating || isQuickAdd ? transactionAccountId : selectedAccount,
@@ -399,7 +444,18 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
         category: categoryWasChosen ? category : (category || getDefaultCategoryForFlow(kind === 'income' ? 'in' : 'out', categoryConfig)),
         categoryType,
         ...(isDuplicating && duplicateNotes ? { notes: duplicateNotes } : {})
-      }])
+      }
+      updateTransactions(current => [...current, transaction])
+      if (kind === 'expense' && linkedDebtId !== '') {
+        try {
+          setDebtPaymentLinkForTransaction(transaction.id, Number(linkedDebtId), { extraPayment: true })
+        } catch (error) {
+          setTransactions(transactions)
+          saveAccountData(accounts, transactions)
+          setInputError(error.message)
+          return
+        }
+      }
       if (isDuplicating || isQuickAdd) setSelectedAccount(transactionAccountId)
     }
 
@@ -989,6 +1045,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
           setNewAmount('')
           setNewDate(todayDate)
           setKind('expense')
+          setLinkedDebtId('')
           setCategoryType('expense')
           setCategory(getDefaultCategoryForFlow('out', categoryConfig))
           setCategoryWasChosen(false)
@@ -1084,6 +1141,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
                 onChange={event => {
                   const nextKind = event.target.value
                   setKind(nextKind)
+                  if (nextKind !== 'expense') setLinkedDebtId('')
                   setCategoryType(nextKind)
                   setCategory(
                     suggestTransactionCategory(categoryTransactions, newName, nextKind, customCategories, builtInNames, disabledBuiltIns)
@@ -1128,6 +1186,23 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
                 onChange={event => setNewDate(event.target.value)}
                 style={field}
               />
+              {kind === 'expense' && (
+                <label style={{ display: 'grid', gap: 4, color: '#79502A', fontSize: 12 }}>
+                  Link to Debt
+                  <select
+                    aria-label="Link to Debt"
+                    value={linkedDebtId}
+                    disabled={Boolean(editingTransaction?.linkedBillOccurrenceId)}
+                    onChange={event => setLinkedDebtId(event.target.value)}
+                    style={field}
+                  >
+                    <option value="">No debt</option>
+                    {debtOptions.map(debt => (
+                      <option key={debt.id} value={debt.id}>{debt.name}{debt.archived ? ' (Archived)' : ''}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label style={{ display: 'grid', gap: 4, color: '#79502A', fontSize: 12 }}>
                 Category
                 <select
@@ -1291,7 +1366,15 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
             <p style={{ margin: '0 0 8px', color: '#493320', fontSize: 13 }}>
               Delete <strong>{deleteConfirmation.transaction.name}</strong> ({money(deleteConfirmation.transaction.amount)})?
             </p>
-            {(deleteConfirmation.associations.bill
+            {deleteConfirmation.associations.scheduledDebtPayment && !deleteConfirmation.transaction.cleared ? (
+              <p style={{ margin: '0 0 14px', color: '#9B463E', fontSize: 12 }}>
+                This payment is still uncleared. Deleting it will return the scheduled Bill to its original unpaid due date and remove the provisional payment entry. No reversed payment will be recorded.
+              </p>
+            ) : deleteConfirmation.clearedDebtPayment ? (
+              <p style={{ margin: '0 0 14px', color: '#9B463E', fontSize: 12 }}>
+                This payment has cleared. Deleting it will restore the debt balance and retain a reversal correction in payment history. The completed Bill occurrence will remain recorded.
+              </p>
+            ) : (deleteConfirmation.associations.bill
               || deleteConfirmation.associations.income
               || deleteConfirmation.associations.debt) && (
               <p style={{ margin: '0 0 14px', color: '#9B463E', fontSize: 12 }}>
@@ -1302,9 +1385,10 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
                 {(deleteConfirmation.associations.bill || deleteConfirmation.associations.income)
                   && deleteConfirmation.associations.debt ? ' and' : ''}
                 {deleteConfirmation.associations.debt ? ' a debt payment' : ''}.
-                {deleteConfirmation.associations.bill && ' The bill occurrence will return to Unpaid.'}
-                {deleteConfirmation.associations.income && ' The income occurrence will return to Not Received.'}
-                {deleteConfirmation.associations.debt && ' The associated debt payment will be reversed.'}
+                {!deleteConfirmation.transaction.cleared && deleteConfirmation.associations.bill && ' The bill occurrence will return to Unpaid.'}
+                {!deleteConfirmation.transaction.cleared && deleteConfirmation.associations.income && ' The income occurrence will return to Not Received.'}
+                {deleteConfirmation.associations.debt && !deleteConfirmation.transaction.cleared && ' Its provisional payment entry and balance adjustment will be removed.'}
+                {deleteConfirmation.associations.debt && deleteConfirmation.transaction.cleared && ' Its balance correction will remain in payment history.'}
               </p>
             )}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
@@ -1338,7 +1422,9 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
                   cursor: 'pointer'
                 }}
               >
-                Delete
+                {deleteConfirmation.associations.scheduledDebtPayment && !deleteConfirmation.transaction.cleared
+                  ? 'Delete & Return to Bills'
+                  : deleteConfirmation.clearedDebtPayment ? 'Delete & Correct History' : 'Delete'}
               </button>
             </div>
           </section>
