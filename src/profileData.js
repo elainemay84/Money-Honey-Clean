@@ -16,6 +16,7 @@ import { CATEGORY_STORAGE_KEY } from './categoryData.js'
 import { DEBT_STORAGE_KEY } from './debtData.js'
 import { APPEARANCE_SIZE_STORAGE_KEY } from './appearanceData.js'
 import { PAYEE_STORAGE_KEY } from './payeeData.js'
+import { CATEGORY_MEMORY_STORAGE_KEY } from './categoryMemoryData.js'
 import { CUSTOM_THEME_STORAGE_KEY, THEME_STORAGE_KEY } from './themeData.js'
 import { TRANSACTION_SORT_STORAGE_KEY } from './backupSanitize.js'
 
@@ -45,6 +46,7 @@ export const PROFILE_ACTION_KEYS = {
     preserve: [
       CATEGORY_STORAGE_KEY,
       PAYEE_STORAGE_KEY,
+      CATEGORY_MEMORY_STORAGE_KEY,
       THEME_STORAGE_KEY,
       CUSTOM_THEME_STORAGE_KEY,
       APPEARANCE_SIZE_STORAGE_KEY,
@@ -67,6 +69,7 @@ export const PROFILE_ACTION_KEYS = {
       BUDGET_SETTINGS_STORAGE_KEY,
       CATEGORY_STORAGE_KEY,
       PAYEE_STORAGE_KEY,
+      CATEGORY_MEMORY_STORAGE_KEY,
       THEME_STORAGE_KEY,
       CUSTOM_THEME_STORAGE_KEY,
       APPEARANCE_SIZE_STORAGE_KEY,

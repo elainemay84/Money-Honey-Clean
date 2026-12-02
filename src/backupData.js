@@ -20,6 +20,7 @@ import { CATEGORY_STORAGE_KEY, loadCategoryConfig } from './categoryData.js'
 import { DEBT_STORAGE_KEY, loadDebtData, loadDebts } from './debtData.js'
 import { APPEARANCE_SIZE_STORAGE_KEY } from './appearanceData.js'
 import { PAYEE_STORAGE_KEY, loadPayees } from './payeeData.js'
+import { CATEGORY_MEMORY_STORAGE_KEY, loadCategoryMemory } from './categoryMemoryData.js'
 import { CUSTOM_THEME_STORAGE_KEY, THEME_STORAGE_KEY } from './themeData.js'
 import {
   BackupImportError,
@@ -45,6 +46,7 @@ export const BACKUP_STORAGE_KEYS = [
   BUDGET_SETTINGS_STORAGE_KEY,
   CATEGORY_STORAGE_KEY,
   PAYEE_STORAGE_KEY,
+  CATEGORY_MEMORY_STORAGE_KEY,
   THEME_STORAGE_KEY,
   CUSTOM_THEME_STORAGE_KEY,
   APPEARANCE_SIZE_STORAGE_KEY,
@@ -179,6 +181,13 @@ export const BACKUP_CATEGORIES = [
     group: 'data',
     keys: [PAYEE_STORAGE_KEY],
     detail: storage => plural(loadPayees(storage).length, 'payee')
+  },
+  {
+    id: 'payee-categories',
+    label: 'Payee categories',
+    group: 'data',
+    keys: [CATEGORY_MEMORY_STORAGE_KEY],
+    detail: storage => plural(loadCategoryMemory(storage).length, 'payee category')
   },
   { id: 'theme', label: 'Theme settings', group: 'preferences', keys: [THEME_STORAGE_KEY], detail: () => 'Saved theme' },
   {

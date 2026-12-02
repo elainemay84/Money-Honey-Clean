@@ -31,6 +31,7 @@ const KEYS = {
   budgetSettings: 'money-honey-budget-settings',
   categories: 'money-honey-categories',
   payees: 'money-honey-payees',
+  categoryMemory: 'money-honey-category-memory',
   theme: 'money-honey-theme-settings',
   customThemes: 'money-honey-custom-themes',
   size: 'money-honey-appearance-size',
@@ -84,6 +85,7 @@ function seededValues() {
     [KEYS.budgetSettings]: '{"mode":"smart","period":"paycheck","historyMonths":6,"suggestionsEnabled":true,"rolloverEnabled":true}',
     [KEYS.categories]: '{"version":1,"customCategories":[{"name":"Boat","type":"expense"}],"builtInNames":{},"disabledBuiltIns":[]}',
     [KEYS.payees]: '{"version":1,"payees":["Corner Store"]}',
+    [KEYS.categoryMemory]: '{"version":1,"associations":[]}',
     [KEYS.theme]: '{"themeId":"custom-1","lineSpacing":"normal"}',
     [KEYS.customThemes]: '[{"id":"custom-1","name":"Mine","colors":{"background":"#fff","card":"#eee","accent":"#b87522","text":"#000"}}]',
     [KEYS.size]: 'large',
@@ -200,7 +202,7 @@ test('Delete Profile removes every Money Honey key, writes empty accounts and bi
   for (const [key, value] of Object.entries(UNRELATED)) assert.equal(after[key], value, key)
   assert.deepEqual(loadSavedAccountData(storage), { accounts: [], transactions: [] })
   assert.deepEqual(loadBillData(['demo'], storage), { version: 1, bills: [], incomes: [] })
-  assert.equal(result.removedKeys.length, 14)
+  assert.equal(result.removedKeys.length, 15)
   assert.equal(storage.getItem(PENDING_OPERATION_STORAGE_KEY), null)
 })
 

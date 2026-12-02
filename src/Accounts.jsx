@@ -25,6 +25,7 @@ import {
   loadCategoryConfig,
   suggestTransactionCategory
 } from './categoryData.js'
+import { rememberPayeeCategory, suggestRememberedCategory } from './categoryMemoryData.js'
 import PayeeAutocomplete from './PayeeAutocomplete'
 import FinancialInput from './FinancialInput'
 import { parseFinancialAmount } from './financialAmounts.js'
@@ -102,6 +103,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
   const [deleteConfirmation, setDeleteConfirmation] = useState(null)
   const [openingDrafts, setOpeningDrafts] = useState({})
   const [inputError, setInputError] = useState('')
+  const [categoryMemoryError, setCategoryMemoryError] = useState('')
 
   useEffect(() => {
     const refreshAccountData = () => {
@@ -272,6 +274,15 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     updateTransactions(current => moveTransactionToDate(current, id, date, sequence))
   }
 
+  function getRememberedCategory(name, flow) {
+    try {
+      return suggestRememberedCategory(name, flow, categoryConfig)
+    } catch (error) {
+      setInputError(error.message)
+      return null
+    }
+  }
+
   function openEditTransaction(transaction, duplicate = false) {
     setEditingTransactionId(duplicate ? null : transaction.id)
     setIsDuplicating(duplicate)
@@ -279,6 +290,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     setDuplicateNotes(transaction.notes ?? '')
     if (duplicate) openedFromRequest.current = false
     setInputError('')
+    setCategoryMemoryError('')
     setDeleteConfirmation(null)
     setNewName(transaction.name)
     setNewAmount(String(Math.abs(transaction.amount)))
@@ -391,7 +403,9 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
       }
     } catch (error) { setInputError(error.message); return }
     setInputError('')
+    setCategoryMemoryError('')
 
+    let savedTransaction
     if (editingTransactionId !== null) {
       const currentTransaction = transactions.find(item => item.id === editingTransactionId)
       if (!currentTransaction) return
@@ -420,6 +434,13 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
           }
           : item
       ))
+      savedTransaction = {
+        ...currentTransaction,
+        name: newName.trim(),
+        category,
+        categoryType,
+        amount: normalizeTransactionAmount(amount, kind)
+      }
       try {
         setDebtPaymentLinkForTransaction(
           editingTransactionId,
@@ -446,6 +467,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
         ...(isDuplicating && duplicateNotes ? { notes: duplicateNotes } : {})
       }
       updateTransactions(current => [...current, transaction])
+      savedTransaction = transaction
       if (kind === 'expense' && linkedDebtId !== '') {
         try {
           setDebtPaymentLinkForTransaction(transaction.id, Number(linkedDebtId), { extraPayment: true })
@@ -457,6 +479,25 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
         }
       }
       if (isDuplicating || isQuickAdd) setSelectedAccount(transactionAccountId)
+    }
+
+    const activeCategoryTypes = kind === 'income'
+      ? ['income', 'expense']
+      : ['expense']
+    if (savedTransaction.name.trim() && savedTransaction.category?.trim()
+      && activeCategoryTypes.includes(savedTransaction.categoryType)
+      && (savedTransaction.categoryType !== 'expense' || savedTransaction.category !== 'Debt Payments'
+        || kind === 'expense')) {
+      try {
+        rememberPayeeCategory(
+          savedTransaction.name,
+          kind,
+          savedTransaction.category,
+          savedTransaction.categoryType
+        )
+      } catch (error) {
+        setCategoryMemoryError(`Transaction saved, but its payee category could not be remembered: ${error.message}`)
+      }
     }
 
     setNewName('')
@@ -841,6 +882,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
 
   return (
     <main style={{ maxWidth: 460, margin: 'auto', paddingBottom: 210 }}>
+      {categoryMemoryError && <p role="alert">{categoryMemoryError}</p>}
       <PageHeader backLabel="Accounts" onBack={() => setScreen('overview')}>
         {account?.name ?? 'Accounts'}
       </PageHeader>
@@ -1040,6 +1082,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
           setEditingTransactionId(null)
           setIsDuplicating(false)
           setInputError('')
+          setCategoryMemoryError('')
           setDeleteConfirmation(null)
           setNewName('')
           setNewAmount('')
@@ -1142,11 +1185,11 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
                   const nextKind = event.target.value
                   setKind(nextKind)
                   if (nextKind !== 'expense') setLinkedDebtId('')
-                  setCategoryType(nextKind)
-                  setCategory(
-                    suggestTransactionCategory(categoryTransactions, newName, nextKind, customCategories, builtInNames, disabledBuiltIns)
-                    || getDefaultCategoryForFlow(nextKind === 'income' ? 'in' : 'out', categoryConfig)
-                  )
+                  const remembered = getRememberedCategory(newName, nextKind)
+                  const historical = suggestTransactionCategory(categoryTransactions, newName, nextKind, customCategories, builtInNames, disabledBuiltIns)
+                  setCategoryType(remembered?.categoryType ?? nextKind)
+                  setCategory(remembered?.category ?? (historical
+                    || getDefaultCategoryForFlow(nextKind === 'income' ? 'in' : 'out', categoryConfig)))
                   setCategoryWasChosen(false)
                 }}
                 style={field}
@@ -1156,17 +1199,20 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
               </select>
               <PayeeAutocomplete
                 value={newName}
-                onSelect={setNewName}
-                onChange={event => {
-                  const value = event.target.value
-                  setNewName(value)
-                  if (!categoryWasChosen) {
-                    setCategory(
-                      suggestTransactionCategory(categoryTransactions, value, kind, customCategories, builtInNames, disabledBuiltIns)
-                      || getDefaultCategoryForFlow(kind === 'income' ? 'in' : 'out', categoryConfig)
-                    )
+                onSelect={name => {
+                  setNewName(name)
+                  if (categoryWasChosen) return
+                  const remembered = getRememberedCategory(name, kind)
+                  const historical = suggestTransactionCategory(categoryTransactions, name, kind, customCategories, builtInNames, disabledBuiltIns)
+                  if (remembered) {
+                    setCategory(remembered.category)
+                    setCategoryType(remembered.categoryType)
+                  } else if (historical) {
+                    setCategory(historical)
+                    setCategoryType(kind)
                   }
                 }}
+                onChange={event => setNewName(event.target.value)}
                 style={field}
               />
               <FinancialInput

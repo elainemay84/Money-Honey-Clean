@@ -10,6 +10,7 @@ import {
 } from './debtData.js'
 import { APPEARANCE_SIZE_STORAGE_KEY } from './appearanceData.js'
 import { PAYEE_STORAGE_KEY, loadPayees, savePayees } from './payeeData.js'
+import { CATEGORY_MEMORY_STORAGE_KEY, loadCategoryMemory, rememberPayeeCategory } from './categoryMemoryData.js'
 import { getIncomeVsExpenses } from './reportData.js'
 import {
   BACKUP_STORAGE_KEYS,
@@ -40,6 +41,7 @@ const PERSISTENT_STORAGE_KEY_CONTRACT = [
   BUDGET_SETTINGS_STORAGE_KEY,
   CATEGORY_STORAGE_KEY,
   PAYEE_STORAGE_KEY,
+  CATEGORY_MEMORY_STORAGE_KEY,
   THEME_STORAGE_KEY,
   CUSTOM_THEME_STORAGE_KEY,
   APPEARANCE_SIZE_STORAGE_KEY,
@@ -413,6 +415,19 @@ test('every supported storage key belongs to exactly one preview category and no
 
 test('the backup allowlist covers the explicit persistent storage key contract', () => {
   assert.deepEqual(BACKUP_STORAGE_KEYS, PERSISTENT_STORAGE_KEY_CONTRACT)
+})
+
+test('payee category memory round-trips through JSON backup import', () => {
+  const { storage } = withStorage()
+  rememberPayeeCategory('Corner Store', 'expense', 'Groceries', 'expense', storage)
+  const snapshot = createBackupSnapshot(storage)
+  const target = withStorage().storage
+
+  restoreBackup(parseBackup(JSON.stringify(snapshot), target).backup, target)
+
+  assert.deepEqual(loadCategoryMemory(target), [{
+    payeeKey: 'cornerstore', flow: 'expense', category: 'Groceries', categoryType: 'expense'
+  }])
 })
 
 test('backup sanitization preserves financial record fields used for restoration', () => {

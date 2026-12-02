@@ -18,6 +18,7 @@ import { CATEGORY_STORAGE_KEY, CATEGORY_STORAGE_VERSION, loadCategoryConfig } fr
 import { DEBT_STORAGE_KEY, DEBT_STORAGE_VERSION, validateDebtAssignees, validateDebtMetadata } from './debtData.js'
 import { APPEARANCE_SIZES, APPEARANCE_SIZE_STORAGE_KEY } from './appearanceData.js'
 import { PAYEE_STORAGE_KEY, loadPayees } from './payeeData.js'
+import { CATEGORY_MEMORY_STORAGE_KEY, CATEGORY_MEMORY_VERSION, loadCategoryMemory } from './categoryMemoryData.js'
 import { CUSTOM_THEME_STORAGE_KEY, THEME_STORAGE_KEY } from './themeData.js'
 
 export const TRANSACTION_SORT_STORAGE_KEY = 'money-honey-transaction-sort'
@@ -289,6 +290,11 @@ export const SANITIZERS = {
     const cleaned = cleanJson(parseObject(raw, 'Payees'), 'Payees')
     const payees = loadPayees(scratchStorage(PAYEE_STORAGE_KEY, JSON.stringify(cleaned)))
     return JSON.stringify({ version: 1, payees })
+  },
+  [CATEGORY_MEMORY_STORAGE_KEY]: raw => {
+    const cleaned = cleanJson(parseObject(raw, 'Payee categories'), 'Payee categories')
+    const memory = loadCategoryMemory(scratchStorage(CATEGORY_MEMORY_STORAGE_KEY, JSON.stringify(cleaned)))
+    return JSON.stringify({ version: CATEGORY_MEMORY_VERSION, associations: memory })
   },
   [THEME_STORAGE_KEY]: raw => {
     const data = cleanJson(parseObject(raw, 'Theme settings'), 'Theme settings')
