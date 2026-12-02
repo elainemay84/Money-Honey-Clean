@@ -116,13 +116,13 @@ export const THEME_STYLES = {
   },
   'pink-sugar': {
     radius: '18px',
-    shadow: '0 10px 26px rgba(142, 53, 94, 0.16), 0 2px 6px rgba(142, 53, 94, 0.08)',
-    pattern: 'radial-gradient(ellipse at 14% 12%, rgba(255, 255, 255, 0.78) 0%, transparent 26%), radial-gradient(ellipse at 88% 26%, rgba(255, 255, 255, 0.38) 0%, transparent 24%), radial-gradient(ellipse at 78% 92%, rgba(207, 108, 153, 0.2) 0%, transparent 34%), linear-gradient(135deg, #F8DCE8 0%, #F5D0E0 42%, #EFC2D6 100%)',
+    shadow: '0 14px 32px rgba(142, 53, 94, 0.2), 0 4px 10px rgba(142, 53, 94, 0.1)',
+    pattern: 'radial-gradient(ellipse at 12% 8%, rgba(255, 255, 255, 0.68) 0%, transparent 34%), radial-gradient(ellipse at 88% 25%, rgba(255, 247, 251, 0.44) 0%, transparent 30%), radial-gradient(ellipse at 22% 82%, rgba(211, 88, 145, 0.18) 0%, transparent 34%), radial-gradient(ellipse at 96% 100%, rgba(255, 255, 255, 0.44) 0%, transparent 36%), linear-gradient(135deg, #F9D8E6 0%, #F1BED5 44%, #F7D8E6 72%, #EFB4CE 100%)',
     patternSize: 'auto',
-    nav: '#F7DCE8',
+    nav: '#F5D6E4',
     navActive: '#8B2854',
     navInactive: '#674457',
-    statusBar: '#F6D8E5',
+    statusBar: '#F4C9DC',
     buttonText: '#FFFFFF'
   },
   'moody-plum': {
@@ -406,7 +406,7 @@ export const THEME_PRESETS = [
     id: 'pink-sugar',
     name: 'Pink Sugar',
     description: 'Soft pink, frosted glass, and rosy accents',
-    colors: { background: '#F6D8E5', card: '#FFF4F8', accent: '#C63272', text: '#492838' },
+    colors: { background: '#F4C9DC', card: '#FBE7F0', accent: '#C63272', text: '#492838' },
     headingFont: 'pacifico',
     bodyFont: 'poppins'
   },
