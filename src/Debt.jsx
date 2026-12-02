@@ -1309,19 +1309,14 @@ export default function Debt({ statementExtractor } = {}) {
                   </button>
               </div>
             </form>
-            {editingDebt && (
-              <details style={{ marginTop: 16, paddingTop: 10, borderTop: '1px solid #E9D6B7', color: '#9B7955', fontSize: 11 }}>
-                <summary style={{ cursor: 'pointer' }}>Debt management</summary>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 9 }}>
-                  {(editingDebt.archived || isDebtPaidOff(editingDebt)) && (
-                    <button
-                      type="button"
-                      onClick={() => setArchived(!editingDebt.archived)}
-                      style={{ ...control, minHeight: 38, color: editingDebt.archived ? '#79502A' : '#9B463E', fontSize: 11 }}
-                    >{editingDebt.archived ? 'Restore Debt' : 'Archive Debt'}</button>
-                  )}
-                </div>
-              </details>
+            {editingDebt && (editingDebt.archived || isDebtPaidOff(editingDebt)) && (
+              <div style={{ marginTop: 16, paddingTop: 10, borderTop: '1px solid #E9D6B7' }}>
+                <button
+                  type="button"
+                  onClick={() => setArchived(!editingDebt.archived)}
+                  style={{ ...control, minHeight: 38, color: editingDebt.archived ? '#79502A' : '#9B463E', fontSize: 11 }}
+                >{editingDebt.archived ? 'Restore Debt' : 'Archive Debt'}</button>
+              </div>
             )}
             {editingDebt && (
               <button

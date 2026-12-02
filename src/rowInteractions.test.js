@@ -49,12 +49,13 @@ const vite = await createServer({
   appType: 'custom',
   logLevel: 'silent'
 })
-const [{ default: Bills }, { default: Accounts }, { default: Debt }, { default: App }, { default: Settings }] = await Promise.all([
+const [{ default: Bills }, { default: Accounts }, { default: Debt }, { default: App }, { default: Settings }, { default: PayoffPlanner }] = await Promise.all([
   vite.ssrLoadModule('/src/Bills.jsx'),
   vite.ssrLoadModule('/src/Accounts.jsx'),
   vite.ssrLoadModule('/src/Debt.jsx'),
   vite.ssrLoadModule('/src/App.jsx'),
-  vite.ssrLoadModule('/src/Settings.jsx')
+  vite.ssrLoadModule('/src/Settings.jsx'),
+  vite.ssrLoadModule('/src/PayoffPlanner.jsx')
 ])
 const roots = new Set()
 const rootContainers = new Map()
@@ -4102,6 +4103,79 @@ test('paid-off debts move into a collapsed group and return when edited without 
   assert.deepEqual(loadDebts().find(debt => debt.id === 8), pendingBefore)
 })
 
+test('Payoff Planner selects all eligible active debts without changing saved plan settings', async () => {
+  browser.localStorage.setItem('money-honey-payoff-plan', JSON.stringify({
+    version: 1,
+    method: 'custom',
+    extraMonthlyPayment: 100,
+    debtChoices: [{ id: 1, included: true }],
+    customOrder: [1]
+  }))
+  const debts = [{
+    id: 1, name: 'Card', currentBalance: 1000, interestRate: 24, minimumPayment: 50
+  }, {
+    id: 2, name: 'Installment', currentBalance: 500, interestRate: null, minimumPayment: 25,
+    paymentSchedule: { kind: 'payment-plan', totalInstallments: 10 }
+  }, {
+    id: 3, name: 'Incomplete plan', currentBalance: 300, interestRate: null, minimumPayment: null,
+    paymentSchedule: { kind: 'payment-plan', totalInstallments: 10 }
+  }, {
+    id: 4, name: 'Archived card', currentBalance: 200, interestRate: 10, minimumPayment: 20, archived: true
+  }, {
+    id: 5, name: 'Paid off card', currentBalance: 0, interestRate: 10, minimumPayment: 20
+  }]
+  const container = await render(() => React.createElement(PayoffPlanner, { debts, onClose() {} }))
+  const checkboxFor = name => {
+    const label = [...container.querySelectorAll('label')].find(item =>
+      item.textContent.includes(name) && item.querySelector('input[type="checkbox"]')
+    )
+    assert.ok(label, `Expected debt checkbox for ${name}`)
+    return label.querySelector('input[type="checkbox"]')
+  }
+  const card = checkboxFor('Card')
+  const installment = checkboxFor('Installment')
+  const incompletePlan = checkboxFor('Incomplete plan')
+  assert.equal(card.checked, true)
+  assert.equal(installment.checked, false)
+  assert.equal(incompletePlan.checked, false)
+  assert.equal(incompletePlan.disabled, true)
+  assert.equal(container.textContent.includes('Archived card'), false)
+  assert.equal(container.textContent.includes('Paid off card'), false)
+
+  const estimateText = () => [...container.querySelectorAll('section')]
+    .filter(section => section.textContent.includes('Snowball estimate')
+      || section.textContent.includes('Avalanche estimate'))
+    .map(section => section.textContent.trim())
+  const beforeSelectAll = estimateText()
+  await click(button(container, 'Select All'))
+  assert.equal(card.checked, true)
+  assert.equal(installment.checked, true)
+  assert.equal(incompletePlan.checked, false)
+  assert.equal(button(container, 'Deselect All').textContent.trim(), 'Deselect All')
+  assert.notDeepEqual(estimateText(), beforeSelectAll)
+
+  await click(button(container, 'Save my plan'))
+  const savedPlan = JSON.parse(browser.localStorage.getItem('money-honey-payoff-plan'))
+  assert.equal(savedPlan.method, 'custom')
+  assert.equal(savedPlan.extraMonthlyPayment, 100)
+  assert.deepEqual(savedPlan.customOrder, [1, 2])
+  assert.deepEqual(savedPlan.debtChoices, [
+    { id: 1, included: true },
+    { id: 2, included: true },
+    { id: 3, included: false }
+  ])
+
+  const beforeDeselectAll = estimateText()
+  await click(button(container, 'Deselect All'))
+  assert.equal(card.checked, false)
+  assert.equal(installment.checked, false)
+  assert.equal(incompletePlan.checked, false)
+  assert.equal(button(container, 'Select All').textContent.trim(), 'Select All')
+  assert.notDeepEqual(estimateText(), beforeDeselectAll)
+  await click(card)
+  assert.equal(card.checked, true)
+})
+
 test('Delete Debt removes an unpaid duplicate after confirmation and keeps linked transactions', async () => {
   const container = await render(Debt)
   for (const name of ['Duplicate card', 'Keep card']) {
@@ -4140,9 +4214,14 @@ test('Delete Debt removes an unpaid duplicate after confirmation and keeps linke
     await click(button(container.querySelector('[aria-label="Duplicate card debt details"]'), 'Edit Debt'))
     return container.querySelector('[aria-label="Edit debt form"]')
   }
+  const editDialog = await openEdit()
+  assert.equal(editDialog.querySelector('details'), null)
+  const editButtons = [...editDialog.querySelectorAll('button')].map(item => item.textContent.trim())
+  assert.ok(editButtons.indexOf('Cancel') < editButtons.indexOf('Delete Debt'))
+  assert.ok(editButtons.indexOf('Save Debt') < editButtons.indexOf('Delete Debt'))
   let confirmation = ''
   browser.confirm = message => { confirmation = message; return false }
-  await click(button(await openEdit(), 'Delete Debt'))
+  await click(button(editDialog, 'Delete Debt'))
   assert.match(confirmation, /Delete "Duplicate card"\?/)
   assert.match(confirmation, /permanently removes the debt, its payment history, and its future unpaid debt payment schedule/)
   assert.match(confirmation, /Recorded account transactions will remain/)
