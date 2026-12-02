@@ -4,6 +4,7 @@ import StatementAutofill from './StatementAutofill'
 import FinancialInput from './FinancialInput'
 import DebtScheduleFields from './DebtScheduleFields'
 import PaymentPlanFields from './PaymentPlanFields'
+import PayoffPlanner from './PayoffPlanner'
 import { getCategories, loadCategoryConfig } from './categoryData.js'
 import { defaultSchedule, generatePaymentPlan, getDebtInstallmentProgress, getDebtScheduledPayments, getInstallmentStatus, getPaidInstallmentNumbers, inferPaymentFrequency, PAYMENT_FREQUENCY_OPTIONS, scheduleFromForm, sortPaymentPlanInstallments, validatePaymentSchedule } from './debtSchedule.js'
 import { parseFinancialAmount } from './financialAmounts.js'
@@ -123,6 +124,7 @@ export default function Debt({ statementExtractor } = {}) {
   const [bills, setBills] = useState(() => loadBillData([]).bills)
   const [showArchived, setShowArchived] = useState(false)
   const [showPaidOff, setShowPaidOff] = useState(false)
+  const [showPayoffPlanner, setShowPayoffPlanner] = useState(false)
   const [selectedDebtId, setSelectedDebtId] = useState(null)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [addMode, setAddMode] = useState(null)
@@ -625,6 +627,16 @@ export default function Debt({ statementExtractor } = {}) {
         textAlign: 'center'
       }}>Debt</ResponsiveText>
 
+      <button type="button" className="theme-primary-action" onClick={() => setShowPayoffPlanner(true)} style={{
+        ...control,
+        width: '100%',
+        marginBottom: 10,
+        border: '1px solid var(--theme-accent, #B87522)',
+        background: 'var(--theme-card, #FFFDF8)',
+        color: 'var(--theme-text, #493320)',
+        fontWeight: 700
+      }}>Payoff Planner</button>
+
       <section aria-label="Overall debt progress" style={{
         marginBottom: 10,
         padding: '12px 14px',
@@ -754,6 +766,8 @@ export default function Debt({ statementExtractor } = {}) {
           </>}
         </div>}
       </div>
+
+      {showPayoffPlanner && <PayoffPlanner debts={debts} onClose={() => setShowPayoffPlanner(false)} />}
 
       {selectedDebt && (
         <div style={overlay} onMouseDown={event => {
