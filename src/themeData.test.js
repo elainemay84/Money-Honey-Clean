@@ -24,7 +24,7 @@ test('focused themes use their coordinated navigation colors', () => {
   assert.equal(getThemeStyle('forest-cabin').nav, '#2F4938')
   assert.equal(getThemeStyle('forest-cabin').navActive, '#F0DCB4')
   assert.equal(getThemeStyle('forest-cabin').navInactive, '#E8E9DC')
-  assert.equal(getThemeStyle('pink-sugar').nav, '#F7DCE8')
+  assert.equal(getThemeStyle('pink-sugar').nav, '#F5D6E4')
   assert.equal(getThemeStyle('pink-sugar').navActive, '#8B2854')
   assert.equal(getThemeStyle('pink-sugar').navInactive, '#674457')
   assert.equal(getThemeStyle('funky-pop').nav, 'linear-gradient(135deg, #FF55B5 0%, #9C40B9 100%)')
@@ -35,13 +35,15 @@ test('focused themes use their coordinated navigation colors', () => {
 test('Pink Sugar uses a soft rosy glass palette without changing Funky Pop', () => {
   const pinkSugar = THEME_PRESETS.find(theme => theme.id === 'pink-sugar')
   assert.deepEqual(pinkSugar.colors, {
-    background: '#F6D8E5',
-    card: '#FFF4F8',
+    background: '#F4C9DC',
+    card: '#FBE7F0',
     accent: '#C63272',
     text: '#492838'
   })
-  assert.equal(getThemeStyle('pink-sugar').statusBar, '#F6D8E5')
+  assert.equal(getThemeStyle('pink-sugar').statusBar, '#F4C9DC')
   assert.match(getThemeStyle('pink-sugar').pattern, /linear-gradient/)
+  assert.match(getThemeStyle('pink-sugar').pattern, /radial-gradient\(ellipse/)
+  assert.doesNotMatch(getThemeStyle('pink-sugar').pattern, /repeating-linear-gradient/)
   assert.equal(getThemeStyle('funky-pop').nav, 'linear-gradient(135deg, #FF55B5 0%, #9C40B9 100%)')
 })
 
