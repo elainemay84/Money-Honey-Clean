@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createOccurrenceTransaction, loadSavedAccountData, saveAccountData } from './accountStorage.js'
+import { calculateAccountBalances } from './accountBalances.js'
 import { getBillOccurrencesInRange, loadBillData, saveBillData, updateBillOccurrenceSkip, updateScheduleOccurrence } from './billData.js'
 import { createPaymentPlan, createPayInFourSchedule, createRecurringSchedule, generatePaymentPlan, getDebtInstallmentProgress, getDebtScheduledPayments, scheduleFromForm, sortPaymentPlanInstallments, validatePaymentSchedule } from './debtSchedule.js'
 import { SANITIZERS } from './backupSanitize.js'
@@ -1607,33 +1608,110 @@ test('calculateOverallDebtSummary computes total remaining, paid off, and progre
   })
 })
 
-test('deleteDebt removes only that debt, keeps transactions unlinked, and keeps bills holding payment history', () => {
+test('deleteDebt removes managed bill schedules, preserves transaction details, and keeps user bills', () => {
   const storage = createStorage()
   const payment = { id: '1:1', transactionId: 50, total: 20, principal: 20, date: '2026-11-01' }
   saveDebts([
     installmentDebt({ id: 1, name: 'Duplicate', paymentSchedule: undefined, minimumPayment: 20, billId: 10, paymentHistory: [payment] }),
     installmentDebt({ id: 2, name: 'Keep', paymentSchedule: undefined, minimumPayment: 30, billId: 12 })
   ], storage)
-  saveAccountData([{ id: 1, name: 'Checking', openingBalance: 500 }], [
-    { id: 50, accountId: 1, amount: -20, date: '2026-11-01', transactionType: 'debt-payment', linkedDebtId: 1, linkedDebtPaymentId: '1:1' },
-    { id: 51, accountId: 1, amount: -30, date: '2026-11-01', transactionType: 'debt-payment', linkedDebtId: 2 }
-  ], storage)
+  const accounts = [{ id: 1, name: 'Checking', openingBalance: 500 }]
+  const linkedTransaction = {
+    id: 50, sequence: 4, accountId: 1, amount: -20, date: '2026-11-01',
+    category: 'Debt Payments', categoryType: 'expense', cleared: true,
+    transactionType: 'debt-payment', linkedDebtId: 1, linkedDebtPaymentId: '1:1'
+  }
+  const otherTransaction = {
+    id: 51, sequence: 5, accountId: 1, amount: -30, date: '2026-11-01',
+    category: 'Debt Payments', categoryType: 'expense', cleared: false,
+    transactionType: 'debt-payment', linkedDebtId: 2
+  }
+  saveAccountData(accounts, [linkedTransaction, otherTransaction], storage)
+  const balancesBefore = calculateAccountBalances(500, [linkedTransaction, otherTransaction])
   saveBillData({ bills: [
-    { id: 10, name: 'Duplicate', debtId: 1, debtManaged: true, paymentHistory: [{ transactionId: 50 }] },
-    { id: 11, name: 'Duplicate extra', debtId: 1, debtManaged: true, paymentHistory: [] },
+    { id: 10, name: 'Duplicate', amount: 20, dueDate: '2027-01-15', frequency: 'monthly', debtId: 1, debtManaged: true, paymentHistory: [{ transactionId: 50 }] },
+    { id: 11, name: 'Duplicate extra', amount: 10, dueDate: '2027-01-16', frequency: 'one-time', debtId: 1, debtManaged: true, paymentHistory: [] },
     { id: 12, name: 'Keep', debtId: 2, debtManaged: true, paymentHistory: [] },
-    { id: 13, name: 'My own bill', debtId: 1, debtManaged: false, paymentHistory: [] }
+    { id: 13, name: 'My own bill', amount: 15, dueDate: '2027-01-17', frequency: 'one-time', debtId: 1, debtManaged: false, paymentHistory: [] },
+    { id: 14, name: 'Unrelated bill', amount: 25, dueDate: '2027-01-18', frequency: 'one-time', paymentHistory: [] }
   ] }, storage)
 
   assert.deepEqual(deleteDebt(1, storage).map(debt => debt.name), ['Keep'])
   const [kept, other] = loadSavedAccountData(storage).transactions
-  assert.equal(kept.amount, -20)
-  assert.equal(kept.transactionType, 'debt-payment')
-  assert.equal(kept.linkedDebtId, undefined)
-  assert.equal(kept.linkedDebtPaymentId, undefined)
-  assert.equal(other.linkedDebtId, 2)
+  const expectedKept = { ...linkedTransaction }
+  delete expectedKept.linkedDebtId
+  delete expectedKept.linkedDebtPaymentId
+  assert.deepEqual(kept, expectedKept)
+  assert.deepEqual(other, otherTransaction)
+  assert.deepEqual(loadSavedAccountData(storage).accounts, accounts)
+  const balancesAfter = calculateAccountBalances(500, [kept, other])
+  const summarizeBalances = result => ({
+    balance: result.balance,
+    available: result.available,
+    unclearedBalance: result.unclearedBalance,
+    runningBalances: result.chronologicalRows.map(row => [row.id, row.runningBalance])
+  })
+  assert.deepEqual(summarizeBalances(balancesAfter), summarizeBalances(balancesBefore))
   const bills = loadBillData([], storage).bills
-  assert.deepEqual(bills.map(bill => [bill.id, bill.debtId, bill.archived ?? false]), [[10, null, true], [12, 2, false], [13, null, false]])
-  assert.deepEqual(bills[0].paymentHistory, [{ transactionId: 50 }])
+  assert.deepEqual(bills.map(bill => [bill.id, bill.debtId ?? null]), [[12, 2], [13, null], [14, null]])
+  const upcoming = getBillOccurrencesInRange(bills, '2027-01-01', '2027-01-31')
+  assert.deepEqual(upcoming.map(occurrence => occurrence.name), ['My own bill', 'Unrelated bill'])
   assert.throws(() => deleteDebt(1, storage), /no longer exists/)
+})
+
+test('deleteDebt removes payment-plan and paid-off debts without affecting other debts', () => {
+  const storage = createStorage()
+  const plan = createPaymentPlan([
+    { dueDate: '2027-02-01', amount: 25 },
+    { dueDate: '2027-02-15', amount: 25 }
+  ])
+  saveDebts([
+    installmentDebt({ id: 3, name: 'Installment loan', billId: 30, paymentSchedule: plan }),
+    installmentDebt({ id: 4, name: 'Paid-off card', currentBalance: 0, paymentSchedule: undefined }),
+    installmentDebt({ id: 5, name: 'Unchanged loan', paymentSchedule: undefined })
+  ], storage)
+  saveBillData({ bills: [
+    { id: 30, name: 'Installment loan', amount: 25, dueDate: '2027-02-01', frequency: 'debt-installments', debtId: 3, debtManaged: true, paymentHistory: [] },
+    { id: 31, name: 'Unchanged loan', debtId: 5, debtManaged: true, paymentHistory: [] }
+  ] }, storage)
+
+  deleteDebt(3, storage)
+  assert.deepEqual(loadDebts(storage).map(debt => debt.name), ['Paid-off card', 'Unchanged loan'])
+  assert.deepEqual(loadBillData([], storage).bills.map(bill => bill.id), [31])
+  assert.deepEqual(getBillOccurrencesInRange(loadBillData([], storage).bills, '2027-02-01', '2027-02-28'), [])
+
+  deleteDebt(4, storage)
+  assert.deepEqual(loadDebts(storage).map(debt => debt.name), ['Unchanged loan'])
+  assert.deepEqual(loadBillData([], storage).bills.map(bill => bill.id), [31])
+})
+
+test('deleteDebt rolls back saved records if one part of the deletion cannot be written', () => {
+  const storage = createStorage()
+  saveDebts([
+    installmentDebt({ id: 1, name: 'Delete me', billId: 10, paymentHistory: [{ id: 'p', transactionId: 50 }] }),
+    installmentDebt({ id: 2, name: 'Keep me', paymentSchedule: undefined })
+  ], storage)
+  saveAccountData([{ id: 1, name: 'Checking', openingBalance: 500 }], [
+    { id: 50, accountId: 1, amount: -20, date: '2026-11-01', linkedDebtId: 1 }
+  ], storage)
+  saveBillData({ bills: [
+    { id: 10, name: 'Delete me', debtId: 1, debtManaged: true, paymentHistory: [] }
+  ] }, storage)
+  const before = ['money-honey-account-data', 'money-honey-bills', DEBT_STORAGE_KEY]
+    .map(key => [key, storage.getItem(key)])
+  let failDebtWrite = true
+  const failingStorage = {
+    getItem: key => storage.getItem(key),
+    removeItem: key => storage.removeItem(key),
+    setItem(key, value) {
+      if (key === DEBT_STORAGE_KEY && failDebtWrite) {
+        failDebtWrite = false
+        throw new Error('Storage write failed')
+      }
+      storage.setItem(key, value)
+    }
+  }
+
+  assert.throws(() => deleteDebt(1, failingStorage), /Storage write failed/)
+  assert.deepEqual(before.map(([key]) => storage.getItem(key)), before.map(([, value]) => value))
 })
