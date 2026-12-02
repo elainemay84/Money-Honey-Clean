@@ -24,12 +24,25 @@ test('focused themes use their coordinated navigation colors', () => {
   assert.equal(getThemeStyle('forest-cabin').nav, '#2F4938')
   assert.equal(getThemeStyle('forest-cabin').navActive, '#F0DCB4')
   assert.equal(getThemeStyle('forest-cabin').navInactive, '#E8E9DC')
-  assert.equal(getThemeStyle('pink-sugar').nav, '#F6BEDC')
-  assert.equal(getThemeStyle('pink-sugar').navActive, '#662649')
-  assert.equal(getThemeStyle('pink-sugar').navInactive, '#774760')
+  assert.equal(getThemeStyle('pink-sugar').nav, '#F8E2EC')
+  assert.equal(getThemeStyle('pink-sugar').navActive, '#8B2854')
+  assert.equal(getThemeStyle('pink-sugar').navInactive, '#674457')
   assert.equal(getThemeStyle('funky-pop').nav, 'linear-gradient(135deg, #FF55B5 0%, #9C40B9 100%)')
   assert.equal(getThemeStyle('funky-pop').navActive, '#FFF08A')
   assert.equal(getThemeStyle('funky-pop').navInactive, '#FFFFFF')
+})
+
+test('Pink Sugar uses a soft rosy glass palette without changing Funky Pop', () => {
+  const pinkSugar = THEME_PRESETS.find(theme => theme.id === 'pink-sugar')
+  assert.deepEqual(pinkSugar.colors, {
+    background: '#FCEBF2',
+    card: '#FFF8FB',
+    accent: '#BF3D76',
+    text: '#492838'
+  })
+  assert.equal(getThemeStyle('pink-sugar').statusBar, '#FCEBF2')
+  assert.match(getThemeStyle('pink-sugar').pattern, /linear-gradient/)
+  assert.equal(getThemeStyle('funky-pop').nav, 'linear-gradient(135deg, #FF55B5 0%, #9C40B9 100%)')
 })
 
 test('Funky Pop keeps its gradient without decorative dot artifacts', () => {
@@ -196,7 +209,7 @@ test('preset visual styles provide distinct coordinated treatments', () => {
 
 test('protected presets retain their established visual treatments while named themes stay distinctive', () => {
   assert.equal(getThemeStyle('funky-pop').patternSize, '100% 100%')
-  assert.equal(getThemeStyle('pink-sugar').patternSize, '28px 28px')
+  assert.equal(getThemeStyle('pink-sugar').patternSize, 'auto')
   assert.match(getThemeStyle('bookstore').pattern, /repeating-linear-gradient/)
   assert.match(getThemeStyle('desert-cactus').pattern, /conic-gradient/)
   assert.match(getThemeStyle('midnight').pattern, /linear-gradient\(45deg/)
