@@ -159,6 +159,15 @@ export default function Debt({ statementExtractor } = {}) {
       ?? bills.find(bill => bill.debtId === selectedDebt.id)
     : null
   const selectedPaymentHistory = selectedDebt ? getDebtPaymentHistory(selectedDebt, selectedDebtBill) : []
+  const latestSkippedPayments = new Map()
+  for (const payment of selectedPaymentHistory) {
+    if (payment.source === 'skip') latestSkippedPayments.set(payment.scheduledDueDate, payment)
+  }
+  const visiblePaymentHistory = selectedPaymentHistory.filter(payment =>
+    !payment.reversedAt
+    && (payment.source !== 'skip'
+      || (payment.skipped && latestSkippedPayments.get(payment.scheduledDueDate) === payment))
+  )
   const selectedPaidNumbers = selectedDebt ? getPaidInstallmentNumbers(selectedDebt) : new Set()
   const selectedPendingInstallments = selectedDebt?.paymentSchedule?.kind === 'payment-plan'
     ? sortPaymentPlanInstallments(selectedDebt.paymentSchedule.installments)
@@ -873,49 +882,34 @@ export default function Debt({ statementExtractor } = {}) {
             </section>}
             <h3 style={{ margin: '12px 0 5px', color: '#79502A', fontSize: 13 }}>Payment History</h3>
             <div aria-label="Payment History" style={{ minHeight: 0, maxHeight: 'min(30dvh, 220px)', overflowY: 'auto', overscrollBehavior: 'contain' }}>
-              {selectedPaymentHistory.length ? selectedPaymentHistory.map(payment => {
-                const statementPaid = payment.source === 'statement'
+              {visiblePaymentHistory.length ? visiblePaymentHistory.map(payment => {
                 const skip = payment.source === 'skip'
                 const transaction = linkedTransactions.find(item => item.id === payment.transactionId)
-                const status = statementPaid ? 'Paid on statement'
-                  : skip ? payment.skipped ? 'Skipped' : 'Restored'
-                  : payment.reversedAt
-                  ? 'Reversed'
-                  : transaction?.cleared
-                    ? 'Cleared'
-                    : transaction
-                      ? 'Uncleared'
-                      : 'Transaction unavailable'
-                const paymentStatus = !statementPaid && !skip && debtPaymentNeedsBalanceReview(selectedDebt, payment)
-                  ? `${status} · Review balance`
-                  : status
+                const status = skip ? 'Skipped' : transaction?.cleared === false ? 'Uncleared' : 'Cleared'
+                const paymentDate = skip ? payment.scheduledDueDate : payment.date || payment.scheduledDueDate
                 return (
                   <div key={`${payment.source}:${payment.id}`} style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 8,
-                    padding: '6px 0',
+                    padding: '5px 0',
                     borderTop: '1px solid #F1E6D7',
                     fontSize: 12
                   }}>
-                    <div>
-                      <strong>{skip ? payment.skipped ? 'Skipped' : 'Skip undone'
-                        : statementPaid || !payment.date ? `Scheduled ${displayDate(payment.scheduledDueDate)}`
-                        : `${payment.extraPayment ? 'Extra Payment · ' : ''}Paid ${displayDate(payment.date)}`}</strong>
-                      {!statementPaid && <div style={{ marginTop: 1, color: '#9B7955', fontSize: 10 }}>
-                        {skip ? `Scheduled ${displayDate(payment.scheduledDueDate)}`
-                          : payment.extraPayment ? 'Money Honey · Extra Payment'
-                            : payment.billOccurrenceId ? 'Money Honey · Bills / Accounts' : 'Money Honey · Accounts'}
-                      </div>}
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'baseline',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      minWidth: 0
+                    }}>
+                      <strong style={{ minWidth: 0 }}>
+                        {displayDate(paymentDate)}{payment.extraPayment ? ' · Extra Payment' : ''}
+                      </strong>
+                      <strong style={{ flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{money(payment.total)}</strong>
                     </div>
-                    <strong style={{ marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' }}>{money(payment.total)}</strong>
-                    <span style={{
-                      minWidth: 54,
-                      textAlign: 'right',
-                      color: transaction?.cleared && !payment.reversedAt ? '#478358' : '#9B7955',
+                    <div style={{
+                      marginTop: 1,
+                      color: status === 'Cleared' ? '#478358' : '#9B7955',
                       fontSize: 10
-                    }}>{paymentStatus}</span>
+                    }}>{status}</div>
                   </div>
                 )
               }) : (
