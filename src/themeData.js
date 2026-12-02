@@ -117,7 +117,7 @@ export const THEME_STYLES = {
   'pink-sugar': {
     radius: '18px',
     shadow: '0 14px 32px rgba(142, 53, 94, 0.2), 0 4px 10px rgba(142, 53, 94, 0.1)',
-    pattern: 'radial-gradient(ellipse at 12% 8%, rgba(255, 255, 255, 0.68) 0%, transparent 34%), radial-gradient(ellipse at 88% 25%, rgba(255, 247, 251, 0.44) 0%, transparent 30%), radial-gradient(ellipse at 22% 82%, rgba(211, 88, 145, 0.18) 0%, transparent 34%), radial-gradient(ellipse at 96% 100%, rgba(255, 255, 255, 0.44) 0%, transparent 36%), linear-gradient(135deg, #F9D8E6 0%, #F1BED5 44%, #F7D8E6 72%, #EFB4CE 100%)',
+    pattern: 'radial-gradient(ellipse at 10% 5%, rgba(255, 255, 255, 0.72) 0%, transparent 38%), radial-gradient(ellipse at 88% 24%, rgba(255, 247, 251, 0.5) 0%, transparent 34%), radial-gradient(ellipse at 18% 82%, rgba(215, 91, 145, 0.2) 0%, transparent 38%), radial-gradient(ellipse at 96% 100%, rgba(255, 250, 253, 0.48) 0%, transparent 40%), linear-gradient(135deg, #FBE1EC 0%, #F2C2D8 44%, #F8DCE9 72%, #EFB7D0 100%)',
     patternSize: 'auto',
     nav: '#F5D6E4',
     navActive: '#8B2854',

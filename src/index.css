@@ -72,7 +72,8 @@ body {
   box-sizing: border-box;
 }
 
-.app-shell.theme-funky-pop:has(> .accounts-overview) {
+.app-shell.theme-funky-pop:has(> .accounts-overview),
+.app-shell.theme-pink-sugar.theme-customized:has(> .accounts-overview) {
   /* Use #root's full-height gradient instead of repainting it on the shorter overview. */
   background-color: transparent !important;
   background-image: none !important;
@@ -1351,6 +1352,7 @@ body {
 
 .app-shell.theme-pink-sugar {
   color: #492838;
+  --pink-glass-base: linear-gradient(145deg, rgba(255, 237, 246, 0.92) 0%, rgba(249, 216, 233, 0.88) 54%, rgba(239, 191, 216, 0.9) 100%);
 }
 
 .app-shell.theme-pink-sugar.theme-customized {
@@ -1361,30 +1363,14 @@ body {
 .app-shell.theme-pink-sugar .account-overview-card,
 .app-shell.theme-pink-sugar main > button:not(.theme-primary-action),
 .app-shell.theme-pink-sugar [role='dialog'] {
-  border: 1px solid rgba(255, 255, 255, 0.82) !important;
+  border: 1px solid rgba(255, 255, 255, 0.92) !important;
   border-radius: var(--theme-radius) !important;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0.12) 17%, transparent 38%), linear-gradient(145deg, #FCEAF2 0%, #F8DDE9 52%, #F2CBDD 100%) !important;
-  box-shadow: 0 14px 32px rgba(142, 53, 94, 0.2), 0 4px 10px rgba(142, 53, 94, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.96), inset 0 0 0 1px rgba(255, 255, 255, 0.24), inset 0 -12px 24px rgba(192, 73, 128, 0.12) !important;
+  background: radial-gradient(ellipse 90% 50% at 20% 0%, rgba(255, 255, 255, 0.42), transparent 70%), linear-gradient(180deg, rgba(255, 255, 255, 0.64) 0%, rgba(255, 255, 255, 0.12) 17%, transparent 36%), var(--pink-glass-base) !important;
+  box-shadow: 0 12px 26px rgba(142, 53, 94, 0.19), 0 4px 10px rgba(142, 53, 94, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.98), inset 0 0 0 1px rgba(255, 255, 255, 0.22), inset 0 -10px 22px rgba(192, 73, 128, 0.13) !important;
 }
 
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .app-shell.theme-pink-sugar section,
-  .app-shell.theme-pink-sugar .account-overview-card,
-  .app-shell.theme-pink-sugar main > button:not(.theme-primary-action),
-  .app-shell.theme-pink-sugar [role='dialog'],
-  .app-shell.theme-pink-sugar nav,
-  .app-shell.theme-pink-sugar .font-picker-menu,
-  .app-shell.theme-pink-sugar .payee-autocomplete-menu {
-    -webkit-backdrop-filter: blur(14px) saturate(140%);
-    backdrop-filter: blur(14px) saturate(140%);
-  }
-
-  .app-shell.theme-pink-sugar section,
-  .app-shell.theme-pink-sugar .account-overview-card,
-  .app-shell.theme-pink-sugar main > button:not(.theme-primary-action),
-  .app-shell.theme-pink-sugar [role='dialog'] {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.12) 18%, transparent 38%), linear-gradient(145deg, rgba(255, 235, 245, 0.86) 0%, rgba(247, 211, 230, 0.78) 52%, rgba(237, 187, 215, 0.82) 100%), radial-gradient(ellipse at 8% 0%, rgba(255, 255, 255, 0.5), transparent 58%) !important;
-  }
+.app-shell.theme-pink-sugar .account-overview-card {
+  --pink-glass-base: linear-gradient(145deg, rgba(255, 241, 248, 0.96) 0%, rgba(250, 215, 234, 0.92) 54%, rgba(239, 187, 214, 0.94) 100%);
 }
 
 .app-shell.theme-pink-sugar .font-picker-menu,
@@ -1401,15 +1387,6 @@ body {
 }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .app-shell.theme-pink-sugar section,
-  .app-shell.theme-pink-sugar .account-overview-card,
-  .app-shell.theme-pink-sugar main > button:not(.theme-primary-action),
-  .app-shell.theme-pink-sugar [role='dialog'],
-  .app-shell.theme-pink-sugar nav {
-    -webkit-backdrop-filter: blur(10px) saturate(125%);
-    backdrop-filter: blur(10px) saturate(125%);
-  }
-
   .app-shell.theme-pink-sugar nav {
     -webkit-backdrop-filter: blur(14px) saturate(145%);
     backdrop-filter: blur(14px) saturate(145%);
@@ -1418,6 +1395,8 @@ body {
 
   .app-shell.theme-pink-sugar .font-picker-menu,
   .app-shell.theme-pink-sugar .payee-autocomplete-menu {
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    backdrop-filter: blur(14px) saturate(140%);
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), transparent 38%), linear-gradient(145deg, rgba(255, 239, 247, 0.88), rgba(243, 203, 224, 0.78)) !important;
   }
 }
@@ -1432,8 +1411,8 @@ body {
 .app-shell.theme-pink-sugar .theme-primary-action {
   border: 1px solid rgba(174, 39, 97, 0.84) !important;
   border-radius: var(--theme-radius);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.54) 0%, rgba(255, 255, 255, 0.12) 24%, transparent 44%), linear-gradient(150deg, #EF73A7 0%, #D84482 52%, #B92E6D 100%) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.66), inset 0 -2px 4px rgba(120, 25, 68, 0.2), 0 5px 14px rgba(142, 53, 94, 0.28) !important;
+  background: radial-gradient(ellipse 90% 55% at 35% 0%, rgba(255, 255, 255, 0.32), transparent 75%), linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.08) 25%, transparent 46%), linear-gradient(150deg, #E85C96 0%, #C83273 55%, #AD2763 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82), inset 0 -3px 5px rgba(120, 25, 68, 0.22), 0 5px 14px rgba(142, 53, 94, 0.28) !important;
   color: #FFFFFF !important;
   transition: filter 120ms ease, transform 120ms ease, box-shadow 120ms ease;
 }
