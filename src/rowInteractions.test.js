@@ -4098,8 +4098,23 @@ test('Delete Debt removes an unpaid duplicate after confirmation and keeps linke
 
   const accountData = readAccountData()
   const duplicateId = JSON.parse(browser.localStorage.getItem('money-honey-debts')).debts.find(item => item.name === 'Duplicate card').id
-  accountData.transactions.push({ id: 9001, accountId: 1, date: localDate(), name: 'Card payment', amount: -20, category: 'Debt Payments', transactionType: 'debt-payment', linkedDebtId: duplicateId })
+  const recordedTransaction = {
+    id: 9001,
+    sequence: 20,
+    accountId: 1,
+    date: localDate(),
+    name: 'Card payment',
+    amount: -20,
+    category: 'Debt Payments',
+    categoryType: 'expense',
+    cleared: true,
+    transactionType: 'debt-payment',
+    linkedDebtId: duplicateId,
+    linkedDebtPaymentId: 'payment-1'
+  }
+  accountData.transactions.push(recordedTransaction)
   browser.localStorage.setItem('money-honey-account-data', JSON.stringify(accountData))
+  const beforeDeleteAccountData = structuredClone(accountData)
   await act(async () => browser.dispatchEvent(new browser.Event('money-honey-accounts-updated')))
 
   const openEdit = async () => {
@@ -4110,10 +4125,12 @@ test('Delete Debt removes an unpaid duplicate after confirmation and keeps linke
   let confirmation = ''
   browser.confirm = message => { confirmation = message; return false }
   await click(button(await openEdit(), 'Delete Debt'))
-  assert.match(confirmation, /^Are you sure you want to delete this debt\?/)
-  assert.match(confirmation, /1 linked account transaction will be kept/)
+  assert.match(confirmation, /Delete "Duplicate card"\?/)
+  assert.match(confirmation, /permanently removes the debt, its payment history, and its future unpaid debt payment schedule/)
+  assert.match(confirmation, /Recorded account transactions will remain/)
   assert.ok(container.querySelector('[aria-label="Debt row: Duplicate card"]'))
   assert.equal(JSON.parse(browser.localStorage.getItem('money-honey-debts')).debts.length, 2)
+  assert.deepEqual(readAccountData(), beforeDeleteAccountData)
   await click(button(container.querySelector('[aria-label="Edit debt form"]'), 'Cancel'))
 
   browser.confirm = () => true
@@ -4123,8 +4140,32 @@ test('Delete Debt removes an unpaid duplicate after confirmation and keeps linke
   assert.match(totals(), /\$300\.00/)
   assert.deepEqual(JSON.parse(browser.localStorage.getItem('money-honey-debts')).debts.map(item => item.name), ['Keep card'])
   const kept = readAccountData().transactions.find(item => item.id === 9001)
-  assert.equal(kept.amount, -20)
-  assert.equal(kept.linkedDebtId, undefined)
+  const expectedKept = { ...recordedTransaction }
+  delete expectedKept.linkedDebtId
+  delete expectedKept.linkedDebtPaymentId
+  assert.deepEqual(kept, expectedKept)
+})
+
+test('paid-off debts can be deleted from the Paid Off dropdown', async () => {
+  saveDebts([{
+    id: 88,
+    name: 'Paid-off card',
+    type: 'Credit Card',
+    startingBalance: 250,
+    currentBalance: 0,
+    interestRate: 0,
+    minimumPayment: 0,
+    paymentHistory: []
+  }])
+  const container = await render(Debt)
+  await click(button(container, 'Paid Off 1'))
+  await click(container.querySelector('[aria-label="Debt row: Paid-off card"]'))
+  await click(button(container.querySelector('[aria-label="Paid-off card debt details"]'), 'Edit Debt'))
+  await click(button(container.querySelector('[aria-label="Edit debt form"]'), 'Delete Debt'))
+
+  assert.equal(container.querySelector('[aria-label="Debt row: Paid-off card"]'), null)
+  assert.equal(container.querySelector('[aria-label="Paid Off 1"]'), null)
+  assert.deepEqual(loadDebts(), [])
 })
 
 test('Debt links a matching monthly bill instead of duplicating its schedule', async () => {

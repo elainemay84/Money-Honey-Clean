@@ -270,39 +270,83 @@ export function getDebtDeletionLinks(debt, transactions = []) {
 }
 
 // Deletes one debt. Linked account transactions are kept and only unlinked, so a later debt that reuses
-// the id cannot inherit them. A schedule bill created for the debt is removed, or archived if it holds
-// payment history; a user-created bill that was linked to the debt is kept and unlinked.
+// the id cannot inherit them. Debt-managed schedules are removed; user-created bills are kept and unlinked.
 export function deleteDebt(debtId, storage = localStorage) {
-  const debts = loadDebts(storage)
+  const debtData = loadDebtData(storage)
+  const debts = debtData.debts
   const debt = debts.find(item => item.id === debtId)
   if (!debt) throw new Error('This debt no longer exists.')
 
   const accountData = loadSavedAccountData(storage)
   const linkedTransactions = accountData?.transactions.filter(transaction => isTransactionLinkedToDebt(transaction, debt)) ?? []
-  const { bills } = loadBillData([], storage)
+  const billData = loadBillData([], storage)
+  const { bills } = billData
   const isLinkedBill = bill => bill.debtId === debt.id
+    || (bill.id === debt.billId && bill.debtId == null)
   const nextBills = bills.flatMap(bill => {
     if (!isLinkedBill(bill)) return [bill]
     if (!bill.debtManaged) return [{ ...bill, debtId: null }]
-    if (!(bill.paymentHistory ?? []).length) return []
-    return [{ ...bill, debtId: null, debtManaged: false, active: false, archived: true }]
+    return []
   })
 
+  const remainingDebts = debts.filter(item => item.id !== debt.id)
+  const updates = []
   if (linkedTransactions.length) {
+    const linkedTransactionSet = new Set(linkedTransactions)
     const transactions = accountData.transactions.map(transaction => {
-      if (!linkedTransactions.includes(transaction)) return transaction
+      if (!linkedTransactionSet.has(transaction)) return transaction
       const unlinked = { ...transaction }
       delete unlinked.linkedDebtId
       delete unlinked.linkedDebtPaymentId
       return unlinked
     })
-    saveAccountData(accountData.accounts, transactions, storage)
+    updates.push([ACCOUNT_STORAGE_KEY, JSON.stringify({
+      version: ACCOUNT_STORAGE_VERSION,
+      accounts: accountData.accounts,
+      transactions
+    })])
   }
   if (bills.some(isLinkedBill)) {
-    saveBillData({ bills: nextBills }, storage)
-    if (typeof window !== 'undefined') window.dispatchEvent(new Event('money-honey-bills-updated'))
+    updates.push([BILL_STORAGE_KEY, JSON.stringify({
+      version: BILL_STORAGE_VERSION,
+      bills: nextBills,
+      incomes: billData.incomes
+    })])
   }
-  return saveDebts(debts.filter(item => item.id !== debt.id), storage).debts
+  updates.push([DEBT_STORAGE_KEY, JSON.stringify({
+    version: DEBT_STORAGE_VERSION,
+    debts: remainingDebts,
+    assignees: debtData.assignees
+  })])
+
+  const previousValues = updates.map(([key]) => [key, storage.getItem(key)])
+  try {
+    updates.forEach(([key, value]) => storage.setItem(key, value))
+  } catch (error) {
+    const rollbackErrors = []
+    for (const [key, value] of previousValues.reverse()) {
+      try {
+        if (value === null) storage.removeItem(key)
+        else storage.setItem(key, value)
+      } catch (rollbackError) {
+        rollbackErrors.push(rollbackError)
+      }
+    }
+    if (rollbackErrors.length) {
+      throw new AggregateError(
+        [error, ...rollbackErrors],
+        'Debt deletion failed and saved data could not be fully restored.'
+      )
+    }
+    throw error
+  }
+
+  if (typeof window !== 'undefined') {
+    if (linkedTransactions.length) window.dispatchEvent(new Event('money-honey-accounts-updated'))
+    if (bills.some(isLinkedBill)) window.dispatchEvent(new Event('money-honey-bills-updated'))
+    window.dispatchEvent(new Event('money-honey-debts-updated'))
+  }
+  return remainingDebts
 }
 
 export function createDebtId(debts) {

@@ -29,7 +29,6 @@ import {
   getDebtProgress,
   getDebtRemainingPercent,
   getDebtTypes,
-  getDebtDeletionLinks,
   isDebtPaidOff,
   loadDebtData,
   renameDebtAssignee,
@@ -523,16 +522,16 @@ export default function Debt({ statementExtractor } = {}) {
 
   function removeDebt() {
     if (!editingDebt) return
-    const links = getDebtDeletionLinks(editingDebt, accountData?.transactions ?? [])
-    const warnings = []
-    if (links.payments) warnings.push(`${links.payments} recorded ${links.payments === 1 ? 'payment' : 'payments'} in this debt's history will be deleted with it.`)
-    if (links.transactions) warnings.push(`${links.transactions} linked account ${links.transactions === 1 ? 'transaction' : 'transactions'} will be kept in Accounts but no longer linked to a debt.`)
-    const message = ['Are you sure you want to delete this debt?', ...warnings].join('\n\n')
+    const message = [
+      `Delete "${editingDebt.name}"?`,
+      'This permanently removes the debt, its payment history, and its future unpaid debt payment schedule. Recorded account transactions will remain with their financial details unchanged; only their link to this debt will be removed.'
+    ].join('\n\n')
     if (!window.confirm(message)) return
     try {
       setDebts(deleteDebt(editingDebt.id))
       setIsFormOpen(false)
       setEditingDebtId(null)
+      setSelectedDebtId(null)
     } catch (error) {
       setFormError(error.message)
     }
@@ -1327,13 +1326,25 @@ export default function Debt({ statementExtractor } = {}) {
                       style={{ ...control, minHeight: 38, color: editingDebt.archived ? '#79502A' : '#9B463E', fontSize: 11 }}
                     >{editingDebt.archived ? 'Restore Debt' : 'Archive Debt'}</button>
                   )}
-                  <button
-                    type="button"
-                    onClick={removeDebt}
-                    style={{ ...control, minHeight: 38, color: '#9B463E', fontSize: 11 }}
-                  >Delete Debt</button>
                 </div>
               </details>
+            )}
+            {editingDebt && (
+              <button
+                type="button"
+                className="theme-danger-action"
+                onClick={removeDebt}
+                style={{
+                  ...control,
+                  width: '100%',
+                  minHeight: 38,
+                  marginTop: 12,
+                  border: '1px solid #E1B7B2',
+                  background: '#FFF1EF',
+                  color: '#9B463E',
+                  fontSize: 11
+                }}
+              >Delete Debt</button>
             )}
           </section>
         </div>
