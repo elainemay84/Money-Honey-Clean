@@ -10,6 +10,7 @@ import { createDebtPayment, loadDebts, saveDebts, synchronizeDebtBills } from '.
 import { createPayInFourSchedule, createPaymentPlan, createRecurringSchedule, getDebtInstallmentProgress, getInstallmentStatus, scheduleFromForm } from './debtSchedule.js'
 import { createBackupSnapshot, parseBackup, restoreBackup } from './backupData.js'
 import { loadPayees, savePayees } from './payeeData.js'
+import { rememberPayeeCategory, suggestRememberedCategory } from './categoryMemoryData.js'
 import { getBillOccurrencesInRange, getIncomeOccurrencesInRange, saveBillData, savePaySchedule } from './billData.js'
 import { createOccurrenceTransaction, saveAccountData, setOccurrenceTransactionCleared, updateOccurrenceTransaction } from './accountStorage.js'
 import { getSpendingByCategory } from './reportData.js'
@@ -2519,6 +2520,43 @@ test('payee autocomplete filters on focus and typing, selects without changing t
   assert.equal(dialog.querySelector('[aria-label="Amount"]').value, '15')
   await submit(dialog.querySelector('form'))
   assert.equal(readAccountData().transactions.find(item => item.id === 2).name, 'Beta Market')
+})
+
+test('selecting a saved payee suggests its latest category, manual choices save only with the transaction, and memory survives reload', async () => {
+  savePayees(['Acme Market'], browser.localStorage)
+  rememberPayeeCategory('ACME  MARKET', 'expense', 'Groceries', 'expense', browser.localStorage)
+  let container = await render(Accounts)
+  await click(container.querySelector('[data-account-id="1"]'))
+  await click(button(container, 'Add transaction'))
+  let dialog = container.querySelector('[role="dialog"]')
+  let input = dialog.querySelector('[aria-label="Payee or description"]')
+  await changeValue(input, 'acme')
+  await click(dialog.querySelector('[role="option"]'))
+  assert.equal(dialog.querySelector('[aria-label="Transaction category"]').value, 'Groceries')
+
+  await changeValue(dialog.querySelector('[aria-label="Transaction category"]'), 'Shopping')
+  assert.equal(suggestRememberedCategory('Acme Market', 'expense', {
+    customCategories: [], builtInNames: {}, disabledBuiltIns: []
+  }, browser.localStorage).category, 'Groceries')
+  await submit(dialog.querySelector('form'))
+  assert.match(dialog.querySelector('[role="alert"]').textContent, /amount/)
+  assert.equal(suggestRememberedCategory('Acme Market', 'expense', {
+    customCategories: [], builtInNames: {}, disabledBuiltIns: []
+  }, browser.localStorage).category, 'Groceries')
+  await changeValue(dialog.querySelector('[aria-label="Amount"]'), '25')
+  await submit(dialog.querySelector('form'))
+  assert.equal(suggestRememberedCategory('acme market', 'expense', {
+    customCategories: [], builtInNames: {}, disabledBuiltIns: []
+  }, browser.localStorage).category, 'Shopping')
+
+  container = await reload(Accounts, container)
+  await click(container.querySelector('[data-account-id="1"]'))
+  await click(button(container, 'Add transaction'))
+  dialog = container.querySelector('[role="dialog"]')
+  input = dialog.querySelector('[aria-label="Payee or description"]')
+  await changeValue(input, 'ACME')
+  await click(dialog.querySelector('[role="option"]'))
+  assert.equal(dialog.querySelector('[aria-label="Transaction category"]').value, 'Shopping')
 })
 
 test('touch selection survives blur and rerenders in Home Quick Add and regular Add Transaction', async () => {

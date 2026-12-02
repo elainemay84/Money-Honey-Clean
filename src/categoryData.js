@@ -1,3 +1,5 @@
+import { payeeMatchKey } from './payeeData.js'
+
 export const CATEGORY_STORAGE_KEY = 'money-honey-categories'
 export const CATEGORY_STORAGE_VERSION = 1
 
@@ -185,11 +187,11 @@ export function getScheduleTransactionCategoryFields(flow, category, storage = l
 }
 
 export function suggestTransactionCategory(transactions, name, kind, customCategories = [], builtInNames = {}, disabledBuiltIns = []) {
-  const normalizedName = normalizeName(name)
+  const normalizedName = payeeMatchKey(name)
   if (!normalizedName) return ''
   const valid = new Set(getCategories(customCategories, kind, builtInNames, disabledBuiltIns))
   const match = [...transactions].reverse().find(transaction =>
-    normalizeName(transaction.name) === normalizedName
+    payeeMatchKey(transaction.name) === normalizedName
       && (transaction.categoryType ?? (transaction.amount < 0 ? 'expense' : 'income')) === kind
       && valid.has(transaction.category)
   )
