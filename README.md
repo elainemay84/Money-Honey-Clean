@@ -83,6 +83,10 @@ Account, bill/income, debt, and payday-setting save events update Home immediate
 Storage events update other tabs; foregrounding and the local date rollover update
 the forecast day. Stored records and JSON backup formats are unchanged.
 
+Recurring income amounts are defaults for new receipts. Editing an income schedule
+does not update linked transactions; individual receipts retain their actual
+amount, account, payee, date, and cleared status, including bonuses.
+
 ## Home quick actions
 
 Home's floating **+** uses the Debt page's expandable menu styling. **Quick Add

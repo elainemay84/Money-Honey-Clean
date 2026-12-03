@@ -1880,6 +1880,75 @@ test('recurring row offers occurrence or schedule scope and only changes the sel
   assert.equal(saved.bills[0].occurrenceOverrides[0].name, 'One-time change')
 })
 
+test('income schedule edits never rewrite linked receipts and individual edits use the actual amount', async () => {
+  seedData({ recurringIncome: true })
+  const date = localDate()
+  const previous = shiftDate(date, -7)
+  const future = shiftDate(date, 7)
+  const originalTransactions = [
+    { id: 12, sequence: 12, accountId: 1, name: 'Paycheck', amount: 984.94, date: previous, cleared: false, linkedIncomeOccurrenceId: `2:${previous}` },
+    { id: 13, sequence: 13, accountId: 1, name: 'Paycheck', amount: 2485.92, date, cleared: true, linkedOccurrenceType: 'income', linkedOccurrenceId: `income:2:${date}`, linkedIncomeOccurrenceId: `income:2:${date}` },
+    { id: 14, sequence: 14, accountId: 1, name: 'Paycheck', amount: 984.94, date: future, cleared: false, linkedOccurrenceType: 'income', linkedOccurrenceId: `income:2:${future}`, linkedIncomeOccurrenceId: `income:2:${future}` }
+  ]
+  const data = readAccountData()
+  data.accounts.push({ ...data.accounts[0], id: 2, name: 'Savings' })
+  data.transactions = originalTransactions
+  browser.localStorage.setItem('money-honey-account-data', JSON.stringify(data))
+  const schedules = JSON.parse(browser.localStorage.getItem('money-honey-bills'))
+  Object.assign(schedules.incomes[0], {
+    amount: 984.94, dueDate: previous, frequency: 'weekly',
+    paymentHistory: originalTransactions.map(transaction => ({ dueDate: transaction.date, status: 'received', transactionId: transaction.id }))
+  })
+  browser.localStorage.setItem('money-honey-bills', JSON.stringify(schedules))
+  const container = await render(Bills)
+  await click(button(container, 'Money In'))
+  await click(container.querySelector('[aria-label="Show Completed"]'))
+  const bonusRow = () => [...container.querySelectorAll('[aria-label="Income row: Paycheck"]')]
+    .find(row => row.textContent.includes(displayDate(date)))
+  assert.match(bonusRow().textContent, /\$2,485\.92/)
+  let confirmations = 0
+  browser.confirm = () => { confirmations++; return false }
+
+  await click(bonusRow())
+  let dialog = container.querySelector('[role="dialog"]')
+  assert.equal(dialog.querySelector('[aria-label="Amount"]').value, '2485.92')
+  await click(dialog.querySelector('input[name="edit-scope"][value="schedule"]'))
+  await submit(dialog.querySelector('form'))
+  assert.equal(container.querySelector('[role="dialog"]'), null)
+  assert.deepEqual(readAccountData().transactions, originalTransactions)
+  assert.equal(confirmations, 0)
+
+  await click(bonusRow())
+  dialog = container.querySelector('[role="dialog"]')
+  await click(dialog.querySelector('input[name="edit-scope"][value="schedule"]'))
+  await changeValue(dialog.querySelector('[aria-label="Income name"]'), 'Future pay')
+  await changeValue(dialog.querySelector('[aria-label="Amount"]'), '1200')
+  await changeValue(dialog.querySelector('[aria-label="First expected date"]'), future)
+  await changeValue(dialog.querySelector('[aria-label="Frequency"]'), 'biweekly')
+  await changeValue(dialog.querySelector('[aria-label="Associated account"]'), '2')
+  await submit(dialog.querySelector('form'))
+  assert.equal(container.querySelector('[role="dialog"]'), null)
+  assert.deepEqual(readAccountData().transactions, originalTransactions)
+  assert.equal(confirmations, 0)
+  assert.match(bonusRow().textContent, /\$2,485\.92/)
+
+  await click(bonusRow())
+  dialog = container.querySelector('[role="dialog"]')
+  await submit(dialog.querySelector('form'))
+  assert.equal(container.querySelector('[role="dialog"]'), null)
+  assert.deepEqual(readAccountData().transactions, originalTransactions)
+  assert.equal(confirmations, 0)
+
+  await click(bonusRow())
+  dialog = container.querySelector('[role="dialog"]')
+  await changeValue(dialog.querySelector('[aria-label="Amount"]'), '2500.25')
+  browser.confirm = () => true
+  await submit(dialog.querySelector('form'))
+  assert.deepEqual(readAccountData().transactions, originalTransactions.map(transaction =>
+    transaction.id === 13 ? { ...transaction, amount: 2500.25 } : transaction
+  ))
+})
+
 test('Bills List keeps urgency and income month headings inset without negative margins', async () => {
   seedData({ recurring: true, recurringIncome: true })
   const container = await render(Bills)
