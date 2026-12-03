@@ -86,7 +86,12 @@ test('importing restores data that reloads unchanged, and reimporting the same b
 })
 
 test('an older backup without versions, categoryType, income schedules, or assignees restores exactly', () => {
-  const legacyTransactions = transactions.map(({ categoryType, sequence, ...rest }) => rest)
+  const legacyTransactions = transactions.map(transaction => {
+    const legacy = { ...transaction }
+    delete legacy.categoryType
+    delete legacy.sequence
+    return legacy
+  })
   const text = JSON.stringify({
     formatVersion: 1,
     data: {
