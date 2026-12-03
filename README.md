@@ -26,6 +26,16 @@ entry and saved-plan editing. The image intentionally has a sloping timeline
 and no printed year or payment statuses. Chromium mobile emulation is not a
 substitute for testing Photos/camera uploads on a physical iPhone in Safari.
 
+## Backup diagnostic
+
+`node scripts/diagnose-backup.mjs <backup.json>` simulates importing a backup
+(file → validated import → saved storage → app reload) and lists every changed,
+missing, added, duplicated, sign-flipped, or reclassified record plus account
+balance changes. Pass a second file, such as an export taken right after
+importing, to compare two backups instead. Add `--target 1379.76` to look for
+money-in transactions that add up to a specific amount. The tool runs locally,
+only reads the files, and never writes to them or to app data.
+
 ## Home financial calculations
 
 Available Funds is the signed sum of opening balances plus cleared **and uncleared**
