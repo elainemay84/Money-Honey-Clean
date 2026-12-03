@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { ACCOUNT_STORAGE_KEY, loadSavedAccountData, saveAccountData } from './accountStorage.js'
-import { BILL_STORAGE_KEY, PAY_SCHEDULE_STORAGE_KEY, saveBillData, savePaySchedule } from './billData.js'
+import { ACCOUNT_STORAGE_KEY, createOccurrenceTransaction, loadAccountData, loadSavedAccountData, saveAccountData } from './accountStorage.js'
+import { BILL_STORAGE_KEY, PAY_SCHEDULE_STORAGE_KEY, getIncomeOccurrencesInRange, getIncomeSummary, loadIncomeSchedules, saveBillData, saveIncomeSchedules, savePaySchedule } from './billData.js'
 import { BUDGET_MODE_STORAGE_KEY, BUDGET_SETTINGS_STORAGE_KEY, BUDGET_STORAGE_KEY, MANUAL_BUDGET_STORAGE_KEY, SMART_BUDGET_STORAGE_KEY, SMART_DISMISSED_STORAGE_KEY, saveBudgets } from './budgetData.js'
 import { CATEGORY_STORAGE_KEY, getCategories, getHistoricalCategories, getReportingTransactions, loadCategoryConfig, saveCategories, saveCategoryConfig } from './categoryData.js'
 import {
@@ -88,6 +88,50 @@ test('creating a backup is read-only and uses the export date in its filename', 
 
   assert.deepEqual([...values.entries()], before)
   assert.equal(getBackupFilename(date), 'money-honey-backup-2026-11-12.json')
+})
+
+test('bonus paycheck survives export, import, reload and recurring income reconciliation', () => {
+  const { storage } = withStorage()
+  const accounts = [{ id: 1, name: 'Checking' }]
+  const transactions = [
+    { id: 12, sequence: 12, accountId: 1, name: 'Employer', amount: 984.94, date: '2026-11-19', cleared: false, linkedIncomeOccurrenceId: '4:2026-11-19' },
+    { id: 13, sequence: 13, accountId: 1, name: 'Employer', amount: 2485.92, date: '2026-11-26', cleared: true, linkedOccurrenceType: 'income', linkedOccurrenceId: 'income:4:2026-11-26', linkedIncomeOccurrenceId: 'income:4:2026-11-26' },
+    { id: 14, sequence: 14, accountId: 1, name: 'Employer', amount: 984.94, date: '2026-12-03', cleared: true }
+  ]
+  const income = {
+    id: 4, name: 'Employer', amount: 984.94, dueDate: '2026-11-19', frequency: 'weekly',
+    accountId: 1, paymentHistory: [
+      { dueDate: '2026-11-19', status: 'received', transactionId: 12 },
+      { dueDate: '2026-11-26', status: 'received', transactionId: 13 },
+      { dueDate: '2026-12-03', status: 'received', transactionId: 14 }
+    ]
+  }
+  saveAccountData(accounts, transactions, storage)
+  saveBillData({ bills: [], incomes: [income] }, storage)
+  const snapshot = createBackupSnapshot(storage)
+  const target = withStorage().storage
+  importBackup(JSON.stringify(snapshot), target)
+  assert.deepEqual(createBackupSnapshot(target).data, snapshot.data)
+  assert.deepEqual(loadAccountData([], [], target).transactions, transactions)
+
+  const changedIncome = { ...loadIncomeSchedules(target)[0], amount: 1200, name: 'New employer name', dueDate: '2026-12-10', frequency: 'biweekly' }
+  saveIncomeSchedules([changedIncome], target)
+  for (let i = 0; i < 2; i++) {
+    const saved = loadAccountData([], [], target)
+    const occurrences = getIncomeOccurrencesInRange(loadIncomeSchedules(target), '2026-11-19', '2026-12-10', saved.transactions)
+    assert.deepEqual(occurrences.map(item => [item.dueDate, item.amount, item.status]), [
+      ['2026-11-19', 984.94, 'received'],
+      ['2026-11-26', 2485.92, 'received'],
+      ['2026-12-03', 984.94, 'received'],
+      ['2026-12-10', 1200, 'expected']
+    ])
+    assert.equal(getIncomeSummary(occurrences).received, 4455.8)
+    assert.equal(createOccurrenceTransaction('in', occurrences[1], '2026-11-26', target).transaction.id, 13)
+    assert.deepEqual(loadSavedAccountData(target).transactions, transactions)
+  }
+  const future = getIncomeOccurrencesInRange(loadIncomeSchedules(target), '2026-12-10', '2026-12-10', transactions)[0]
+  assert.equal(createOccurrenceTransaction('in', future, future.dueDate, target).transaction.amount, 1200)
+  assert.deepEqual(loadSavedAccountData(target).transactions.slice(0, 3), transactions)
 })
 
 test('category deletions, large catalogs and typed assignments restore without changing financial history', () => {

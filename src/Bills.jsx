@@ -704,17 +704,15 @@ export default function Bills({ statementExtractor } = {}) {
       return
     }
 
-    if (editingScope === 'schedule' && editingBillId !== null) {
-      const currentSchedule = (flow === 'out' ? bills : incomes)
-        .find(item => item.id === editingBillId)
+    if (flow === 'out' && editingScope === 'schedule' && editingBillId !== null) {
+      const currentSchedule = bills.find(item => item.id === editingBillId)
       const linkedTransactions = accountTransactions.filter(transaction =>
-        transaction.linkedOccurrenceId?.startsWith(`${flow === 'out' ? 'bill' : 'income'}:${editingBillId}:`)
-        || (flow === 'in' && transaction.linkedIncomeOccurrenceId?.startsWith(`${editingBillId}:`))
+        transaction.linkedOccurrenceId?.startsWith(`bill:${editingBillId}:`)
       )
       const linkedFieldsChanged = linkedTransactions.length > 0 && (
         linkedTransactions.some(transaction =>
           transaction.name !== name.trim()
-          || transaction.amount !== (flow === 'out' ? -numericAmount : numericAmount)
+          || transaction.amount !== -numericAmount
           || transaction.accountId !== (accountId === '' ? null : Number(accountId))
         )
         || currentSchedule?.dueDate !== dueDate
@@ -733,10 +731,9 @@ export default function Bills({ statementExtractor } = {}) {
           return
         }
         try {
-          const signedAmount = flow === 'out' ? -numericAmount : numericAmount
           updateOccurrenceTransactions(linkedTransactions.map(transaction => transaction.id), {
             name: name.trim(),
-            amount: signedAmount,
+            amount: -numericAmount,
             accountId: Number(accountId)
           })
           for (const transaction of linkedTransactions) {

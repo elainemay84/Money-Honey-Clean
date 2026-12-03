@@ -28,13 +28,7 @@ export function formatLocalDate(date) {
 
 function isIncomeOccurrenceReceived(occurrence) {
   if (!Object.hasOwn(occurrence, 'linkedTransaction')) return occurrence.status === 'received'
-  const transaction = occurrence.linkedTransaction
-  return Boolean(
-    transaction
-    && transaction.amount === Math.abs(occurrence.amount)
-    && transaction.accountId === occurrence.accountId
-    && transaction.name === occurrence.name
-  )
+  return Boolean(occurrence.linkedTransaction && occurrence.linkedTransaction.amount > 0)
 }
 
 export function isBillOccurrencePaid(bill) {
@@ -183,6 +177,11 @@ function getScheduleOccurrence(schedule, scheduledDate, isIncome, transactions =
   occurrence.legacyReceived = !linkedTransaction
     && Boolean(legacyEntry?.status === 'received' || legacyEntry?.received === true)
   if (isIncome) {
+    if (linkedTransaction?.amount > 0) {
+      occurrence.amount = linkedTransaction.amount
+      occurrence.name = linkedTransaction.name
+      occurrence.accountId = linkedTransaction.accountId
+    }
     occurrence.status = linkedTransaction || occurrence.legacyReceived ? 'received' : 'expected'
     occurrence.received = occurrence.status === 'received'
     occurrence.cleared = Boolean(linkedTransaction?.cleared)
@@ -339,7 +338,8 @@ export function getIncomeOccurrencesInRange(incomes, startDate, endDate, transac
       const sourceDate = new Date(`${entry.dueDate}T00:00:00Z`)
       if (
         !Number.isFinite(sourceDate.getTime())
-        || !isDueInMonth(income, sourceDate.getUTCFullYear(), sourceDate.getUTCMonth(), sourceDate)
+        || (entry.transactionId == null && entry.status !== 'received' && entry.received !== true
+          && !isDueInMonth(income, sourceDate.getUTCFullYear(), sourceDate.getUTCMonth(), sourceDate))
       ) continue
       const effectiveDate = getScheduleOverride(income, entry.dueDate).dueDate ?? entry.dueDate
       if (effectiveDate >= startDate && effectiveDate <= endDate) {
@@ -357,7 +357,6 @@ export function getIncomeOccurrencesInRange(incomes, startDate, endDate, transac
       const sourceDate = new Date(`${scheduledDate}T00:00:00Z`)
       if (
         !Number.isFinite(sourceDate.getTime())
-        || !isDueInMonth(income, sourceDate.getUTCFullYear(), sourceDate.getUTCMonth(), sourceDate)
       ) continue
       const effectiveDate = getScheduleOverride(income, scheduledDate).dueDate ?? scheduledDate
       if (effectiveDate < startDate || effectiveDate > endDate) continue

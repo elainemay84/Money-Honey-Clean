@@ -400,7 +400,7 @@ test('separate recurring occurrences on the same schedule link to different tran
   })
 })
 
-test('a linked transaction edited to a mismatched account or amount requires review and is not reported as cleared or received', () => {
+test('a linked bill mismatch requires review while linked income uses its actual amount', () => {
   const storage = createStorage()
   seedAccounts(storage)
   const bill = {
@@ -441,8 +441,8 @@ test('a linked transaction edited to a mismatched account or amount requires rev
   assert.equal(billOccurrenceData.linkedTransaction.id, billTx.id)
   assert.equal(incomeOccurrenceData.linkedTransaction.id, incomeTx.id)
   assert.equal(incomeOccurrenceData.status, 'received')
-  assert.equal(incomeOccurrenceData.amount, 1200)
-  assert.equal(getIncomeSummary([incomeOccurrenceData]).received, 0)
+  assert.equal(incomeOccurrenceData.amount, 1100)
+  assert.equal(getIncomeSummary([incomeOccurrenceData]).received, 1100)
 })
 
 test('only one account is Main, and the payment default never points at a missing or archived account', () => {
