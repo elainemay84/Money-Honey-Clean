@@ -91,7 +91,7 @@ const overlay = {
   display: 'flex',
   alignItems: 'flex-end',
   justifyContent: 'center',
-  padding: '16px 16px env(safe-area-inset-bottom)',
+  padding: '16px 16px max(16px, env(safe-area-inset-bottom))',
   background: '#33231266'
 }
 const detailGrid = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '9px 14px' }
@@ -1302,12 +1302,20 @@ export default function Debt({ statementExtractor } = {}) {
                 </select>
               </label>}
               {formError && <p role="alert" style={{ margin: 0, color: '#9B463E', fontSize: 12 }}>{formError}</p>}
-              <div style={{ position: 'sticky', bottom: -20, display: 'flex', justifyContent: 'flex-end', gap: 8, margin: '4px -20px -20px', padding: '12px 20px max(12px, env(safe-area-inset-bottom))', background: '#FFF8ED', borderTop: '1px solid #E9D6B7' }}>
-                  <button type="button" className="theme-secondary-action" onClick={() => setIsFormOpen(false)} style={control}>Cancel</button>
-                  <button type="submit" className="theme-primary-action" style={{ ...control, minHeight: 42, border: 'none', background: '#B87522', color: '#FFFFFF', fontWeight: 'bold' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 4 }}>
+                  <button type="button" className="theme-secondary-action" onClick={() => setIsFormOpen(false)} style={{ ...inputStyle, minHeight: 44, color: '#79502A', fontWeight: 'bold', cursor: 'pointer' }}>Cancel</button>
+                  <button type="submit" className="theme-primary-action" style={{ ...inputStyle, minHeight: 44, border: 'none', background: '#B87522', color: '#FFFFFF', fontWeight: 'bold', cursor: 'pointer' }}>
                     {editingDebtId === null ? isNewPaymentPlan ? 'Add Payment Plan' : 'Add Debt' : 'Save Debt'}
                   </button>
               </div>
+              {editingDebt && (
+                <button
+                  type="button"
+                  className="theme-danger-action debt-delete-action"
+                  onClick={removeDebt}
+                  style={{ border: 0, background: 'transparent', color: '#9B463E', minHeight: 38, cursor: 'pointer' }}
+                >Delete Debt</button>
+              )}
             </form>
             {editingDebt && (editingDebt.archived || isDebtPaidOff(editingDebt)) && (
               <div style={{ marginTop: 16, paddingTop: 10, borderTop: '1px solid #E9D6B7' }}>
@@ -1317,23 +1325,6 @@ export default function Debt({ statementExtractor } = {}) {
                   style={{ ...control, minHeight: 38, color: editingDebt.archived ? '#79502A' : '#9B463E', fontSize: 11 }}
                 >{editingDebt.archived ? 'Restore Debt' : 'Archive Debt'}</button>
               </div>
-            )}
-            {editingDebt && (
-              <button
-                type="button"
-                className="theme-danger-action"
-                onClick={removeDebt}
-                style={{
-                  ...control,
-                  width: '100%',
-                  minHeight: 38,
-                  marginTop: 12,
-                  border: '1px solid #E1B7B2',
-                  background: '#FFF1EF',
-                  color: '#9B463E',
-                  fontSize: 11
-                }}
-              >Delete Debt</button>
             )}
           </section>
         </div>

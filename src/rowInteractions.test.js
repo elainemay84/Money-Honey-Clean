@@ -1784,6 +1784,96 @@ test('bill row opens editing directly; Pay records once and Paid requires confir
   assert.ok(button(container, 'Pay Electric'))
 })
 
+test('deleting one bill occurrence hides only that occurrence and never changes its transaction', async () => {
+  seedData({ recurring: true })
+  const today = localDate()
+  const next = nextMonthlyDate(today)
+  const transactions = [{
+    id: 1, accountId: 1, name: 'Repeating', amount: -80, date: today, cleared: false,
+    linkedOccurrenceType: 'bill', linkedOccurrenceId: `bill:1:${today}`
+  }]
+  saveAccountData(readAccountData().accounts, transactions)
+  let container = await render(Bills)
+  await click(container.querySelector('[aria-label="Show Completed"]'))
+  await click(container.querySelector('[aria-label="Bill row: Repeating"]'))
+  let confirmation = ''
+  browser.confirm = message => { confirmation = message; return false }
+  await click(button(container.querySelector('[role="dialog"]'), 'Delete This Occurrence'))
+  assert.match(confirmation, /account transactions.*payment history.*linked debt/)
+  assert.deepEqual(readAccountData().transactions, transactions)
+  browser.confirm = () => true
+  await click(button(container.querySelector('[role="dialog"]'), 'Delete This Occurrence'))
+  const bills = JSON.parse(browser.localStorage.getItem('money-honey-bills')).bills
+  assert.deepEqual(getBillOccurrencesInRange(bills, today, next, transactions).map(item => item.scheduledDate), [next])
+  assert.deepEqual(readAccountData().transactions, transactions)
+  container = await reload(Bills, container)
+  assert.deepEqual(getBillOccurrencesInRange(JSON.parse(browser.localStorage.getItem('money-honey-bills')).bills, today, next, transactions).map(item => item.scheduledDate), [next])
+})
+
+test('ending or deleting an archived or active bill keeps transactions and debt history', async () => {
+  for (const [action, archived] of [['End Recurring Bill', false], ['Delete Entire Bill', true]]) {
+    seedData({ recurring: true })
+    const today = localDate()
+    const past = shiftDate(today, -30)
+    const debt = {
+      id: 7, name: 'Loan', type: 'Other', startingBalance: 200, currentBalance: 120,
+      minimumPayment: 80, nextPaymentDue: today, billId: 1,
+      paymentHistory: [{ id: 'paid', transactionId: 1, date: past, total: 80, principal: 80 }]
+    }
+    saveDebts([debt])
+    const transactions = [
+      { id: 1, accountId: 1, name: 'Repeating', amount: -80, date: past, cleared: true, linkedDebtId: 7 },
+      { id: 2, accountId: 1, name: 'Repeating', amount: -80, date: today, cleared: false, linkedOccurrenceId: `bill:1:${today}`, linkedOccurrenceType: 'bill' }
+    ]
+    saveAccountData(readAccountData().accounts, transactions)
+    const bills = JSON.parse(browser.localStorage.getItem('money-honey-bills')).bills
+    bills[0] = { ...bills[0], debtId: 7, debtManaged: true, archived, active: !archived,
+      paymentHistory: [{ dueDate: past, transactionId: 1 }] }
+    saveBillData({ bills })
+    let container = await render(Bills)
+    await click(container.querySelector('[aria-label="Bill row: Repeating"]'))
+    await click(button(container.querySelector('[role="dialog"]'), action))
+    assert.deepEqual(readAccountData().transactions, transactions)
+    assert.deepEqual(loadDebts(), [debt])
+    let saved = JSON.parse(browser.localStorage.getItem('money-honey-bills')).bills
+    assert.deepEqual(saved[0].paymentHistory, [{ dueDate: past, transactionId: 1 }])
+    const remaining = getBillOccurrencesInRange(saved, past, nextMonthlyDate(today), transactions)
+    assert.deepEqual(remaining.map(item => item.scheduledDate), action === 'End Recurring Bill' ? [past] : [])
+    assert.equal(container.querySelector('[aria-label="Bill row: Repeating"]'), null)
+    await act(async () => synchronizeDebtBills())
+    saved = JSON.parse(browser.localStorage.getItem('money-honey-bills')).bills
+    assert.equal(saved[0].scheduleDisposition, action === 'End Recurring Bill' ? 'ended' : 'deleted')
+    assert.deepEqual(loadDebts(), [debt])
+    container = await reload(Bills, container)
+    assert.equal(container.querySelector('[aria-label="Bill row: Repeating"]'), null)
+    assert.deepEqual(readAccountData().transactions, transactions)
+    await act(async () => rootContainers.get(container).unmount())
+    roots.delete(rootContainers.get(container))
+    rootContainers.delete(container)
+    container.remove()
+  }
+})
+
+test('edit debt footer keeps equal actions and delete on a separate scrollable row', async () => {
+  saveDebts([{
+    id: 7, name: 'Loan', type: 'Other', startingBalance: 200, currentBalance: 120,
+    minimumPayment: 20, nextPaymentDue: localDate(), paymentHistory: []
+  }])
+  const container = await render(Debt)
+  await click(container.querySelector('[aria-label="Debt row: Loan"]'))
+  await click(button(container, 'Edit Debt'))
+  const dialog = container.querySelector('[aria-label="Edit debt form"]')
+  const cancel = button(dialog, 'Cancel')
+  const save = button(dialog, 'Save Debt')
+  const remove = button(dialog, 'Delete Debt')
+  assert.equal(cancel.parentElement, save.parentElement)
+  assert.equal(cancel.parentElement.style.gridTemplateColumns, '1fr 1fr')
+  assert.equal(cancel.style.minHeight, save.style.minHeight)
+  assert.equal(remove.parentElement, cancel.parentElement.parentElement)
+  assert.equal(remove.style.background, 'transparent')
+  assert.equal(dialog.style.overflow, 'auto')
+})
+
 test('income row opens editing directly; Receive records once and Received confirms undo', async () => {
   const container = await render(Bills)
   await click(button(container, 'Money In'))

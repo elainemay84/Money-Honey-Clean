@@ -186,7 +186,8 @@ function getScheduleOccurrence(schedule, scheduledDate, isIncome, transactions =
     occurrence.received = occurrence.status === 'received'
     occurrence.cleared = Boolean(linkedTransaction?.cleared)
   } else {
-    occurrence.paid = Boolean(linkedTransaction || legacyEntry?.paid)
+    occurrence.paid = Boolean(linkedTransaction || legacyEntry?.paid
+      || (schedule.scheduleDisposition === 'ended' && occurrence.legacyPaid))
     occurrence.skipped = !occurrence.paid && skipEntry?.skipped === true
     occurrence.cleared = Boolean(linkedTransaction?.cleared)
   }
@@ -218,6 +219,7 @@ export function getBillOccurrencesInRange(bills, startDate, endDate, transaction
       if (
         !bill.archived
         && bill.active !== false
+        && !bill.scheduleDisposition
         && isDueInMonth(bill, year, monthIndex, date)
       ) {
         const scheduledDate = formatUTCDate(date)
@@ -229,7 +231,8 @@ export function getBillOccurrencesInRange(bills, startDate, endDate, transaction
   }
 
   for (const bill of bills) {
-    if (bill.archived || bill.active === false) continue
+    if (bill.scheduleDisposition === 'deleted') continue
+    if ((bill.archived || bill.active === false) && bill.scheduleDisposition !== 'ended') continue
     for (const override of bill.occurrenceOverrides ?? []) {
       const sourceDate = new Date(`${override.scheduledDate}T00:00:00Z`)
       const effectiveDate = override.dueDate ?? override.scheduledDate
@@ -260,7 +263,8 @@ export function getBillOccurrencesInRange(bills, startDate, endDate, transaction
 
   for (const transaction of transactions) {
     for (const bill of bills) {
-      if (bill.archived || bill.active === false) continue
+      if (bill.scheduleDisposition === 'deleted') continue
+      if ((bill.archived || bill.active === false) && bill.scheduleDisposition !== 'ended') continue
       const scheduledDate = getLinkedScheduledDate(transaction, bill, false)
       if (!scheduledDate) continue
       const sourceDate = new Date(`${scheduledDate}T00:00:00Z`)
@@ -278,8 +282,11 @@ export function getBillOccurrencesInRange(bills, startDate, endDate, transaction
   const occurrences = [...sourceDatesBySchedule.entries()].flatMap(([id, scheduledDates]) => {
     const bill = bills.find(item => item.id === id)
     return [...scheduledDates]
+      .filter(scheduledDate => !bill.deletedOccurrenceDates?.includes(scheduledDate))
       .map(scheduledDate => getBillOccurrence(bill, scheduledDate, transactions))
       .filter(occurrence => occurrence.dueDate >= startDate && occurrence.dueDate <= endDate)
+      .filter(occurrence => bill.scheduleDisposition !== 'ended'
+        || (occurrence.dueDate < bill.endedOn && (occurrence.paid || occurrence.legacyPaid)))
   })
 
   return occurrences.sort((a, b) =>
@@ -561,8 +568,10 @@ export function getOutstandingBillOccurrences(bills, startDate, endDate, transac
   ]).filter(date => date && date < startDate)
   const earliest = dates.reduce((first, date) => date < first ? date : first, startDate)
   return getBillOccurrencesInRange(bills, earliest, endDate, transactions).filter(occurrence =>
-    occurrence.dueDate >= startDate
-    || (!occurrence.skipped && !isBillOccurrenceCleared(occurrence))
+    !occurrence.scheduleDisposition && (
+      occurrence.dueDate >= startDate
+      || (!occurrence.skipped && !isBillOccurrenceCleared(occurrence))
+    )
   )
 }
 
@@ -644,6 +653,18 @@ export function updateScheduleOccurrence(schedule, scheduledDate, changes) {
     { ...existing, ...changes, scheduledDate }
   ]
   return { ...schedule, occurrenceOverrides: updatedOverrides }
+}
+
+export function deleteBillOccurrence(bill, scheduledDate) {
+  return {
+    ...bill,
+    deletedOccurrenceDates: [...new Set([...(bill.deletedOccurrenceDates ?? []), scheduledDate])]
+  }
+}
+
+export function endBillSchedule(bill, disposition, endedOn = getTodayDate()) {
+  if (!['ended', 'deleted'].includes(disposition)) throw new Error('Invalid bill schedule action.')
+  return { ...bill, scheduleDisposition: disposition, endedOn, active: false, archived: true }
 }
 
 export function updateIncomeStatus(income, dueDate, status, changedAt = new Date().toISOString(), transactionId = null) {

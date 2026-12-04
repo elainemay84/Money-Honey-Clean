@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { ACCOUNT_STORAGE_KEY, createOccurrenceTransaction, loadAccountData, loadSavedAccountData, saveAccountData } from './accountStorage.js'
-import { BILL_STORAGE_KEY, PAY_SCHEDULE_STORAGE_KEY, getIncomeOccurrencesInRange, getIncomeSummary, loadIncomeSchedules, saveBillData, saveIncomeSchedules, savePaySchedule } from './billData.js'
+import { BILL_STORAGE_KEY, PAY_SCHEDULE_STORAGE_KEY, deleteBillOccurrence, endBillSchedule, getBillOccurrencesInRange, getIncomeOccurrencesInRange, getIncomeSummary, loadIncomeSchedules, saveBillData, saveIncomeSchedules, savePaySchedule } from './billData.js'
 import { BUDGET_MODE_STORAGE_KEY, BUDGET_SETTINGS_STORAGE_KEY, BUDGET_STORAGE_KEY, MANUAL_BUDGET_STORAGE_KEY, SMART_BUDGET_STORAGE_KEY, SMART_DISMISSED_STORAGE_KEY, saveBudgets } from './budgetData.js'
 import { CATEGORY_STORAGE_KEY, getCategories, getHistoricalCategories, getReportingTransactions, loadCategoryConfig, saveCategories, saveCategoryConfig } from './categoryData.js'
 import {
   DEBT_STORAGE_KEY, addDebtAssignee, deleteDebtAssignee, loadDebtData,
-  loadDebts, renameDebtAssignee, saveDebts, createDebtPayment, getDebtScheduleStatus, synchronizeDebtBills
+  loadDebts, renameDebtAssignee, saveDebts, createDebtPayment, getDebtForecastBills, getDebtScheduleStatus, synchronizeDebtBills
 } from './debtData.js'
 import { APPEARANCE_SIZE_STORAGE_KEY } from './appearanceData.js'
 import { PAYEE_STORAGE_KEY, loadPayees, savePayees } from './payeeData.js'
@@ -241,6 +241,35 @@ test('a partially paid automatic Pay in 4 plan restores its exact schedule, link
   createDebtPayment(9, 'first', { total: 25, principal: 25, accountId: 1, date: '2026-11-16' }, target)
   assert.deepEqual(loadSavedAccountData(target).transactions, before)
   assert.deepEqual(loadDebts(target), loadDebts(storage))
+})
+
+test('deleted occurrences and ended debt bills survive backup import and debt synchronization', () => {
+  const { storage } = sampleStorage()
+  saveDebts([{
+    id: 9, name: 'Loan', type: 'Other', startingBalance: 200, currentBalance: 200,
+    minimumPayment: 50, nextPaymentDue: '2027-01-15', paymentHistory: []
+  }], storage)
+  let { bills } = synchronizeDebtBills(storage)
+  const debtBill = bills.find(bill => bill.debtId === 9)
+  bills = bills.map(bill => bill.id === debtBill.id ? deleteBillOccurrence(bill, '2027-01-15') : bill)
+  saveBillData({ bills }, storage)
+  synchronizeDebtBills(storage)
+  const target = withStorage().storage
+  restoreBackup(parseBackup(JSON.stringify(createBackupSnapshot(storage)), target).backup, target)
+  let synced = synchronizeDebtBills(target)
+  assert.equal(getBillOccurrencesInRange(synced.bills, '2027-01-15', '2027-01-15').some(bill => bill.debtId === 9), false)
+  assert.equal(getBillOccurrencesInRange(synced.bills, '2027-02-15', '2027-02-15').some(bill => bill.debtId === 9), true)
+
+  saveBillData({ bills: synced.bills.map(bill => bill.id === debtBill.id ? endBillSchedule(bill, 'ended') : bill) }, target)
+  const debtBefore = loadDebts(target)
+  const accountBefore = loadSavedAccountData(target)
+  const restored = withStorage().storage
+  restoreBackup(parseBackup(JSON.stringify(createBackupSnapshot(target)), restored).backup, restored)
+  synced = synchronizeDebtBills(restored)
+  assert.deepEqual(synced.debts, debtBefore)
+  assert.deepEqual(loadSavedAccountData(restored), accountBefore)
+  assert.equal(synced.bills.find(bill => bill.id === debtBill.id).scheduleDisposition, 'ended')
+  assert.equal(getBillOccurrencesInRange(getDebtForecastBills(synced.bills, synced.debts), '2027-01-01', '2027-12-31').some(bill => bill.debtId === 9), false)
 })
 
 test('new payment frequencies and twice-monthly days round-trip through backups with their linked bills', () => {

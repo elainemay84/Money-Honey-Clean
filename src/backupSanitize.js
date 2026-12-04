@@ -218,7 +218,10 @@ export const SANITIZERS = {
       autopay: is.bool,
       accountId: is.int,
       category: is.str,
-      paymentHistory: is.objects
+      paymentHistory: is.objects,
+      scheduleDisposition: value => ['ended', 'deleted'].includes(value),
+      endedOn: is.date,
+      deletedOccurrenceDates: value => is.array(value) && value.every(is.date)
     })
     const incomes = cleanRecords(data.incomes ?? [], 'Income schedules', { id: is.int, name: is.str, amount: is.num }, {
       frequency: is.str,
