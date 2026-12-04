@@ -4,6 +4,7 @@ import {
   BILL_STORAGE_KEY,
   createIncomeTransaction,
   createBillId,
+  endBillSchedule,
   getIncomeOccurrences,
   getIncomeSummary,
   getPaydayIncomeSummary,
@@ -13,6 +14,7 @@ import {
   loadBillData,
   getBillOccurrences,
   getBillOccurrencesInRange,
+  getOutstandingBillOccurrences,
   groupBillOccurrencesByUrgency,
   loadIncomeSchedules,
   getMonthBillTotals,
@@ -48,6 +50,22 @@ function bill(overrides = {}) {
 function month(year, monthIndex) {
   return new Date(Date.UTC(year, monthIndex, 1))
 }
+
+test('ended bills retain historical payments but are excluded from outstanding forecasts', () => {
+  const ended = endBillSchedule(bill({
+    paymentHistory: [{ dueDate: '2026-04-01', transactionId: 7 }]
+  }), 'ended', '2026-04-15')
+  const transactions = [{
+    id: 7, accountId: 1, name: 'Test bill', amount: -50,
+    date: '2026-04-01', cleared: false, linkedOccurrenceId: 'bill:1:2026-04-01'
+  }]
+  assert.equal(getBillOccurrencesInRange([ended], '2026-04-01', '2026-05-31', transactions).length, 1)
+  assert.deepEqual(getOutstandingBillOccurrences([ended], '2026-04-01', '2026-05-31', transactions), [])
+  const legacy = endBillSchedule(bill({
+    paymentHistory: [{ dueDate: '2026-04-01', cleared: true }]
+  }), 'ended', '2026-04-15')
+  assert.equal(getBillOccurrencesInRange([legacy], '2026-04-01', '2026-04-30')[0].paid, true)
+})
 
 test('bill urgency includes today and day 30, sorts dates, and totals only displayed occurrences', () => {
   const occurrences = [

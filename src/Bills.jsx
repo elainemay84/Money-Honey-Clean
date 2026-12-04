@@ -7,6 +7,8 @@ import {
   createIncomeId,
   createBillId,
   createDemoBills,
+  deleteBillOccurrence,
+  endBillSchedule,
   formatLocalDate,
   groupBillOccurrencesByUrgency,
   getBillOccurrencesInRange,
@@ -82,7 +84,7 @@ function lastDateOfMonth(date) {
 
 function getEarliestScheduleDate(schedules) {
   const dates = schedules
-    .filter(schedule => !schedule.archived && schedule.active !== false)
+    .filter(schedule => schedule.scheduleDisposition === 'ended' || (!schedule.archived && schedule.active !== false))
     .flatMap(schedule => [
       schedule.dueDate,
       ...(schedule.occurrenceOverrides ?? []).flatMap(override => [
@@ -241,7 +243,7 @@ export default function Bills({ statementExtractor } = {}) {
   const scheduleView = getScheduleViewData(flow, billOccurrences, incomeOccurrences, selectedDay, view)
   const { occurrences: calendarOccurrences, selectedDayOccurrences, calendarDates } = scheduleView
   const inactiveSchedules = (flow === 'in' ? incomes : bills)
-    .filter(schedule => schedule.archived || schedule.active === false)
+    .filter(schedule => !schedule.scheduleDisposition && (schedule.archived || schedule.active === false))
   const calendarTotal = calendarOccurrences.reduce(
     (total, occurrence) => total + Math.round(occurrence.amount * 100),
     0
@@ -289,9 +291,9 @@ export default function Bills({ statementExtractor } = {}) {
   }, [])
 
   function persistData(nextBills = bills, nextIncomes = incomes) {
+    saveBillData({ bills: nextBills, incomes: nextIncomes })
     setBills(nextBills)
     setIncomes(nextIncomes)
-    saveBillData({ bills: nextBills, incomes: nextIncomes })
     window.dispatchEvent(new Event('money-honey-bills-updated'))
   }
 
@@ -612,6 +614,27 @@ export default function Bills({ statementExtractor } = {}) {
       updateBills(bills.map(bill => bill.id === editingBillId ? { ...bill, ...changes } : bill))
     } else {
       updateIncomeSchedule(editingBillId, changes)
+    }
+  }
+
+  function removeBillSchedule(action) {
+    if (flow !== 'out' || !editingSchedule) return
+    const occurrenceDate = editingOccurrence?.scheduledDate ?? editingOccurrence?.dueDate
+    if (action === 'occurrence' && !occurrenceDate) return
+    const prompt = action === 'occurrence'
+      ? `Delete this occurrence of "${editingSchedule.name}"? Other occurrences will remain.`
+      : action === 'deleted'
+        ? `Delete the entire bill "${editingSchedule.name}" and stop its future occurrences?`
+        : `End the recurring bill "${editingSchedule.name}" and stop its future occurrences?`
+    if (!window.confirm(`${prompt}\n\nExisting account transactions, bill payment history, and any linked debt will remain unchanged.`)) return
+    try {
+      updateBills(bills.map(bill => bill.id !== editingSchedule.id ? bill
+        : action === 'occurrence'
+          ? deleteBillOccurrence(bill, occurrenceDate)
+          : endBillSchedule(bill, action, today)))
+      setIsFormOpen(false)
+    } catch (error) {
+      setFormError(error.message)
     }
   }
 
@@ -1374,7 +1397,7 @@ export default function Bills({ statementExtractor } = {}) {
                   ))}
                 </div>
               )}
-              {editingBillId !== null && (
+              {editingBillId !== null && !editingSchedule?.scheduleDisposition && (
                 <details style={{ color: '#79502A', fontSize: 12 }}>
                   <summary style={{ cursor: 'pointer', fontWeight: 'bold' }}>Schedule & management</summary>
                   <p style={{ margin: '8px 0', fontSize: 11 }}>
@@ -1504,6 +1527,23 @@ export default function Bills({ statementExtractor } = {}) {
                     : editingBillId === null ? 'Add Income' : 'Save Income'}
                 </button>
               </div>
+              {flow === 'out' && editingBillId !== null && (
+                <div style={{ display: 'grid', gap: 4, paddingTop: 6, borderTop: '1px solid #E9D6B7' }}>
+                  {editingOccurrence && (
+                    <button type="button" onClick={() => removeBillSchedule('occurrence')} style={{ border: 0, background: 'transparent', color: '#9B463E', padding: 8, cursor: 'pointer' }}>
+                      Delete This Occurrence
+                    </button>
+                  )}
+                  <button type="button" onClick={() => removeBillSchedule('deleted')} style={{ border: 0, background: 'transparent', color: '#9B463E', padding: 8, cursor: 'pointer' }}>
+                    Delete Entire Bill
+                  </button>
+                  {editingSchedule?.frequency !== 'one-time' && (
+                    <button type="button" onClick={() => removeBillSchedule('ended')} style={{ border: 0, background: 'transparent', color: '#79502A', padding: 8, cursor: 'pointer' }}>
+                      End Recurring Bill
+                    </button>
+                  )}
+                </div>
+              )}
             </form>
           </section>
         </div>

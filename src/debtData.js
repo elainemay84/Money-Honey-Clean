@@ -683,6 +683,7 @@ export function getDebtForecastBills(bills, debts) {
     const linked = result.find(bill =>
       bill.id === debt.billId && (bill.debtId == null || bill.debtId === debt.id)
     ) ?? result.find(bill => bill.debtId === debt.id) ?? getMatchingDebtBill(result, debt)
+    if (linked?.scheduleDisposition) continue
     const source = linked ?? {
       id: debt.billId != null && !result.some(bill => bill.id === debt.billId)
         ? debt.billId : `debt-${debt.id}`,
@@ -756,6 +757,7 @@ export function synchronizeDebtBills(storage = localStorage, choices = {}) {
       bill.id === debt.billId && (bill.debtId == null || bill.debtId === debt.id)
     )
       ?? bills.find(bill => bill.debtId === debt.id)
+    if (linked?.scheduleDisposition) return debt
     if (!debtHasPaymentSchedule(debt)) {
       if (!linked) {
         if (debt.billId == null) return debt

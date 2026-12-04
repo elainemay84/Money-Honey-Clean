@@ -1299,6 +1299,10 @@ body {
   color: var(--theme-text) !important;
 }
 
+.theme-customized [role='dialog'] button.debt-delete-action {
+  color: var(--theme-danger-text, #9B463E) !important;
+}
+
 .theme-customized input::placeholder,
 .theme-customized textarea::placeholder {
   color: var(--theme-muted-text) !important;
