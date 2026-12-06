@@ -28,6 +28,9 @@ substitute for testing Photos/camera uploads on a physical iPhone in Safari.
 
 ## Backup diagnostic
 
+JSON backups include payoff plans. Older backups without that key leave the
+current payoff plan untouched when restored.
+
 `node scripts/diagnose-backup.mjs <backup.json>` simulates importing a backup
 (file → validated import → saved storage → app reload) and lists every changed,
 missing, added, duplicated, sign-flipped, or reclassified record plus account
@@ -35,6 +38,27 @@ balance changes. Pass a second file, such as an export taken right after
 importing, to compare two backups instead. Add `--target 1379.76` to look for
 money-in transactions that add up to a specific amount. The tool runs locally,
 only reads the files, and never writes to them or to app data.
+
+## IndexedDB migration phase
+
+`src/stagedFinancialStore.js` is an isolated prototype, not the app's active
+storage. It copies supported backup keys byte-for-byte, keeps a legacy snapshot,
+and uses IndexedDB transactions and revision checks for staged changes. It never
+writes or deletes localStorage. Tests use synthetic records only.
+
+The app still uses localStorage, and its linked saves and backup restores are not
+IndexedDB-atomic. A legacy tab can write between a conflict check and an IndexedDB
+commit; conflict checks alone cannot make cutover safe. Do not enable this store
+for existing users until initialization, all writers and backup operations are
+integrated, legacy-tab conflicts are safely resolved, and browser failure and
+recovery behavior is verified. The prototype does not validate migrated legacy
+records, request persistent storage, or provide an initialization/recovery UI.
+Offline reopening of the app shell is not guaranteed because the app has no
+service worker.
+
+Run the isolated browser test with
+`npx playwright test --config playwright.storage.config.js` after installing
+Playwright Chromium.
 
 ## Home financial calculations
 

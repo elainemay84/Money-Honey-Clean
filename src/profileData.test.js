@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import { loadSavedAccountData } from './accountStorage.js'
 import { BACKUP_STORAGE_KEYS } from './backupData.js'
+import { PAYOFF_PLAN_STORAGE_KEY } from './payoffPlannerData.js'
 import { loadBillData } from './billData.js'
 import { loadBudgets, loadDismissedSmartSuggestions } from './budgetData.js'
 import { loadDebts } from './debtData.js'
@@ -105,13 +106,23 @@ function changedKeys(before, after) {
     .sort()
 }
 
-test('every action partitions the existing Money Honey keys exactly once', () => {
+test('every action partitions its existing keys exactly once, excluding the payoff plan', () => {
   for (const [kind, groups] of Object.entries(PROFILE_ACTION_KEYS)) {
     const all = [...groups.resetAccounts, ...groups.empty, ...groups.remove, ...groups.preserve]
     assert.equal(new Set(all).size, all.length, `${kind} lists a key twice`)
-    assert.deepEqual([...all].sort(), [...BACKUP_STORAGE_KEYS].sort(), kind)
+    assert.deepEqual([...all].sort(), BACKUP_STORAGE_KEYS.filter(key => key !== PAYOFF_PLAN_STORAGE_KEY).sort(), kind)
   }
   assert.deepEqual(PROFILE_ACTION_KEYS.delete.preserve, [])
+})
+
+test('profile actions retain their existing behavior for payoff plans', () => {
+  for (const action of [resetAppData, deleteProfile]) {
+    const storage = seeded()
+    const plan = '{"version":1,"method":"custom"}'
+    storage.setItem(PAYOFF_PLAN_STORAGE_KEY, plan)
+    action(storage)
+    assert.equal(storage.getItem(PAYOFF_PLAN_STORAGE_KEY), plan)
+  }
 })
 
 test('every Money Honey storage key used by the app source is covered by the allowlist', () => {
