@@ -10,7 +10,7 @@ export default function PaymentPlanFields({ rows: sourceRows, onChange, fieldSty
   const [frequency, setFrequency] = useState('biweekly')
   const [preview, setPreview] = useState(null)
   const [error, setError] = useState('')
-  const recorded = new Set(paymentHistory.filter(payment => !payment.reversedAt).map(payment => payment.installmentNumber))
+  const recorded = new Set(paymentHistory.filter(payment => !payment.reversedAt && payment.status !== 'scheduled').map(payment => payment.installmentNumber))
   const canGenerate = allowGenerate && !paymentHistory.length && !hasBillHistory
   const visiblePreview = preview?.source === rows && preview.balance === balance ? preview.rows : null
   function change(index, changes) {

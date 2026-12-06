@@ -1551,3 +1551,42 @@ code {
 .account-overview-main {
   font-weight: 700;
 }
+.debt-audit {
+  text-align: left;
+  color: var(--theme-text);
+}
+
+.debt-audit-card {
+  background: var(--theme-card);
+  color: var(--theme-text);
+  border: 1px solid var(--theme-border);
+  border-radius: var(--theme-radius, 14px);
+  padding: 12px;
+  margin-bottom: 10px;
+}
+
+.debt-audit-card ul {
+  margin: 8px 0;
+  padding-left: 18px;
+}
+
+.debt-audit-card li {
+  text-align: left;
+}
+
+.debt-audit-card button {
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid var(--theme-border);
+  border-radius: 9px;
+  background: var(--theme-card);
+  color: var(--theme-text);
+  cursor: pointer;
+}
+
+.debt-audit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}

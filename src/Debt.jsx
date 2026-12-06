@@ -894,7 +894,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
               {visiblePaymentHistory.length ? visiblePaymentHistory.map(payment => {
                 const skip = payment.source === 'skip'
                 const transaction = linkedTransactions.find(item => item.id === payment.transactionId)
-                const status = skip ? 'Skipped' : transaction?.cleared === false ? 'Uncleared' : 'Cleared'
+                const status = skip ? 'Skipped' : payment.status === 'scheduled' ? 'Scheduled' : transaction?.cleared === false ? 'Uncleared' : 'Cleared'
                 const paymentDate = skip ? payment.scheduledDueDate : payment.date || payment.scheduledDueDate
                 return (
                   <div key={`${payment.source}:${payment.id}`} style={{

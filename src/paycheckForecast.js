@@ -1,4 +1,5 @@
 import { calculateAccountBalances } from './accountBalances.js'
+import { getMainAccountId } from './accountStorage.js'
 import {
   getOutstandingBillOccurrences,
   getIncomeOccurrencesInRange,
@@ -83,43 +84,6 @@ function inferNextPayday(paydayDates) {
   return null
 }
 
-function hasOccurrenceLink(transaction) {
-  return Boolean(
-    transaction.linkedOccurrenceId
-    || transaction.linkedBillOccurrenceId
-    || transaction.linkedIncomeOccurrenceId
-    || transaction.linkedOccurrenceType
-  )
-}
-
-function matchesUnlinkedOccurrenceTransaction(occurrence, transaction, flow) {
-  const expectedAmount = Math.round(Math.abs(Number(occurrence.amount || 0)) * 100)
-  const transactionAmount = Math.round(Math.abs(Number(transaction.amount || 0)) * 100)
-  const expectedSign = flow === 'in' ? transaction.amount > 0 : transaction.amount < 0
-  if (!expectedSign || !transactionAmount || transaction.date !== occurrence.dueDate) return false
-  if (occurrence.accountId != null && transaction.accountId !== occurrence.accountId) return false
-  if (transaction.unlinkedOccurrenceIds?.includes(occurrence.occurrenceId)) return false
-  if (hasOccurrenceLink(transaction)) return false
-  const sameName = String(transaction.name ?? '').trim().toLowerCase()
-    === String(occurrence.name ?? '').trim().toLowerCase()
-  const sameCategory = occurrence.category
-    && transaction.category === occurrence.category
-  return sameName || (sameCategory && expectedAmount === transactionAmount)
-}
-
-function getRepresentingTransactions(occurrence, transactions, flow, usedTransactionIds) {
-  const linked = occurrence.linkedTransaction
-  const candidates = linked
-    ? [linked]
-    : transactions.filter(transaction =>
-      !usedTransactionIds.has(transaction.id)
-      && matchesUnlinkedOccurrenceTransaction(occurrence, transaction, flow)
-    )
-  const representing = candidates.filter(transaction => !usedTransactionIds.has(transaction.id))
-  representing.forEach(transaction => usedTransactionIds.add(transaction.id))
-  return representing
-}
-
 function roundMoney(value) {
   return Math.round(value * 100) / 100
 }
@@ -127,12 +91,12 @@ function roundMoney(value) {
 export function calculatePayPeriodForecast({
   accounts = [],
   transactions = [],
-  bills = [],
-  debts = [],
   incomes = [],
   today
 }) {
   const spendingAccounts = accounts.filter(isSpendingAccount)
+  const mainAccountId = getMainAccountId(accounts)
+  const mainAccount = accounts.find(account => account.id === mainAccountId)
   const activeIncomeSchedules = incomes.filter(income =>
     !income.archived && income.active !== false
     && (income.accountId == null || spendingAccounts.some(account => account.id === income.accountId))
@@ -162,157 +126,50 @@ export function calculatePayPeriodForecast({
   const nextPayday = paycheckDates.find(date => date > today)
     ?? inferNextPayday(paycheckDates.filter(date => date <= today))
 
-  if (!startDate || !nextPayday || !spendingAccounts.length) {
+  if (!startDate || !nextPayday || !mainAccount) {
     return {
       hasPayPeriod: false,
       startDate,
       endDate: null,
       nextPayday: null,
-      message: !spendingAccounts.length
-        ? 'Add an active cash account to see a pay-period forecast.'
+      message: !mainAccount
+        ? 'Choose a Main Account to see a pay-period forecast.'
         : 'Paycheck dates are not clear yet. Add Paycheck-category transaction history or a recurring Paycheck income schedule.'
     }
   }
 
   const endDate = addDays(nextPayday, -1)
-  const includedTransactions = transactions.filter(transaction =>
-    transaction.date >= startDate
-    && transaction.date <= endDate
-    && isForecastAccountTransaction(transaction, spendingAccounts)
+  const referenceDate = mainAccount.openingDate ?? '0000-01-01'
+  const registerTransactions = transactions.filter(transaction =>
+    transaction.accountId === mainAccount.id && transaction.date < nextPayday)
+  const balances = calculateAccountBalances(
+    Number(mainAccount.openingBalance || 0), registerTransactions, 'asc', referenceDate
   )
-  const openingFunds = roundMoney(spendingAccounts.reduce((total, account) => {
-    const balanceBeforePeriod = transactions
-      .filter(transaction =>
-        transaction.accountId === account.id
-        && transaction.date >= (account.openingDate ?? '0000-01-01')
-        && transaction.date < startDate
-        && !isTransferTransaction(transaction)
-      )
-      .reduce((balance, transaction) => balance + Number(transaction.amount || 0), Number(account.openingBalance || 0))
-    return total + balanceBeforePeriod
-  }, 0))
-  const actualStartingPaychecks = includedTransactions
-    .filter(transaction => transaction.date === startDate && isPaycheckTransaction(transaction))
-  const startingPaycheckIds = new Set(actualStartingPaychecks.map(transaction => transaction.id))
-  const startingPaycheck = roundMoney(actualStartingPaychecks.reduce(
-    (total, transaction) => total + Number(transaction.amount || 0), 0
-  ))
-  const additionalIncomeTransactions = includedTransactions.filter(transaction =>
-    Number(transaction.amount) > 0 && !startingPaycheckIds.has(transaction.id)
-  )
-  const outgoingTransactions = roundMoney(includedTransactions
-    .filter(transaction => Number(transaction.amount) < 0)
-    .reduce((total, transaction) => total + Math.abs(Number(transaction.amount)), 0))
-
-  const paycheckScheduleIds = new Set(paycheckSchedules.map(schedule => schedule.id))
-  const incomeOccurrences = [
-    ...getIncomeOccurrencesInRange(
-      paycheckSchedules.map(schedule => normalizeScheduleAnchor(schedule, startDate)),
-      startDate,
-      endDate,
-      transactions
-    ),
-    ...getIncomeOccurrencesInRange(
-      activeIncomeSchedules.filter(schedule => !paycheckScheduleIds.has(schedule.id)),
-      startDate,
-      endDate,
-      transactions
-    )
-  ].filter(occurrence => belongsToForecast(occurrence, spendingAccounts))
-  const usedIncomeTransactions = new Set()
-  let scheduledStartingPaycheck = 0
-  let scheduledAdditionalIncome = 0
-  const activity = includedTransactions.map(transaction => ({
-    date: transaction.date,
-    name: transaction.name || 'Transaction',
-    amount: Number(transaction.amount || 0),
-    kind: isPaycheckTransaction(transaction) && transaction.date === startDate
-      ? 'starting-paycheck'
-      : Number(transaction.amount) >= 0 ? 'income' : 'expense'
-  }))
-
-  for (const occurrence of incomeOccurrences) {
-    const matched = getRepresentingTransactions(
-      occurrence,
-      transactions,
-      'in',
-      usedIncomeTransactions
-    )
-    const alreadyRepresented = matched.length > 0 || occurrence.legacyReceived
-    if (alreadyRepresented) continue
-    const amount = Math.abs(Number(occurrence.amount || 0))
-    if (occurrence.category === 'Paycheck' && occurrence.dueDate === startDate) {
-      scheduledStartingPaycheck += amount
-      activity.push({
-        date: occurrence.dueDate,
-        name: `Expected ${occurrence.name}`,
-        amount,
-        kind: 'starting-paycheck'
-      })
-    } else {
-      scheduledAdditionalIncome += amount
-      activity.push({
-        date: occurrence.dueDate,
-        name: `Expected ${occurrence.name}`,
-        amount,
-        kind: 'scheduled-income'
-      })
-    }
-  }
-
-  const forecastBills = getDebtForecastBills(bills, debts)
-  const billOccurrences = getOutstandingBillOccurrences(
-    forecastBills,
-    startDate,
-    endDate,
-    transactions
-  ).filter(occurrence => belongsToForecast(occurrence, spendingAccounts))
-  const usedBillTransactions = new Set()
-  let scheduledBills = 0
-  for (const occurrence of billOccurrences) {
-    if (occurrence.skipped) continue
-    const representingTransactions = getRepresentingTransactions(
-      occurrence,
-      transactions,
-      'out',
-      usedBillTransactions
-    )
-    const reflected = representingTransactions
-      .filter(transaction => transaction.date < nextPayday
-        && isForecastAccountTransaction(transaction, spendingAccounts))
-      .reduce((total, transaction) => total + Math.max(0, -Number(transaction.amount || 0)), 0)
-    const remaining = roundMoney(Math.max(0, Math.abs(Number(occurrence.amount || 0)) - reflected))
-    if (!remaining) continue
-    scheduledBills = roundMoney(scheduledBills + remaining)
-    activity.push({
-      date: occurrence.dueDate,
-      name: `${occurrence.name} · scheduled`,
-      amount: -remaining,
-      kind: 'scheduled-expense'
-    })
-  }
-
-  const additionalIncome = roundMoney(
-    additionalIncomeTransactions.reduce((total, transaction) => total + Number(transaction.amount || 0), 0)
-    + scheduledAdditionalIncome
-  )
-  const totalStartingFunds = roundMoney(openingFunds + startingPaycheck + scheduledStartingPaycheck)
-  const projectedRemainingFunds = roundMoney(
-    totalStartingFunds + additionalIncome - outgoingTransactions - scheduledBills
-  )
-  activity.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name))
+  const eligibleTransactions = registerTransactions.filter(transaction => transaction.date >= referenceDate)
+  const periodIncoming = sumAmounts(eligibleTransactions.filter(transaction =>
+    transaction.date >= startDate && transaction.amount > 0
+    && transaction.categoryType !== 'expense' && !isTransferTransaction(transaction)))
+  const pendingOutgoing = -sumAmounts(eligibleTransactions.filter(transaction =>
+    !transaction.cleared && transaction.amount < 0))
+  const projectedRemainingFunds = roundMoney(balances.available)
+  const activity = eligibleTransactions
+    .filter(transaction => transaction.date >= startDate || !transaction.cleared)
+    .map(transaction => ({
+      id: transaction.id,
+      date: transaction.date,
+      name: transaction.name || 'Transaction',
+      amount: Number(transaction.amount || 0),
+      cleared: Boolean(transaction.cleared)
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
 
   return {
     hasPayPeriod: true,
     startDate,
     endDate,
     nextPayday,
-    openingFunds,
-    startingPaycheck: roundMoney(startingPaycheck + scheduledStartingPaycheck),
-    startingFunds: totalStartingFunds,
-    additionalIncome,
-    outgoingTransactions,
-    scheduledBills,
+    periodIncoming,
+    pendingOutgoing,
     projectedRemainingFunds,
     activity
   }

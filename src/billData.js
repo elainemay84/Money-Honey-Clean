@@ -186,7 +186,7 @@ function getScheduleOccurrence(schedule, scheduledDate, isIncome, transactions =
     occurrence.received = occurrence.status === 'received'
     occurrence.cleared = Boolean(linkedTransaction?.cleared)
   } else {
-    occurrence.paid = Boolean(linkedTransaction || legacyEntry?.paid
+    occurrence.paid = linkedTransaction?.debtPaymentStatus === 'scheduled' ? false : Boolean(linkedTransaction || legacyEntry?.paid
       || (schedule.scheduleDisposition === 'ended' && occurrence.legacyPaid))
     occurrence.skipped = !occurrence.paid && skipEntry?.skipped === true
     occurrence.cleared = Boolean(linkedTransaction?.cleared)

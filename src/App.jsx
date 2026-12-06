@@ -97,8 +97,6 @@ function MainApp() {
   const paycheckForecast = calculatePayPeriodForecast({
     accounts: accountData?.accounts ?? [],
     transactions,
-    bills: forecastBills,
-    debts,
     incomes: incomeSchedules,
     today
   })
@@ -380,12 +378,9 @@ function MainApp() {
               </p>
               <div style={{ display: 'grid', gap: 7 }}>
                 {[
-                  ['Pay-period opening funds', paycheckForecast.openingFunds],
-                  ['Starting paycheck', paycheckForecast.startingPaycheck],
-                  ['Total additional income', paycheckForecast.additionalIncome],
-                  ['Total outgoing transactions', paycheckForecast.outgoingTransactions ? -paycheckForecast.outgoingTransactions : 0],
-                  ['Scheduled unpaid Bills and debt payments', paycheckForecast.scheduledBills === 0 ? 0 : -paycheckForecast.scheduledBills],
-                  ['Projected money remaining', paycheckForecast.projectedRemainingFunds]
+                  ['Pay-period incoming', paycheckForecast.periodIncoming],
+                  ['Pay-period pending (uncleared)', paycheckForecast.pendingOutgoing ? -paycheckForecast.pendingOutgoing : 0],
+                  ['Pay-period remaining', paycheckForecast.projectedRemainingFunds]
                 ].map(([label, amount]) => (
                   <div key={label} style={{
                     display: 'flex',
@@ -408,13 +403,13 @@ function MainApp() {
               <details style={{ marginTop: 10, color: '#79502A', fontSize: 11 }}>
                 <summary style={{ cursor: 'pointer', fontWeight: 'bold' }}>Pay-period activity</summary>
                 <div style={{ display: 'grid', gap: 5, marginTop: 8 }}>
-                  {paycheckForecast.activity.map((item, index) => (
-                    <div key={`${item.date}:${item.name}:${index}`} style={{
+                  {paycheckForecast.activity.map(item => (
+                    <div key={item.id} style={{
                       display: 'flex',
                       justifyContent: 'space-between',
                       gap: 10
                     }}>
-                      <span>{formatForecastDate(item.date)} · {item.name}</span>
+                      <span>{formatForecastDate(item.date)} · {item.name} · {item.cleared ? 'Cleared' : 'Uncleared'}</span>
                       <strong style={{
                         color: item.amount < 0 ? '#9B463E' : '#21834B',
                         whiteSpace: 'nowrap'

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createOccurrenceTransaction, loadSavedAccountData, saveAccountData } from './accountStorage.js'
+import { createOccurrenceTransaction, loadSavedAccountData, saveAccountData, setOccurrenceTransactionCleared } from './accountStorage.js'
 import { calculateAccountBalances } from './accountBalances.js'
 import { getBillOccurrencesInRange, loadBillData, saveBillData, updateBillOccurrenceSkip, updateScheduleOccurrence } from './billData.js'
 import { createPaymentPlan, createPayInFourSchedule, createRecurringSchedule, generatePaymentPlan, getDebtInstallmentProgress, getDebtScheduledPayments, scheduleFromForm, sortPaymentPlanInstallments, validatePaymentSchedule } from './debtSchedule.js'
@@ -143,6 +143,7 @@ test('inserting and moving plan installments preserves payment, skip, transactio
   recordDebtPaymentFromTransaction(7, transaction.id, {
     billOccurrenceId: paidOccurrence.occurrenceId, scheduledDueDate: paidOccurrence.scheduledDate
   }, storage)
+  setOccurrenceTransactionCleared(transaction.id, true, storage)
   ;({ bills, debts } = synchronizeDebtBills(storage))
   saveBillData({ bills: [updateBillOccurrenceSkip(bills[0], '2027-06-14', true)] }, storage)
   const history = structuredClone(debts[0].paymentHistory)
@@ -228,6 +229,7 @@ test('generated plans synchronize once and Bills payments reduce the balance exa
     const details = { billOccurrenceId: occurrence.occurrenceId, scheduledDueDate: occurrence.scheduledDate }
     recordDebtPaymentFromTransaction(7, transaction.id, details, storage)
     recordDebtPaymentFromTransaction(7, transaction.id, details, storage)
+    if (loadDebts(storage)[0].paymentHistory.at(-1).status === 'scheduled') setOccurrenceTransactionCleared(transaction.id, true, storage)
     synchronizeDebtBills(storage)
   }
   assert.equal(loadDebts(storage)[0].currentBalance, 0)
@@ -437,6 +439,8 @@ test('four automatic biweekly payments total the exact balance and progress once
     const payment = { total: slots[index].amount, principal: slots[index].amount, accountId: 1, date: slots[index].dueDate }
     createDebtPayment(7, `automatic:${index}`, payment, storage)
     createDebtPayment(7, `automatic:${index}`, payment, storage)
+    const recorded = loadDebts(storage)[0].paymentHistory.at(-1)
+    if (recorded.status === 'scheduled') setOccurrenceTransactionCleared(recorded.transactionId, true, storage)
     ;({ debts, bills } = synchronizeDebtBills(storage))
     const transactions = loadSavedAccountData(storage).transactions
     assert.equal(transactions.length, index + 1)
@@ -614,6 +618,8 @@ test('recurring frequencies sync to bills, advance after a recorded payment and 
     assert.equal(loadDebts(storage)[0].currentBalance, 1000)
     assert.equal(loadDebts(storage)[0].paymentHistory.length, 0)
     createDebtPayment(7, `paid:${frequency}`, { total: 50, principal: 50, accountId: 1, date: start }, storage)
+    const recorded = loadDebts(storage)[0].paymentHistory.at(-1)
+    if (recorded.status === 'scheduled') setOccurrenceTransactionCleared(recorded.transactionId, true, storage)
     ;({ debts, bills } = synchronizeDebtBills(storage))
     assert.equal(debts[0].currentBalance, 950)
     assert.equal(getNextDebtPaymentDue(debts[0]), expected[1])
