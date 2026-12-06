@@ -29,7 +29,8 @@ substitute for testing Photos/camera uploads on a physical iPhone in Safari.
 ## Backup diagnostic
 
 JSON backups include payoff plans. Older backups without that key leave the
-current payoff plan untouched when restored.
+current payoff plan untouched when restored. Profile reset and deletion
+behavior is unchanged; neither removes the payoff plan.
 
 `node scripts/diagnose-backup.mjs <backup.json>` simulates importing a backup
 (file → validated import → saved storage → app reload) and lists every changed,
