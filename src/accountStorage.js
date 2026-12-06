@@ -7,6 +7,15 @@ function assertAccountData(data) {
   if (!data || !Array.isArray(data.accounts) || !Array.isArray(data.transactions)) {
     throw new Error('Saved Money Honey account data is invalid.')
   }
+  for (const [label, records] of [['accounts', data.accounts], ['transactions', data.transactions]]) {
+    if (records.some(record => !record || typeof record !== 'object' || Array.isArray(record)
+      || !Number.isInteger(record.id))) {
+      throw new Error(`Saved Money Honey ${label} contain an invalid record.`)
+    }
+    if (new Set(records.map(record => record.id)).size !== records.length) {
+      throw new Error(`Saved Money Honey ${label} contain duplicate IDs.`)
+    }
+  }
 }
 
 export function saveAccountData(accounts, transactions, storage = localStorage) {
@@ -15,6 +24,7 @@ export function saveAccountData(accounts, transactions, storage = localStorage) 
     accounts,
     transactions
   }
+  assertAccountData(data)
   storage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(data))
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('money-honey-accounts-updated'))

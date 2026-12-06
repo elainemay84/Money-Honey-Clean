@@ -51,6 +51,25 @@ function month(year, monthIndex) {
   return new Date(Date.UTC(year, monthIndex, 1))
 }
 
+test('invalid income data and duplicate schedule identities are retained and rejected before saving', () => {
+  const values = new Map()
+  const storage = {
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, String(value))
+  }
+  const invalid = JSON.stringify({ version: 1, bills: [bill()], incomes: { unexpected: true } })
+  storage.setItem(BILL_STORAGE_KEY, invalid)
+  assert.throws(() => loadBillData([], storage), /invalid format/)
+  assert.throws(() => saveBillData({ bills: [] }, storage), /invalid format/)
+  assert.equal(storage.getItem(BILL_STORAGE_KEY), invalid)
+  storage.setItem(BILL_STORAGE_KEY, JSON.stringify({ version: 1, bills: [bill()] }))
+  assert.deepEqual(loadBillData([], storage).incomes, [])
+  const before = storage.getItem(BILL_STORAGE_KEY)
+  assert.throws(() => saveBillData({ bills: [bill(), bill()] }, storage), /duplicate IDs/)
+  assert.throws(() => saveBillData({ incomes: [{ id: 3 }, { id: 3 }] }, storage), /duplicate IDs/)
+  assert.equal(storage.getItem(BILL_STORAGE_KEY), before)
+})
+
 test('ended bills retain historical payments but are excluded from outstanding forecasts', () => {
   const ended = endBillSchedule(bill({
     paymentHistory: [{ dueDate: '2026-04-01', transactionId: 7 }]

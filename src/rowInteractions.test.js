@@ -7,7 +7,7 @@ import { createWorker, PSM } from 'tesseract.js'
 import { getReliableOcrLines, parseBillStatement, parseDebtStatement, parsePaymentPlanScan } from './statementData.js'
 import { electricScooterMarkerOcrData, homeDepotOcrData, loveseatActivityLines, onePayCheckoutOcrData, onePaySegmentedCheckoutOcrData } from './statementOcrFixture.js'
 import { createDebtPayment, loadDebts, saveDebts, synchronizeDebtBills } from './debtData.js'
-import { createPayInFourSchedule, createPaymentPlan, createRecurringSchedule, getDebtInstallmentProgress, getInstallmentStatus, scheduleFromForm } from './debtSchedule.js'
+import { createPayInFourSchedule, createPaymentPlan, createRecurringSchedule, generatePaymentPlan, getDebtInstallmentProgress, getInstallmentStatus, scheduleFromForm } from './debtSchedule.js'
 import { createBackupSnapshot, parseBackup, restoreBackup } from './backupData.js'
 import { loadPayees, savePayees } from './payeeData.js'
 import { rememberPayeeCategory, suggestRememberedCategory } from './categoryMemoryData.js'
@@ -731,6 +731,56 @@ test('manual payment plans generate immediately and save using only the required
   assert.deepEqual(readAccountData(), before)
 })
 
+test('a matching payment schedule can be reviewed and intentionally saved without changing the existing debt', async () => {
+  const schedule = generatePaymentPlan('100', 4, '2098-01-01')
+  saveDebts([{ id: 7, name: 'Existing plan', type: 'Other', startingBalance: 100, currentBalance: 100,
+    interestRate: 0, accountId: 1, paymentHistory: [], paymentSchedule: schedule }])
+  const existing = structuredClone(loadDebts()[0])
+  const container = await render(Debt)
+  await openPaymentPlan(container)
+  const form = container.querySelector('form')
+  await changeValue(form.querySelector('[aria-label="Debt name"]'), 'Another plan')
+  await changeValue(form.querySelector('[aria-label="Balance Owing"]'), '100')
+  await changeValue(form.querySelector('[aria-label="First payment date"]'), '2098-01-01')
+  let prompt = ''
+  browser.confirm = message => { prompt = message; return false }
+  await submit(form)
+  assert.match(prompt, /matches Existing plan.*can be legitimate/)
+  assert.deepEqual(loadDebts(), [existing])
+  browser.confirm = () => true
+  await submit(form)
+  const saved = loadDebts()
+  assert.equal(saved.length, 2)
+  assert.deepEqual(saved[0], existing)
+  assert.notEqual(saved[0].id, saved[1].id)
+  assert.deepEqual(saved[1].paymentSchedule.installments, schedule.installments)
+})
+
+test('a changed installment total is reviewed against the stated repayment without rewriting either value', async () => {
+  const schedule = generatePaymentPlan('100', 4, '2098-01-01')
+  saveDebts([{ id: 7, name: 'Statement plan', type: 'Other', startingBalance: 90, currentBalance: 100,
+    interestRate: 0, accountId: 1, paymentHistory: [], paymentSchedule: schedule,
+    statementDetails: { purchaseAmount: 90, totalInterest: 11, totalRepayment: 101 } }])
+  const before = structuredClone(loadDebts()[0])
+  const container = await render(Debt)
+  await click(container.querySelector('[aria-label="Debt row: Statement plan"]'))
+  await click(button(container, 'Edit Debt'))
+  const form = container.querySelector('form')
+  await changeValue(form.querySelector('[aria-label="Installment 1 amount"]'), '27')
+  let prompt = ''
+  browser.confirm = message => { prompt = message; return false }
+  await submit(form)
+  assert.match(prompt, /Installments total \$102\.00.*stated total repayment is \$101\.00/)
+  assert.deepEqual(loadDebts()[0], before)
+  browser.confirm = () => true
+  await submit(form)
+  const saved = loadDebts()[0]
+  assert.equal(saved.paymentSchedule.installments[0].amount, 27)
+  assert.equal(saved.statementDetails.totalRepayment, 101)
+  assert.equal(saved.statementDetails.purchaseAmount, 90)
+  assert.equal(saved.statementDetails.totalInterest, 11)
+})
+
 test('editing a partially paid plan keeps its verified balance, legacy totals, linked history and backup', async () => {
   saveDebts([{
     id: 7, name: 'Verified plan', provider: 'Example Finance', type: 'Other',
@@ -784,6 +834,43 @@ test('editing a partially paid plan keeps its verified balance, legacy totals, l
   const backup = parseBackup(JSON.stringify(createBackupSnapshot(browser.localStorage)), browser.localStorage).backup
   await act(async () => restoreBackup(backup, browser.localStorage))
   assert.deepEqual(loadDebts()[0], saved)
+})
+
+test('debt edits preserve newer changes to other debts and reject a stale edit to the same debt', async () => {
+  const plan = createPaymentPlan([
+    { dueDate: '2098-01-01', amount: 40 },
+    { dueDate: '2098-02-01', amount: 60 }
+  ])
+  saveDebts([1, 2].map(id => ({
+    id, name: `Plan ${id}`, type: 'Other', startingBalance: 100, currentBalance: 100,
+    interestRate: 0, accountId: 1, paymentHistory: [], paymentSchedule: structuredClone(plan)
+  })))
+  synchronizeDebtBills()
+  const container = await render(Debt)
+  await click(container.querySelector('[aria-label="Debt row: Plan 1"]'))
+  await click(button(container, 'Edit Debt'))
+  let form = container.querySelector('form')
+  await changeValue(form.querySelector('[aria-label="Debt name"]'), 'Plan 1 edited')
+  const stored = JSON.parse(browser.localStorage.getItem('money-honey-debts'))
+  stored.debts[1].name = 'Plan 2 updated elsewhere'
+  browser.localStorage.setItem('money-honey-debts', JSON.stringify(stored))
+  await submit(form)
+  assert.equal(loadDebts()[0].name, 'Plan 1 edited')
+  assert.equal(loadDebts()[1].name, 'Plan 2 updated elsewhere')
+  assert.deepEqual(loadDebts()[1].paymentSchedule, plan)
+
+  await click(container.querySelector('[aria-label="Debt row: Plan 1 edited"]'))
+  await click(button(container, 'Edit Debt'))
+  form = container.querySelector('form')
+  await changeValue(form.querySelector('[aria-label="Debt name"]'), 'Stale name')
+  const changed = JSON.parse(browser.localStorage.getItem('money-honey-debts'))
+  changed.debts[0].currentBalance = 80
+  browser.localStorage.setItem('money-honey-debts', JSON.stringify(changed))
+  await submit(form)
+  assert.match(form.textContent, /changed while you were editing/)
+  assert.equal(loadDebts()[0].name, 'Plan 1 edited')
+  assert.equal(loadDebts()[0].currentBalance, 80)
+  assert.equal(loadDebts()[1].name, 'Plan 2 updated elsewhere')
 })
 
 test('partial scanned schedules are preserved when plan inputs change', async () => {

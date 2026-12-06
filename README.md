@@ -287,12 +287,19 @@ due installments, not an indefinite recurrence. Rows recorded as paid on the
 statement count toward progress but never create historical bank transactions.
 Recorded payments retain their links and cannot be removed through the row editor;
 correct or undo those payments in Accounts/Bills.
+Saving a new or changed plan asks for confirmation if its installments match
+another debt's schedule or differ from the stated repayment total. Identical
+or partial schedules can be legitimate; confirmed values are saved unchanged.
+An edit is stopped if the same debt changed after the form was opened.
 
 Settings offers a read-only **Debt Integrity Audit** for possible discrepancies in
 finite schedules, balances, payment status, installment counts, and linked
 transactions. It uses saved statement totals when available; recurring or partial
 schedules cannot always be compared to a full repayment total. Interest, fees,
-early payments and extra payments can explain differences. Review the details
+early payments and extra payments can explain differences. A difference between
+the balance and gross remaining installments is labeled as needing review, not
+as a confirmed error; recorded principal, interest and fees exceeding a payment
+amount are flagged separately. Review the details
 and make any corrections manually in Debt or Accounts/Bills. Future uncleared
 debt transactions remain scheduled without reducing the outstanding balance or
 completed installment count; clearing and unclearing applies or reverses their
@@ -303,6 +310,9 @@ rejected by storage validation are shown for review without being changed or
 discarded; financial operations are paused
 and a backup can be exported. Existing safety checks may prevent editing
 conflicting links until they are reviewed.
+Account, transaction, bill and income records with invalid or duplicate IDs are
+rejected rather than overwritten. Invalid saved income data is retained for review;
+it is not replaced with an empty schedule list.
 
 **Accounting rule (unchanged):** spending, budgets, and reports count recorded
 purchase transactions, not debt records or scheduled bills. Purchase Category is

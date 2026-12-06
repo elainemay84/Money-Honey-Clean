@@ -22,7 +22,7 @@ test('compares cents, both directions, balance, and preserves input', () => {
   const before = structuredClone(debts)
   let result = run(debts)
   assert.match(issues(result).find(item => item.type === 'Schedule total differs').detail, /exceeds \$0\.01/)
-  assert.match(issues(result).find(item => item.type === 'Outstanding balance differs').detail, /\$49\.99.*\$50\.00/)
+  assert.match(issues(result).find(item => item.type === 'Balance comparison needs review').detail, /\$49\.99.*\$50\.00.*does not confirm an error/)
   assert.deepEqual(debts, before)
   result = run([debt({ statementDetails: { totalRepayment: 76 } })])
   assert.match(issues(result)[0].detail, /falls short by \$0\.99/)
@@ -39,12 +39,24 @@ test('handles finite baselines, paid and pending rows, overrides and incomplete 
   assert.deepEqual(issues(run([item])).map(issue => issue.type), ['Future installment marked paid'])
   const bill = { id: 7, debtId: 1, occurrenceOverrides: [{ scheduledDate: '2026-08-01', amount: 25, debtAmountOverride: true }] }
   const overridden = issues(run([item], [], [bill]))
-  assert.match(overridden.find(issue => issue.type === 'Outstanding balance differs').detail, /\$45\.00/)
+  assert.match(overridden.find(issue => issue.type === 'Balance comparison needs review').detail, /\$45\.00/)
   assert.match(overridden.find(issue => issue.type === 'Schedule total differs').detail, /exceeds \$5\.00/)
   assert.ok(!issues(run([debt({ paymentSchedule: schedule, statementDetails: { totalRepayment: 100 } })])).some(issue => issue.type === 'Schedule total differs'))
   const pending = plan()
   pending.installments[1].status = 'pending'
   assert.deepEqual(run([debt({ paymentSchedule: pending })]), [])
+})
+
+test('interest, fees and extra payments do not hide an invalid payment allocation', () => {
+  const paymentHistory = [{
+    id: 'extra', date: '2026-05-01', total: 15, principal: 10, interest: 4, fees: 2, extraPayment: true
+  }]
+  const item = debt({ currentBalance: 40, paymentHistory, statementDetails: { totalRepayment: 75.01, totalInterest: 5 } })
+  const found = issues(run([item]))
+  assert.match(found.find(issue => issue.type === 'Balance comparison needs review').detail, /\$40\.00.*\$50\.00/)
+  assert.match(found.find(issue => issue.type === 'Payment allocation exceeds amount').detail, /\$10\.00.*\$4\.00.*\$2\.00.*\$15\.00/)
+  paymentHistory[0].fees = 1
+  assert.ok(!issues(run([item])).some(issue => issue.type === 'Payment allocation exceeds amount'))
 })
 
 test('flags future marked payments, not reversed records, and count discrepancies', () => {
