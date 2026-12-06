@@ -45,13 +45,16 @@ export function debtPaymentNeedsBalanceReview(debt, payment) {
 
 function assertDebts(debts) {
   if (!Array.isArray(debts) || debts.some(debt =>
-    !Number.isInteger(debt.id)
+    !debt || !Number.isInteger(debt.id)
     || typeof debt.name !== 'string'
     || !Number.isFinite(debt.startingBalance)
     || !Number.isFinite(debt.currentBalance)
     || !Array.isArray(debt.paymentHistory)
   )) {
     throw new Error('Saved Money Honey debt data is invalid.')
+  }
+  if (new Set(debts.map(debt => debt.id)).size !== debts.length) {
+    throw new Error('Saved Money Honey debts contain duplicate IDs.')
   }
   debts.forEach(validateDebtMetadata)
 }
@@ -178,15 +181,34 @@ export function loadDebts(storage = localStorage) {
   return loadDebtData(storage).debts
 }
 
-function sortDebtInstallments(debt) {
-  if (debt.paymentSchedule?.kind !== 'payment-plan') return debt
-  const installments = sortPaymentPlanInstallments(debt.paymentSchedule.installments)
-  if (installments.every((row, index) => row === debt.paymentSchedule.installments[index])) return debt
-  return { ...debt, paymentSchedule: { ...debt.paymentSchedule, installments } }
+export function inspectDebtStorage(storage = localStorage) {
+  try {
+    loadDebtData(storage)
+    return null
+  } catch (error) {
+    const raw = storage.getItem(DEBT_STORAGE_KEY)
+    let data
+    try {
+      data = JSON.parse(raw)
+    } catch {
+      return { message: error.message, records: [], raw }
+    }
+    const records = Array.isArray(data?.debts) ? data.debts.flatMap((debt, index) => {
+      try {
+        assertDebts([debt])
+        if (data.debts.filter(item => item?.id === debt.id).length > 1) {
+          throw new Error(`Debt ID ${debt.id} is also used by another record.`)
+        }
+        return []
+      } catch (failure) {
+        return [{ index, name: typeof debt?.name === 'string' ? debt.name : `Record ${index + 1}`, message: failure.message, value: debt }]
+      }
+    }) : []
+    return { message: error.message, records, raw }
+  }
 }
 
 function saveDebtData({ debts, assignees }, storage) {
-  debts = debts.map(sortDebtInstallments)
   assertDebts(debts)
   validateDebtAssignees(assignees, debts)
   storage.setItem(DEBT_STORAGE_KEY, JSON.stringify({
@@ -632,27 +654,24 @@ function updateDebtSchedule(bill, debt, managed) {
   const overrides = finite ? [
     ...history.filter(item => historicalDates.has(item.scheduledDate)).map(item => {
       const row = schedule.kind === 'payment-plan'
-        ? schedule.installments.find(row => row.scheduledDate === item.scheduledDate) : null
-      return {
-        ...item,
-        ...(row ? {
-          dueDate: item.planDueDate !== row.dueDate ? row.dueDate : item.dueDate,
-          planDueDate: row.dueDate
-        } : {}),
-        ...(schedule.dateAdjustments?.find(change => change.scheduledDate === item.scheduledDate) ?? {})
-      }
+        ? schedule.installments.find(entry => entry.scheduledDate === item.scheduledDate) : null
+      const paid = (debt.paymentHistory ?? []).some(payment => !payment.reversedAt && payment.scheduledDueDate === item.scheduledDate)
+        || (bill.paymentHistory ?? []).some(payment => payment.dueDate === item.scheduledDate
+          && (payment.paid || payment.cleared || payment.transactionId != null))
+      return row && !paid && item.planDueDate != null && item.planDueDate !== row.dueDate
+        ? { ...item, dueDate: row.dueDate, planDueDate: row.dueDate } : item
     }),
     ...generated.filter(item => !historicalDates.has(item.scheduledDate) && !paidNumbers.has(item.installmentNumber) && !historicalNumbers.has(item.installmentNumber)).map(item => {
       const previous = (bill.occurrenceOverrides ?? []).find(override => override.scheduledDate === item.scheduledDate)
       const explicit = schedule.kind === 'payment-plan'
       return {
         ...previous, ...item,
-        dueDate: explicit && previous?.planDueDate !== item.dueDate ? item.dueDate : previous?.dueDate ?? item.dueDate,
-        ...(previous?.debtAmountOverride
-          ? (!explicit || previous.planAmount === item.amount
-            ? { amount: previous.amount, debtAmountOverride: true } : { debtAmountOverride: false })
-          : {}),
-        ...(explicit ? { planDueDate: item.dueDate, planAmount: item.amount } : {}),
+        dueDate: explicit && previous?.planDueDate != null && previous.planDueDate !== item.dueDate
+          ? item.dueDate : previous?.dueDate ?? item.dueDate,
+        ...(previous?.amount != null && (previous.planAmount == null || previous.planAmount === item.amount)
+          ? { amount: previous.amount } : {}),
+        ...(explicit ? { planDueDate: item.dueDate } : {}),
+        planAmount: item.amount,
         // Explicit debt-form date edits take precedence over a prior bill date edit.
         ...(schedule.dateAdjustments?.find(change => change.scheduledDate === item.scheduledDate) ?? {})
       }
@@ -682,7 +701,7 @@ export function getDebtForecastBills(bills, debts) {
     if (debt.archived || !debtHasPaymentSchedule(debt)) continue
     const linked = result.find(bill =>
       bill.id === debt.billId && (bill.debtId == null || bill.debtId === debt.id)
-    ) ?? result.find(bill => bill.debtId === debt.id) ?? getMatchingDebtBill(result, debt)
+    ) ?? result.find(bill => bill.debtId === debt.id)
     if (linked?.scheduleDisposition) continue
     const source = linked ?? {
       id: debt.billId != null && !result.some(bill => bill.id === debt.billId)
@@ -740,7 +759,7 @@ export function getDebtForecastBills(bills, debts) {
   return result
 }
 
-export function synchronizeDebtBills(storage = localStorage, choices = {}) {
+export function synchronizeDebtBills(storage = localStorage, choices = {}, debtIds = null) {
   const data = loadBillData([], storage)
   let bills = data.bills
   let debts = loadDebts(storage)
@@ -748,11 +767,9 @@ export function synchronizeDebtBills(storage = localStorage, choices = {}) {
   let debtsChanged = false
 
   debts = debts.map(debt => {
-    const sorted = sortDebtInstallments(debt)
-    if (sorted !== debt) {
-      debt = sorted
-      debtsChanged = true
-    }
+    if (debtIds && !debtIds.includes(debt.id)) return debt
+    const conflictingBill = bills.find(bill => bill.id === debt.billId && bill.debtId != null && bill.debtId !== debt.id)
+    if (conflictingBill) throw new Error(`The bill linked to ${debt.name} belongs to another debt. Review the links before synchronizing.`)
     const linked = bills.find(bill =>
       bill.id === debt.billId && (bill.debtId == null || bill.debtId === debt.id)
     )
@@ -788,11 +805,11 @@ export function synchronizeDebtBills(storage = localStorage, choices = {}) {
     }
 
     const chosenBillId = choices[debt.id]
-    const matching = chosenBillId === false
-      ? null
-      : chosenBillId == null
-        ? getMatchingDebtBill(bills, debt)
-        : bills.find(bill => bill.id === chosenBillId)
+    const matching = chosenBillId == null || chosenBillId === false
+      ? null : bills.find(bill => bill.id === chosenBillId && bill.debtId == null)
+    if (chosenBillId != null && chosenBillId !== false && !matching) {
+      throw new Error('The selected bill is no longer available to link to this debt.')
+    }
     if (matching) {
       bills = bills.map(bill => bill.id === matching.id
         ? { ...updateDebtSchedule(bill, debt, false), debtManaged: false }
@@ -846,7 +863,7 @@ function updateBalanceReviewFlag(debt) {
 
 function commitLinkedTransactionData({ accountData, debts, bills }, storage) {
   const debtData = loadDebtData(storage)
-  const nextDebts = debts.map(sortDebtInstallments)
+  const nextDebts = debts
   assertDebts(nextDebts)
   const nextDebtData = {
     version: DEBT_STORAGE_VERSION,
@@ -974,6 +991,18 @@ function getLinkedBillOccurrence(transaction, details) {
   return { billOccurrenceId, scheduledDueDate }
 }
 
+function assertDebtOccurrence(debt, occurrenceId, storage) {
+  if (!occurrenceId) return
+  const match = /^bill:(\d+):(\d{4}-\d{2}-\d{2})$/.exec(occurrenceId)
+  if (!match || !validISODate(match[2])) throw new Error('The debt payment occurrence reference is invalid.')
+  const billId = Number(match[1])
+  const bill = loadBillData([], storage).bills.find(item => item.id === billId)
+  if ((bill?.debtId != null && bill.debtId !== debt.id)
+    || (debt.billId != null && debt.billId !== billId)) {
+    throw new Error('This payment belongs to a bill linked to a different debt. Review the links before recording it.')
+  }
+}
+
 function getUnpaidDebtSlot(debt, storage) {
   if (!debt.paymentSchedule) return null
   const { bills } = loadBillData([], storage)
@@ -1012,12 +1041,19 @@ export function recordDebtPaymentFromTransaction(
   if (!transaction || transaction.amount >= 0) {
     throw new Error('A debt payment must link to an existing expense transaction.')
   }
+  if ((transaction.linkedDebtId != null && transaction.linkedDebtId !== debt.id)
+    || debts.some(item => item.id !== debt.id && item.paymentHistory.some(payment => !payment.reversedAt && payment.transactionId === transactionId))) {
+    throw new Error('This transaction is already linked to another debt. Review the links before recording it.')
+  }
 
   let { billOccurrenceId, scheduledDueDate } = getLinkedBillOccurrence(transaction, details)
   let inferredOccurrence = false
   if (!details.extraPayment && !scheduledDueDate && debt.paymentSchedule) {
     const slot = getUnpaidDebtSlot(debt, storage)
     if (slot) {
+      if (Math.round(slot.amount * 100) !== Math.round(Math.abs(transaction.amount) * 100)) {
+        throw new Error('This transaction amount does not match the scheduled installment. Review the schedule before linking it.')
+      }
       scheduledDueDate = slot.scheduledDate
       if (debt.billId != null) {
         billOccurrenceId = `bill:${debt.billId}:${slot.scheduledDate}`
@@ -1026,6 +1062,7 @@ export function recordDebtPaymentFromTransaction(
       }
     }
   }
+  assertDebtOccurrence(debt, billOccurrenceId, storage)
   const existing = debt.paymentHistory.find(payment =>
     !payment.reversedAt && (
     payment.transactionId === transactionId
@@ -1165,6 +1202,7 @@ export function setDebtPaymentLinkForTransaction(
   const { billOccurrenceId, scheduledDueDate } = extraPayment
     ? { billOccurrenceId: null, scheduledDueDate: null }
     : getLinkedBillOccurrence(transaction, {})
+  assertDebtOccurrence(debt, billOccurrenceId, storage)
   const payment = {
     id: getNextPaymentId(debt),
     sequence: debt.paymentHistory.length + 1,
@@ -1305,6 +1343,7 @@ export function createDebtPayment(debtId, paymentId, details, storage = localSto
     throw new Error('This amount does not match the scheduled installment. Adjust the scheduled amount before recording its payment.')
   }
   const billOccurrenceId = nextScheduled && debt.billId != null ? `bill:${debt.billId}:${nextScheduled.scheduledDate}` : null
+  assertDebtOccurrence(debt, billOccurrenceId, storage)
   const payment = {
     id: paymentId,
     sequence: debt.paymentHistory.length + 1,

@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import Accounts from './Accounts'
 import HomeAddMenu from './HomeAddMenu'
 import Debt from './Debt'
+import DebtIntegrityAudit from './DebtIntegrityAudit'
+import DebtStorageReview from './DebtStorageReview'
 import { startingAccounts, startingTransactions } from './accountDefaults.js'
 import Bills from './Bills'
 import Settings from './Settings'
@@ -23,7 +25,7 @@ import {
   loadIncomeSchedules
 } from './billData.js'
 import { getMainAccountId, loadAccountData, loadSavedAccountData, saveAccountData } from './accountStorage.js'
-import { calculateOverallDebtSummary, getDebtForecastBills, loadDebts } from './debtData.js'
+import { calculateOverallDebtSummary, getDebtForecastBills, inspectDebtStorage, loadDebts } from './debtData.js'
 import { calculatePaycheckForecast, calculatePayPeriodForecast } from './paycheckForecast.js'
 import { calculateBudgetSnapshot, loadBudgetSettings, loadBudgets } from './budgetData.js'
 import { getHistoricalCategories, getReportingTransactions, loadCategoryConfig } from './categoryData.js'
@@ -50,7 +52,7 @@ const formatForecastDate = date => new Date(`${date}T00:00:00Z`).toLocaleDateStr
   timeZone: 'UTC'
 })
 
-function App() {
+function MainApp() {
   const [today, setToday] = useState(getTodayDate)
   const [bills, setBills] = useState(() => loadBills(createDemoBills()))
   const [incomeSchedules, setIncomeSchedules] = useState(() => loadIncomeSchedules())
@@ -61,6 +63,8 @@ function App() {
   const [isDailyAllowanceOpen, setIsDailyAllowanceOpen] = useState(false)
   const [activePage, setActivePage] = useState(() => hasRestoreNotice() || getProfileActionNotice() ? 'Settings' : 'Home')
   const [editRequest, setEditRequest] = useState(null)
+  const [editReturnPage, setEditReturnPage] = useState('Reports')
+  const [debtReviewId, setDebtReviewId] = useState(null)
   const [accountRequest, setAccountRequest] = useState(null)
   const [budgetSettings, setBudgetSettings] = useState(() => loadBudgetSettings())
   const [, setBudgetRevision] = useState(0)
@@ -247,6 +251,12 @@ function App() {
       icon: '☷',
       title: 'Categories & Payees',
       description: 'Edit categories, stores, and payees.'
+    },
+    {
+      key: 'debt-audit',
+      icon: '!',
+      title: 'Debt Integrity Audit',
+      description: 'Review possible debt and payment discrepancies.'
     },
     {
       key: 'backup',
@@ -679,13 +689,14 @@ function App() {
   onEditFinished={() => {
     setEditRequest(null)
     setAccountData(loadAccountData(startingAccounts, startingTransactions))
-    setActivePage('Reports')
+    setActivePage(editReturnPage)
+    setEditReturnPage('Reports')
   }}
 />
 ) : activePage === 'Bills' ? (
   <Bills />
 ) : activePage === 'Debt' ? (
-  <Debt />
+  <Debt initialSelectedDebtId={debtReviewId} onReviewConsumed={() => setDebtReviewId(null)} />
 ) : activePage === 'Settings' ? (
   settingsView === 'categories' ? (
     <Settings
@@ -726,6 +737,17 @@ function App() {
       onBack={() => {
         setThemePreview(null)
         setSettingsView('themes')
+      }}
+    />
+  ) : settingsView === 'debt-audit' ? (
+    <DebtIntegrityAudit
+      debts={debts} transactions={transactions} bills={bills} today={today}
+      onBack={() => setSettingsView('menu')}
+      onReviewDebt={id => { setDebtReviewId(id); setActivePage('Debt') }}
+      onReviewTransaction={transaction => {
+        setEditReturnPage('Settings')
+        setEditRequest({ transactionId: transaction.id, accountId: transaction.accountId })
+        setActivePage('Accounts')
       }}
     />
   ) :   settingsView === 'backup' ? (
@@ -823,7 +845,10 @@ function App() {
           <button
             key={item.key}
             type="button"
-            onClick={() => setSettingsView(item.key)}
+            onClick={() => {
+              if (item.key === 'debt-audit') setAccountData(loadSavedAccountData() ?? { accounts: [], transactions: [] })
+              setSettingsView(item.key)
+            }}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -992,6 +1017,7 @@ function App() {
   className={activePage === label ? 'theme-nav-item-active' : 'theme-nav-item'}
   onClick={() => {
     setAccountRequest(null)
+    setDebtReviewId(null)
     setActivePage(label)
   }}
   style={{
@@ -1013,4 +1039,16 @@ function App() {
   )
 }
 
-export default App
+export default function App() {
+  const [report, setReport] = useState(() => inspectDebtStorage())
+  useEffect(() => {
+    const refresh = () => setReport(inspectDebtStorage())
+    window.addEventListener('storage', refresh)
+    window.addEventListener('money-honey-debts-updated', refresh)
+    return () => {
+      window.removeEventListener('storage', refresh)
+      window.removeEventListener('money-honey-debts-updated', refresh)
+    }
+  }, [])
+  return report ? <DebtStorageReview report={report} onRetry={() => setReport(inspectDebtStorage())} /> : <MainApp />
+}

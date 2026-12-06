@@ -250,7 +250,7 @@ export const SANITIZERS = {
       try {
         validateDebtMetadata(debt)
       } catch (error) {
-        fail(`Debts: ${error.message}`)
+        fail(`Debt "${debt.name}" (ID ${debt.id}) needs review: ${error.message}`)
       }
     }
     if (data.assignees !== undefined) validateDebtAssignees(data.assignees, debts)

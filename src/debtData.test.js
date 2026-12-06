@@ -153,7 +153,7 @@ test('inserting and moving plan installments preserves payment, skip, transactio
     installments: [...schedule.installments, { id: 'july', scheduledDate: '2027-07-14', dueDate: '2027-07-14', amount: 30, paid: false, installmentNumber: 3 }]
   }
   saveDebts(debts, storage)
-  assert.deepEqual(loadDebts(storage)[0].paymentSchedule.installments.map(row => row.id), ['june', 'july', 'october'])
+  assert.deepEqual(loadDebts(storage)[0].paymentSchedule.installments.map(row => row.id), ['june', 'october', 'july'])
   ;({ bills, debts } = synchronizeDebtBills(storage))
   debts[0].paymentSchedule = createPaymentPlan(debts[0].paymentSchedule.installments.map(row =>
     row.id === 'june' ? { ...row, dueDate: '2027-11-14' } : row))
@@ -327,6 +327,96 @@ test('explicit plan edits preserve occurrence links and respect bill-only date a
   assert.equal(bills[0].occurrenceOverrides[0].scheduledDate, '2026-11-16')
   assert.equal(bills[0].occurrenceOverrides[0].dueDate, '2026-11-20')
   assert.equal(bills[0].occurrenceOverrides[0].amount, 15)
+})
+
+test('same-provider debts and legacy custom installment overrides remain independent across synchronization and payments', () => {
+  const storage = createStorage()
+  saveAccountData([{ id: 1, name: 'Checking', openingBalance: 500 }], [], storage)
+  const first = installmentDebt({ id: 1, name: 'Provider', provider: 'Provider', currentBalance: 30, interestRate: 0,
+    paymentSchedule: createPaymentPlan([{ dueDate: '2027-01-01', amount: 10 }, { dueDate: '2027-02-01', amount: 20 }]) })
+  const second = installmentDebt({ id: 2, name: 'Provider', provider: 'Provider', currentBalance: 70, interestRate: 0,
+    paymentSchedule: createPaymentPlan([{ dueDate: '2027-01-15', amount: 30 }, { dueDate: '2027-02-15', amount: 40 }]) })
+  saveDebts([first, second], storage)
+  let { bills, debts } = synchronizeDebtBills(storage)
+  assert.notEqual(debts[0].billId, debts[1].billId)
+  const secondBill = bills.find(bill => bill.debtId === 2)
+  const secondOverride = secondBill.occurrenceOverrides[0]
+  delete secondOverride.planAmount
+  delete secondOverride.planDueDate
+  secondOverride.amount = 31.25
+  secondOverride.dueDate = '2027-01-18'
+  saveBillData({ bills }, storage)
+  const beforeSecond = structuredClone(debts[1])
+  const beforeSecondBill = loadBillData([], storage).bills.find(bill => bill.debtId === 2)
+  debts[0].name = 'Provider edited'
+  saveDebts(debts, storage)
+  synchronizeDebtBills(storage, {}, [1])
+  assert.deepEqual(loadDebts(storage)[1], beforeSecond)
+  assert.deepEqual(loadBillData([], storage).bills.find(bill => bill.debtId === 2), beforeSecondBill)
+  createDebtPayment(1, 'first-payment', { total: 10, principal: 10, date: '2026-12-30', accountId: 1 }, storage)
+  synchronizeDebtBills(storage)
+  const reloaded = loadBillData([], storage).bills.find(bill => bill.debtId === 2)
+  assert.deepEqual(loadDebts(storage)[1], beforeSecond)
+  assert.equal(reloaded.occurrenceOverrides[0].amount, 31.25)
+  assert.equal(reloaded.occurrenceOverrides[0].dueDate, '2027-01-18')
+  assert.deepEqual(loadDebts(storage)[1].paymentSchedule, second.paymentSchedule)
+})
+
+test('unlinked matching bills are not automatically claimed and cross-debt links are rejected', () => {
+  const storage = createStorage()
+  const debt = installmentDebt({ id: 1, name: 'Provider', minimumPayment: 25, nextPaymentDue: '2027-01-01', paymentSchedule: undefined })
+  const bill = { id: 9, name: 'Provider', amount: 25, dueDate: '2027-01-01', frequency: 'monthly', paymentHistory: [] }
+  saveDebts([debt, { ...debt, id: 2 }], storage)
+  saveBillData({ bills: [bill] }, storage)
+  const result = synchronizeDebtBills(storage)
+  assert.deepEqual(result.bills.find(item => item.id === 9), bill)
+  assert.notEqual(result.debts[0].billId, result.debts[1].billId)
+  const before = [storage.getItem(DEBT_STORAGE_KEY), storage.getItem('money-honey-bills')]
+  const wrong = result.debts.map(item => item.id === 1 ? { ...item, billId: result.debts[1].billId } : item)
+  saveDebts(wrong, storage)
+  const wrongBefore = storage.getItem(DEBT_STORAGE_KEY)
+  assert.throws(() => synchronizeDebtBills(storage, {}, [1]), /belongs to another debt/)
+  assert.equal(storage.getItem(DEBT_STORAGE_KEY), wrongBefore)
+  assert.equal(storage.getItem('money-honey-bills'), before[1])
+})
+
+test('generating recurring payments for one debt never replaces another debt custom plan', () => {
+  const storage = createStorage()
+  const plan = createPaymentPlan([{ dueDate: '2027-01-03', amount: 13.45 }, { dueDate: '2027-02-11', amount: 27.89 }])
+  const recurring = scheduleFromForm(createRecurringSchedule('monthly', '2027-01-01'), '2027-01-01')
+  saveDebts([
+    installmentDebt({ id: 1, name: 'Provider', currentBalance: 41.34, paymentSchedule: plan }),
+    installmentDebt({ id: 2, name: 'Provider', minimumPayment: 20, nextPaymentDue: '2027-01-01', paymentSchedule: recurring })
+  ], storage)
+  let { debts, bills } = synchronizeDebtBills(storage)
+  const customBefore = structuredClone(debts[0])
+  const customBillBefore = loadBillData([], storage).bills.find(bill => bill.debtId === 1)
+  debts[1].paymentSchedule = scheduleFromForm(createRecurringSchedule('biweekly', '2027-01-01'), '2027-01-01')
+  saveDebts(debts, storage)
+  ;({ debts, bills } = synchronizeDebtBills(storage, {}, [2]))
+  assert.deepEqual(debts[0], customBefore)
+  assert.deepEqual(bills.find(bill => bill.debtId === 1), customBillBefore)
+  assert.deepEqual(loadDebts(storage)[0].paymentSchedule, plan)
+})
+
+test('payment linking refuses a different debt bill and mismatched inferred installment without modifying records', () => {
+  const storage = createStorage()
+  saveAccountData([{ id: 1, name: 'Checking', openingBalance: 500 }], [
+    { id: 10, accountId: 1, name: 'Payment', date: '2026-12-01', amount: -17 },
+    { id: 11, accountId: 1, name: 'Payment', date: '2026-12-01', amount: -10, linkedBillOccurrenceId: 'bill:2:2027-01-01' }
+  ], storage)
+  const schedule = createPaymentPlan([{ dueDate: '2027-01-01', amount: 10 }])
+  saveDebts([installmentDebt({ id: 1, currentBalance: 10, interestRate: 0, billId: 1, paymentSchedule: schedule }),
+    installmentDebt({ id: 2, currentBalance: 10, interestRate: 0, billId: 2, paymentSchedule: schedule })], storage)
+  saveBillData({ bills: [
+    { id: 1, name: 'A', debtId: 1, amount: 10, dueDate: '2027-01-01', frequency: 'debt-installments', paymentHistory: [] },
+    { id: 2, name: 'B', debtId: 2, amount: 10, dueDate: '2027-01-01', frequency: 'debt-installments', paymentHistory: [] }
+  ] }, storage)
+  const keys = [DEBT_STORAGE_KEY, 'money-honey-bills', 'money-honey-account-data']
+  const before = keys.map(key => storage.getItem(key))
+  assert.throws(() => recordDebtPaymentFromTransaction(1, 10, {}, storage), /does not match the scheduled installment/)
+  assert.throws(() => recordDebtPaymentFromTransaction(1, 11, {}, storage), /different debt/)
+  assert.deepEqual(keys.map(key => storage.getItem(key)), before)
 })
 
 test('four automatic biweekly payments total the exact balance and progress once per payment through completion', () => {
@@ -1221,8 +1311,8 @@ test('bill-linked debt payments reuse the bill transaction and are idempotent', 
     date: '2026-04-14',
     cleared: false,
     linkedOccurrenceType: 'bill',
-    linkedOccurrenceId: 'bill:9:2026-04-15',
-    linkedBillOccurrenceId: 'bill:9:2026-04-15'
+    linkedOccurrenceId: 'bill:11:2026-04-15',
+    linkedBillOccurrenceId: 'bill:11:2026-04-15'
   })
 
   saveAccountData(accountData.accounts, accountData.transactions, storage)
@@ -1231,7 +1321,7 @@ test('bill-linked debt payments reuse the bill transaction and are idempotent', 
     principal: 300,
     interest: 100,
     fees: 0,
-    billOccurrenceId: 'bill:9:2026-04-16',
+    billOccurrenceId: 'bill:11:2026-04-16',
     scheduledDueDate: '2026-04-16'
   }
   recordDebtPaymentFromTransaction(7, 12, details, storage)
@@ -1240,11 +1330,11 @@ test('bill-linked debt payments reuse the bill transaction and are idempotent', 
   const savedAccounts = loadSavedAccountData(storage)
   const debt = loadDebts(storage)[0]
   assert.equal(savedAccounts.transactions.length, 1)
-  assert.equal(savedAccounts.transactions[0].linkedBillOccurrenceId, 'bill:9:2026-04-15')
+  assert.equal(savedAccounts.transactions[0].linkedBillOccurrenceId, 'bill:11:2026-04-15')
   assert.equal(savedAccounts.transactions[0].linkedDebtId, 7)
   assert.equal(debt.paymentHistory[0].date, '2026-04-14')
   assert.equal(debt.paymentHistory[0].scheduledDueDate, '2026-04-15')
-  assert.equal(debt.paymentHistory[0].billOccurrenceId, 'bill:9:2026-04-15')
+  assert.equal(debt.paymentHistory[0].billOccurrenceId, 'bill:11:2026-04-15')
   assert.equal(debt.currentBalance, 7700)
   assert.equal(debt.paymentHistory.length, 1)
 })
@@ -1348,7 +1438,7 @@ test('principal-only linked payments reduce balance immediately and remain indep
     date: '2026-04-15',
     principal: null,
     automaticPrincipal: true,
-    billOccurrenceId: 'bill:9:2026-04-15'
+    billOccurrenceId: 'bill:11:2026-04-15'
   }, storage)
   let debt = loadDebts(storage)[0]
   assert.equal(payment.principal, 24)
@@ -1402,7 +1492,7 @@ test('legacy interest-bearing linked payments flag balance review and restore sa
     date: '2026-04-15',
     principal: null,
     automaticPrincipal: true,
-    billOccurrenceId: 'bill:9:2026-04-15'
+    billOccurrenceId: 'bill:11:2026-04-15'
   }, storage)
   let debt = loadDebts(storage)[0]
   assert.equal(payment.principal, 0)
@@ -1472,8 +1562,8 @@ test('correcting a linked transaction recalculates principal and preserves corre
     date: '2026-04-15',
     cleared: false,
     linkedOccurrenceType: 'bill',
-    linkedOccurrenceId: 'bill:9:2026-04-15',
-    linkedBillOccurrenceId: 'bill:9:2026-04-15'
+    linkedOccurrenceId: 'bill:11:2026-04-15',
+    linkedBillOccurrenceId: 'bill:11:2026-04-15'
   })
   saveAccountData(accountData.accounts, accountData.transactions, storage)
   recordDebtPaymentFromTransaction(7, 12, {
@@ -1482,7 +1572,7 @@ test('correcting a linked transaction recalculates principal and preserves corre
     interest: 0,
     fees: 0,
     automaticPrincipal: true,
-    billOccurrenceId: 'bill:9:2026-04-15'
+    billOccurrenceId: 'bill:11:2026-04-15'
   }, storage)
 
   const changed = loadSavedAccountData(storage)
@@ -1497,7 +1587,7 @@ test('correcting a linked transaction recalculates principal and preserves corre
   assert.equal(debt.paymentHistory[0].principal, 500)
   assert.equal(debt.paymentHistory[0].date, '2026-04-16')
   assert.equal(debt.paymentHistory[0].scheduledDueDate, '2026-04-15')
-  assert.equal(debt.paymentHistory[0].billOccurrenceId, 'bill:9:2026-04-15')
+  assert.equal(debt.paymentHistory[0].billOccurrenceId, 'bill:11:2026-04-15')
   assert.equal(debt.paymentHistory[0].corrections.length, 1)
 
   const corrected = loadSavedAccountData(storage)

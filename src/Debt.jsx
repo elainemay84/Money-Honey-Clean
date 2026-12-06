@@ -115,7 +115,7 @@ function blankDebt() {
   }
 }
 
-export default function Debt({ statementExtractor } = {}) {
+export default function Debt({ statementExtractor, initialSelectedDebtId = null, onReviewConsumed } = {}) {
   const [initialDebtData] = useState(() => loadDebtData())
   const [debts, setDebts] = useState(initialDebtData.debts)
   const [assignees, setAssignees] = useState(initialDebtData.assignees)
@@ -124,7 +124,8 @@ export default function Debt({ statementExtractor } = {}) {
   const [showArchived, setShowArchived] = useState(false)
   const [showPaidOff, setShowPaidOff] = useState(false)
   const [showPayoffPlanner, setShowPayoffPlanner] = useState(false)
-  const [selectedDebtId, setSelectedDebtId] = useState(null)
+  const [selectedDebtId, setSelectedDebtId] = useState(initialSelectedDebtId)
+  const reviewRequest = useRef({ id: initialSelectedDebtId, onConsumed: onReviewConsumed })
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [addMode, setAddMode] = useState(null)
   const [isNewPaymentPlan, setIsNewPaymentPlan] = useState(false)
@@ -132,6 +133,7 @@ export default function Debt({ statementExtractor } = {}) {
   const [preservePlanRows, setPreservePlanRows] = useState(false)
   const [planBalanceOverridden, setPlanBalanceOverridden] = useState(false)
   const addMenuRef = useRef(null)
+  const displayedNextDueRef = useRef('')
   const statementDialogRef = useRef(null)
   const [statementReview, setStatementReview] = useState(null)
   const [planReviewConfirmed, setPlanReviewConfirmed] = useState(false)
@@ -289,7 +291,7 @@ export default function Debt({ statementExtractor } = {}) {
     window.addEventListener('storage', refresh)
     window.addEventListener('storage', refreshBills)
     window.addEventListener('money-honey-categories-updated', refreshCategories)
-    synchronizeDebtBills()
+    if (reviewRequest.current.id != null) reviewRequest.current.onConsumed?.()
     return () => {
       window.removeEventListener('money-honey-debts-updated', refresh)
       window.removeEventListener('money-honey-bills-updated', refreshBills)
@@ -330,6 +332,7 @@ export default function Debt({ statementExtractor } = {}) {
     setStatementReview(null)
     setSelectedDebtId(null)
     setEditingDebtId(debt.id)
+    displayedNextDueRef.current = scheduleStatusFor(debt).nextDueDate
     setFormValues({
       ...debt,
       startingBalance: String(debt.startingBalance),
@@ -339,7 +342,7 @@ export default function Debt({ statementExtractor } = {}) {
       currentBalance: String(debt.currentBalance),
       interestRate: debt.interestRate == null ? '' : String(debt.interestRate),
       minimumPayment: debt.minimumPayment == null ? '' : String(debt.minimumPayment),
-      nextPaymentDue: scheduleStatusFor(debt).nextDueDate,
+      nextPaymentDue: displayedNextDueRef.current,
       paymentCalculationMethod: getDebtPaymentCalculationMethod(debt)
     })
     setPaymentMethodWasSelected(true)
@@ -369,7 +372,12 @@ export default function Debt({ statementExtractor } = {}) {
       ? [...debts, debtToSave]
       : debts.map(item => item.id === editingDebtId ? debtToSave : item)
     const billData = loadBillData([])
-    const match = getMatchingDebtBill(billData.bills, debtToSave)
+    const savedBill = billData.bills.find(bill => bill.id === debtToSave.billId)
+    if (savedBill?.debtId != null && savedBill.debtId !== debtToSave.id) {
+      throw new Error('This debt references a bill linked to another debt. Review the links before saving.')
+    }
+    const hasLinkedBill = savedBill || billData.bills.some(bill => bill.debtId === debtToSave.id)
+    const match = hasLinkedBill ? null : getMatchingDebtBill(billData.bills, debtToSave)
     const choices = {}
     if (match) {
       choices[debtToSave.id] = window.confirm(
@@ -377,7 +385,7 @@ export default function Debt({ statementExtractor } = {}) {
       ) ? match.id : false
     }
     saveDebts(nextDebts)
-    const synchronized = synchronizeDebtBills(localStorage, choices)
+    const synchronized = synchronizeDebtBills(localStorage, choices, [debtToSave.id])
     setDebts(synchronized.debts)
     setIsFormOpen(false)
   }
@@ -415,7 +423,8 @@ export default function Debt({ statementExtractor } = {}) {
           ? formSchedule : scheduleFromForm(formSchedule.kind === 'payment-plan'
             ? { ...formSchedule, installments: formSchedule.installments.map(({ scannedDate: _scannedDate, ...row }) => row) }
             : formSchedule, formValues.nextPaymentDue) } : {}),
-        nextPaymentDue: formValues.nextPaymentDue || null
+        nextPaymentDue: editingDebt && formValues.nextPaymentDue === displayedNextDueRef.current
+          ? editingDebt.nextPaymentDue ?? null : formValues.nextPaymentDue || null
       })
       persistDebt(debt)
     } catch (error) {
