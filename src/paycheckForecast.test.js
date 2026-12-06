@@ -11,6 +11,7 @@ const account = {
   type: 'Checking',
   openingBalance: 1000,
   openingDate: '2026-04-01',
+  isMain: true,
   archived: false
 }
 
@@ -380,6 +381,23 @@ test('debt plans forecast without visiting Debt, and a linked installment is ded
   assert.equal(bills[0].frequency, 'one-time')
 })
 
+test('a future scheduled debt transaction represents its bill once in forecasts', () => {
+  const debt = {
+    id: 7, name: 'Plan', currentBalance: 40, minimumPayment: 40, accountId: 1,
+    billId: 9, paymentHistory: [{ transactionId: 1, status: 'scheduled', installmentNumber: 1, scheduledDueDate: '2026-04-09' }],
+    paymentSchedule: createPaymentPlan([{ dueDate: '2026-04-09', amount: 40 }])
+  }
+  const bills = [{ ...bill(9, 40, '2026-04-09'), name: 'Plan', debtId: 7, debtManaged: true }]
+  const transaction = { id: 1, accountId: 1, name: 'Renamed', amount: -40, date: '2026-04-09',
+    cleared: false, debtPaymentStatus: 'scheduled', linkedDebtId: 7, linkedBillOccurrenceId: 'bill:9:2026-04-09' }
+  const options = { accounts: [account], debts: [debt], bills, incomes: [],
+    today: '2026-04-08', forecastEndDate: '2026-04-10' }
+  const before = calculatePaycheckForecast({ ...options, transactions: [] })
+  const after = calculatePaycheckForecast({ ...options, transactions: [transaction] })
+  assert.equal(after.projectedRemainingFunds, before.projectedRemainingFunds)
+  assert.equal(after.projectedRemainingFunds, 960)
+})
+
 test('unsynchronized debt history and pending plan rows remain reconciled without altering saved schedules', () => {
   const debt = {
     id: 7, billId: 9, name: 'Plan', currentBalance: 60, minimumPayment: 40, accountId: 1,
@@ -494,13 +512,9 @@ test('pay-period forecast covers Nov 19 through Dec 2 and reconciles activity ex
     [forecast.startDate, forecast.endDate, forecast.nextPayday],
     ['2026-11-19', '2026-12-02', '2026-12-03']
   )
-  assert.equal(forecast.openingFunds, 900)
-  assert.equal(forecast.startingPaycheck, 1500)
-  assert.equal(forecast.startingFunds, 2400)
-  assert.equal(forecast.additionalIncome, 115)
-  assert.equal(forecast.outgoingTransactions, 255)
-  assert.equal(forecast.scheduledBills, 100)
-  assert.equal(forecast.projectedRemainingFunds, 2160)
+  assert.equal(forecast.periodIncoming, 1615)
+  assert.equal(forecast.pendingOutgoing, 170)
+  assert.equal(forecast.projectedRemainingFunds, 2260)
   assert.equal(forecast.activity.some(item => item.date === '2026-12-03'), false)
 
   const cleared = calculatePayPeriodForecast({
@@ -518,8 +532,8 @@ test('pay-period forecast covers Nov 19 through Dec 2 and reconciles activity ex
       amount: -10, date: '2026-11-18', cleared: false
     }]
   })
-  assert.equal(backdated.openingFunds, 890)
-  assert.equal(backdated.projectedRemainingFunds, 2150)
+  assert.equal(backdated.projectedRemainingFunds, 2250)
+  assert.ok(backdated.activity.some(item => item.name === 'Added backdated expense'))
 
   const edited = calculatePayPeriodForecast({
     ...options,
@@ -527,13 +541,13 @@ test('pay-period forecast covers Nov 19 through Dec 2 and reconciles activity ex
       transaction.id === 6 ? { ...transaction, amount: -20 } : transaction
     )
   })
-  assert.equal(edited.projectedRemainingFunds, 2170)
+  assert.equal(edited.projectedRemainingFunds, 2270)
 
   const deleted = calculatePayPeriodForecast({
     ...options,
     transactions: transactions.filter(transaction => transaction.id !== 6)
   })
-  assert.equal(deleted.projectedRemainingFunds, 2190)
+  assert.equal(deleted.projectedRemainingFunds, 2290)
 
   const paidBill = calculatePayPeriodForecast({
     ...options,
@@ -542,9 +556,9 @@ test('pay-period forecast covers Nov 19 through Dec 2 and reconciles activity ex
       cleared: false, linkedBillOccurrenceId: 'bill:1:2026-11-26'
     }]
   })
-  assert.equal(paidBill.outgoingTransactions, 325)
-  assert.equal(paidBill.scheduledBills, 30)
-  assert.equal(paidBill.projectedRemainingFunds, forecast.projectedRemainingFunds)
+  assert.equal(paidBill.pendingOutgoing, 240)
+  assert.equal(paidBill.projectedRemainingFunds, 2190)
+  assert.equal(paidBill.activity.filter(item => item.name === 'Bill 1').length, 1)
 
   const skippedBill = calculatePayPeriodForecast({
     ...options,
@@ -552,8 +566,64 @@ test('pay-period forecast covers Nov 19 through Dec 2 and reconciles activity ex
       ? { ...item, paymentHistory: [{ dueDate: '2026-11-26', skipped: true }] }
       : item)
   })
-  assert.equal(skippedBill.scheduledBills, 30)
-  assert.equal(skippedBill.projectedRemainingFunds, 2230)
+  assert.equal(skippedBill.projectedRemainingFunds, forecast.projectedRemainingFunds)
+})
+
+test('main-account projection uses register dates, includes overdue pending entries and excludes payday', () => {
+  const accounts = [
+    { ...account, openingBalance: 200, openingDate: '2026-01-01' },
+    { ...account, id: 2, isMain: false, openingBalance: 5000 }
+  ]
+  const transactions = [
+    { id: 1, accountId: 1, name: 'Paycheck', amount: 1000, date: '2026-12-03', cleared: true, category: 'Paycheck' },
+    { id: 2, accountId: 1, name: 'Cleared bills', amount: -1300, date: '2026-12-04', cleared: true },
+    { id: 3, accountId: 1, name: 'Overdue debt', amount: -35.04, date: '2026-12-02', cleared: false, linkedBillOccurrenceId: 'bill:9:2026-12-08' },
+    { id: 4, accountId: 1, name: 'Last day', amount: -20, date: '2026-12-09', cleared: false },
+    { id: 5, accountId: 1, name: 'Pending income', amount: 40, date: '2026-12-08', cleared: false },
+    { id: 6, accountId: 1, name: 'Pending expense', amount: -40, date: '2026-12-08', cleared: false },
+    { id: 7, accountId: 1, name: 'Next paycheck', amount: 1000, date: '2026-12-10', cleared: false, category: 'Paycheck' },
+    { id: 8, accountId: 1, name: 'Payday cleared', amount: -10, date: '2026-12-10', cleared: true },
+    { id: 9, accountId: 1, name: 'Before reference', amount: -999, date: '2025-12-31', cleared: false },
+    { id: 10, accountId: 2, name: 'Other account', amount: -700, date: '2026-12-08', cleared: false }
+  ]
+  const options = {
+    accounts, transactions, today: '2026-12-06',
+    incomes: [{ ...income(1, 1000, '2026-12-10', 'weekly'), category: 'Paycheck' }],
+    bills: [bill(9, 389.99, '2026-12-08')]
+  }
+  const before = JSON.stringify(options)
+  const result = calculatePayPeriodForecast(options)
+  assert.deepEqual([result.startDate, result.endDate, result.nextPayday], ['2026-12-03', '2026-12-09', '2026-12-10'])
+  assert.equal(result.projectedRemainingFunds, -155.04)
+  assert.equal(result.periodIncoming, 1040)
+  assert.equal(result.pendingOutgoing, 95.04)
+  assert.ok(result.activity.some(item => item.name === 'Overdue debt' && !item.cleared))
+  assert.ok(result.activity.some(item => item.name === 'Cleared bills' && item.cleared))
+  assert.ok(!result.activity.some(item => ['Next paycheck', 'Payday cleared', 'Before reference', 'Other account'].includes(item.name)))
+  assert.equal(result.activity.filter(item => item.name === 'Overdue debt').length, 1)
+  assert.equal(JSON.stringify(options), before)
+  const moved = calculatePayPeriodForecast({
+    ...options,
+    transactions: transactions.map(item => item.id === 3 ? { ...item, date: '2026-12-10' } : item)
+  })
+  assert.equal(moved.projectedRemainingFunds, -120)
+  assert.ok(!moved.activity.some(item => item.name === 'Overdue debt'))
+  const cleared = calculatePayPeriodForecast({
+    ...options,
+    transactions: transactions.map(item => item.id === 3 ? { ...item, cleared: true } : item)
+  })
+  assert.equal(cleared.projectedRemainingFunds, -155.04)
+  assert.equal(cleared.pendingOutgoing, 60)
+})
+
+test('pay-period forecast requires an active Main Account', () => {
+  const forecast = calculatePayPeriodForecast({
+    accounts: [{ ...account, isMain: false }],
+    incomes: [{ ...income(1, 1000, '2026-12-10', 'weekly'), category: 'Paycheck' }],
+    today: '2026-12-06'
+  })
+  assert.equal(forecast.hasPayPeriod, false)
+  assert.match(forecast.message, /Main Account/)
 })
 
 test('recurring paycheck schedules infer weekly and semimonthly periods without payday settings', () => {
@@ -598,7 +668,7 @@ test('non-Paycheck income does not establish a payday and unclear dates show a m
   assert.match(forecast.message, /Paycheck-category transaction history or a recurring Paycheck income schedule/)
 })
 
-test('monthly paycheck schedules derive calendar periods and transfers do not change household totals', () => {
+test('monthly paycheck schedules derive calendar periods and main-account transfers affect its balance', () => {
   const monthly = calculatePayPeriodForecast({
     accounts: [account],
     transactions: [],
@@ -616,7 +686,7 @@ test('monthly paycheck schedules derive calendar periods and transfers do not ch
   const forecast = calculatePayPeriodForecast({
     accounts: [
       { ...account, openingBalance: 100 },
-      { ...account, id: 2, name: 'Savings', type: 'Savings', openingBalance: 500 }
+      { ...account, id: 2, name: 'Savings', type: 'Savings', openingBalance: 500, isMain: false }
     ],
     transactions: [
       { id: 1, accountId: 1, amount: 1000, date: '2026-11-19', category: 'Paycheck' },
@@ -626,8 +696,7 @@ test('monthly paycheck schedules derive calendar periods and transfers do not ch
     ],
     today: '2026-11-25'
   })
-  assert.equal(forecast.startingFunds, 1600)
-  assert.equal(forecast.additionalIncome, 0)
-  assert.equal(forecast.outgoingTransactions, 0)
-  assert.equal(forecast.projectedRemainingFunds, 1600)
+  assert.equal(forecast.periodIncoming, 1000)
+  assert.equal(forecast.pendingOutgoing, 100)
+  assert.equal(forecast.projectedRemainingFunds, 1000)
 })

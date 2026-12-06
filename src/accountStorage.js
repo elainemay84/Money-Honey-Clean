@@ -1,6 +1,7 @@
 export const ACCOUNT_STORAGE_KEY = 'money-honey-account-data'
 export const ACCOUNT_STORAGE_VERSION = 1
 import { getDefaultCategoryForFlow, getScheduleTransactionCategoryFields } from './categoryData.js'
+import { setDebtTransactionCleared } from './debtData.js'
 
 function assertAccountData(data) {
   if (!data || !Array.isArray(data.accounts) || !Array.isArray(data.transactions)) {
@@ -195,6 +196,9 @@ export function setOccurrenceTransactionCleared(transactionId, cleared, storage 
   const data = readAccountDataForMutation(storage)
   const transaction = data.transactions.find(item => item.id === transactionId)
   if (!transaction) throw new Error('The linked account transaction no longer exists.')
+  if (transaction.linkedDebtId != null || transaction.linkedDebtPaymentId != null) {
+    return setDebtTransactionCleared(transactionId, cleared, storage)
+  }
   if (transaction.cleared !== cleared) {
     transaction.cleared = cleared
     saveAccountData(data.accounts, data.transactions, storage)

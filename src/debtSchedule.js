@@ -292,7 +292,7 @@ export function getDebtInstallmentProgress(debt) {
 export function getPaidInstallmentNumbers(debt) {
   const slots = debt.paymentSchedule?.kind === 'payment-plan'
     ? debt.paymentSchedule.installments : getDebtScheduledPayments(debt)
-  return new Set((debt.paymentHistory ?? []).filter(payment => !payment.reversedAt)
+  return new Set((debt.paymentHistory ?? []).filter(payment => !payment.reversedAt && payment.status !== 'scheduled')
     .map(payment => payment.installmentNumber ?? slots.find(item =>
       item.scheduledDate === payment.scheduledDueDate
       || (debt.billId != null && payment.billOccurrenceId === `bill:${debt.billId}:${item.scheduledDate}`)
@@ -301,7 +301,7 @@ export function getPaidInstallmentNumbers(debt) {
 }
 
 export function getNextScheduledDebtPayment(debt) {
-  const paid = new Set((debt.paymentHistory ?? []).filter(payment => !payment.reversedAt).map(payment => payment.scheduledDueDate))
+  const paid = new Set((debt.paymentHistory ?? []).filter(payment => !payment.reversedAt && payment.status !== 'scheduled').map(payment => payment.scheduledDueDate))
   const numbers = debt.paymentSchedule?.totalInstallments != null ? getPaidInstallmentNumbers(debt) : new Set()
   return getDebtScheduledPayments(debt, (debt.paymentHistory?.length ?? 0) + 2)
     .filter(item => !paid.has(item.scheduledDate) && !numbers.has(item.installmentNumber))

@@ -7,6 +7,14 @@ export function auditDebtIntegrity(debts, transactions, bills, today) {
   const results = new Map()
   const add = (debt, type, detail, transactionIds = []) => {
     if (!results.has(debt.id)) results.set(debt.id, { debt, issues: [] })
+    const sameTransactions = issue => transactionIds.length > 0 && issue.transactionIds.length === transactionIds.length
+      && transactionIds.every(id => issue.transactionIds.includes(id))
+    if (results.get(debt.id).issues.some(issue => sameTransactions(issue) && (
+      issue.type === type
+      || (issue.type.startsWith('Possible duplicate installment') && type.startsWith('Possible duplicate installment'))
+      || (['Future installment marked paid', 'Future payment recorded'].includes(issue.type)
+        && ['Future installment marked paid', 'Future payment recorded'].includes(type))
+    ))) return
     results.get(debt.id).issues.push({ type, detail, transactionIds })
   }
   const transactionsById = new Map(transactions.map(transaction => [transaction.id, transaction]))
@@ -19,7 +27,8 @@ export function auditDebtIntegrity(debts, transactions, bills, today) {
       const owner = debts.find(item => item.id === referencedBill.debtId)
       add(debt, 'Bill linked to a different debt', `This debt references bill #${referencedBill.id}, which belongs to ${owner?.name ?? `debt #${referencedBill.debtId}`}. Review the links before making changes.`)
     }
-    const history = (debt.paymentHistory ?? []).filter(payment => !payment.reversedAt)
+    const activeHistory = (debt.paymentHistory ?? []).filter(payment => !payment.reversedAt)
+    const history = activeHistory.filter(payment => payment.status !== 'scheduled')
     const validCount = Number.isInteger(schedule?.totalInstallments) && schedule.totalInstallments >= 1
       && Number.isInteger(schedule.completedInstallments) && schedule.completedInstallments >= 0
       && schedule.completedInstallments <= schedule.totalInstallments
@@ -65,7 +74,10 @@ export function auditDebtIntegrity(debts, transactions, bills, today) {
         }
         for (const row of rows.filter(item => (item.paid || paidNumbers.has(item.installmentNumber)) && item.dueDate > today)) {
           const recorded = history.find(payment => payment.installmentNumber === row.installmentNumber || payment.scheduledDueDate === row.scheduledDate)
-          add(debt, 'Future installment marked paid', `Installment ${row.installmentNumber}, due ${row.dueDate}, ${money(cents(row.amount))}, is marked paid${recorded ? `; recorded payment date ${recorded.date}` : ' on the statement'}. Confirm whether it was paid early.`, recorded?.transactionId != null ? [recorded.transactionId] : [])
+          const transaction = transactionsById.get(recorded?.transactionId)
+          if (!transaction || transaction.cleared || transaction.date <= today) {
+            add(debt, 'Future installment marked paid', `Installment ${row.installmentNumber}, due ${row.dueDate}, ${money(cents(row.amount))}, is marked paid${recorded ? `; recorded payment date ${recorded.date}` : ' on the statement'}. Confirm whether it was paid early.`, recorded?.transactionId != null ? [recorded.transactionId] : [])
+          }
         }
       } else if (history.some(payment => Number.isInteger(payment.installmentNumber) && (payment.installmentNumber < 1 || payment.installmentNumber > schedule.totalInstallments))) {
         add(debt, 'Installment counts differ', `Saved completed ${schedule.completedInstallments}; total ${schedule.totalInstallments}. Review recorded installment numbers.`)
@@ -73,13 +85,16 @@ export function auditDebtIntegrity(debts, transactions, bills, today) {
       if (!rows) {
         for (const row of scheduled.filter(item => paidNumbers.has(item.installmentNumber) && item.dueDate > today)) {
           const recorded = history.find(payment => payment.installmentNumber === row.installmentNumber || payment.scheduledDueDate === row.scheduledDate)
-          add(debt, 'Future installment marked paid', `Installment ${row.installmentNumber}, due ${row.dueDate}, ${money(cents(row.amount))}, has a recorded payment${recorded ? ` dated ${recorded.date}` : ''}. Confirm whether it was paid early.`, recorded?.transactionId != null ? [recorded.transactionId] : [])
+          const transaction = transactionsById.get(recorded?.transactionId)
+          if (!transaction || transaction.cleared || transaction.date <= today) {
+            add(debt, 'Future installment marked paid', `Installment ${row.installmentNumber}, due ${row.dueDate}, ${money(cents(row.amount))}, has a recorded payment${recorded ? ` dated ${recorded.date}` : ''}. Confirm whether it was paid early.`, recorded?.transactionId != null ? [recorded.transactionId] : [])
+          }
         }
       }
     }
 
     const byInstallment = new Map()
-    for (const payment of history) {
+    for (const payment of activeHistory) {
       const transaction = transactionsById.get(payment.transactionId)
       if (transaction && transaction.linkedDebtId != null && transaction.linkedDebtId !== debt.id) {
         const other = debts.find(item => item.id === transaction.linkedDebtId)
@@ -91,7 +106,9 @@ export function auditDebtIntegrity(debts, transactions, bills, today) {
         const other = debts.find(item => item.id === linkedBill.debtId)
         add(debt, 'Payment linked to a different debt', `Payment ${payment.id} in this debt's history refers to ${payment.billOccurrenceId}, a bill for ${other?.name ?? `debt #${linkedBill.debtId}`}.`, transaction ? [transaction.id] : [])
       }
-      if (payment.date > today) {
+      if (payment.status !== 'scheduled' && transaction && !transaction.cleared && transaction.date > today) {
+        add(debt, 'Scheduled payment needs balance review', `Transaction ${transaction.id} is uncleared and dated ${transaction.date}, but its recorded principal ${money(cents(payment.principal))} was already applied. Confirm whether to restore that principal and mark the payment scheduled.`, [transaction.id])
+      } else if (payment.status !== 'scheduled' && payment.date > today) {
         add(debt, 'Future payment recorded', `Payment ${payment.id} is recorded as paid on ${payment.date} for ${money(cents(payment.total))}. Verify the payment date and status.`, transaction ? [transaction.id] : [])
       }
       if (payment.extraPayment) continue

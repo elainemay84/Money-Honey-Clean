@@ -7,13 +7,15 @@ import {
   normalizeTransactionAmount
 } from './accountBalances.js'
 import { startingAccounts, startingTransactions } from './accountDefaults.js'
-import { getMainAccountId, loadAccountData, loadSavedAccountData, saveAccountData, setMainAccount } from './accountStorage.js'
+import { getMainAccountId, loadAccountData, loadSavedAccountData, saveAccountData, setMainAccount, setOccurrenceTransactionCleared } from './accountStorage.js'
 import PageHeader from './PageHeader'
 import ResponsiveText from './ResponsiveText'
 import { BILL_STORAGE_KEY, loadBillData } from './billData.js'
 import {
   deleteTransactionWithDebtAccounting,
+  getAvailableDebtInstallments,
   loadDebts,
+  reconcileDebtPaymentForTransaction,
   setDebtPaymentLinkForTransaction
 } from './debtData.js'
 import {
@@ -87,6 +89,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
       ?? debts.find(debt => debt.paymentHistory.some(payment => payment.transactionId === transaction?.id && !payment.reversedAt))
     return linkedDebt ? String(linkedDebt.id) : ''
   })
+  const [installmentChoice, setInstallmentChoice] = useState('')
   const [categoryConfig] = useState(() => loadCategoryConfig())
   const [category, setCategory] = useState(startEdit ? startEdit.transaction.category ?? '' : getDefaultCategoryForFlow('out', categoryConfig))
   const [categoryType, setCategoryType] = useState(startEdit ? getTransactionCategoryType(startEdit.transaction, categoryConfig) : 'expense')
@@ -180,6 +183,16 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     ...activeDebts,
     ...debts.filter(debt => debt.id === Number(linkedDebtId) && debt.archived)
   ]
+  const selectedDebt = debts.find(debt => String(debt.id) === linkedDebtId)
+  const existingPayment = selectedDebt?.paymentHistory.find(payment => !payment.reversedAt && payment.transactionId === editingTransactionId)
+  const installmentOptions = selectedDebt ? getAvailableDebtInstallments(selectedDebt, editingTransactionId) : []
+  const exactMatches = installmentOptions.filter(row =>
+    row.dueDate === newDate && Math.round(row.amount * 100) === Math.round(Number(newAmount) * 100))
+  const chooseInstallment = Boolean(selectedDebt && (newDate > new Date().toLocaleDateString('en-CA') || existingPayment?.status === 'scheduled')
+    && selectedDebt.paymentSchedule?.totalInstallments != null && !editingTransaction?.linkedBillOccurrenceId)
+  const existingChoice = existingPayment
+    ? existingPayment.installmentNumber != null ? String(existingPayment.installmentNumber) : existingPayment.extraPayment ? 'extra' : ''
+    : ''
 
   function updateAccounts(updater) {
     const nextAccounts = updater(accounts)
@@ -261,9 +274,14 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
   }
 
   function toggleCleared(id) {
-    updateTransactions(current => current.map(item =>
-      item.id === id ? { ...item, cleared: !item.cleared } : item
-    ))
+    const transaction = transactions.find(item => item.id === id)
+    if (!transaction) return
+    try {
+      setOccurrenceTransactionCleared(id, !transaction.cleared)
+      setInputError('')
+    } catch (error) {
+      setInputError(error.message)
+    }
   }
 
   function updateDate(id, date) {
@@ -271,7 +289,15 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     const transaction = transactions.find(item => item.id === id)
     if (!transaction || transaction.date === date) return
     const sequence = nextTransactionSequence.current++
-    updateTransactions(current => moveTransactionToDate(current, id, date, sequence))
+    const updated = moveTransactionToDate(transactions, id, date, sequence)
+    try {
+      saveAccountData(accounts, updated)
+      if (transaction.linkedDebtPaymentId) reconcileDebtPaymentForTransaction(id)
+      setInputError('')
+    } catch (error) {
+      saveAccountData(accounts, transactions)
+      setInputError(error.message)
+    }
   }
 
   function getRememberedCategory(name, flow) {
@@ -299,6 +325,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     const linkedDebt = debts.find(debt => debt.id === transaction.linkedDebtId)
       ?? debts.find(debt => debt.paymentHistory.some(payment => payment.transactionId === transaction.id && !payment.reversedAt))
     setLinkedDebtId(duplicate || !linkedDebt ? '' : String(linkedDebt.id))
+    setInstallmentChoice('')
     setCategory(transaction.category ?? '')
     setCategoryType(getTransactionCategoryType(transaction, categoryConfig))
     setCategoryWasChosen(true)
@@ -402,6 +429,15 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
         throw new Error('Choose an account for the transaction.')
       }
     } catch (error) { setInputError(error.message); return }
+    let paymentChoice = null
+    if (chooseInstallment) {
+      const choice = installmentChoice || existingChoice || (exactMatches.length === 1 ? String(exactMatches[0].installmentNumber) : '')
+      if (!choice) {
+        setInputError('Choose an installment or designate this as an extra payment.')
+        return
+      }
+      paymentChoice = choice === 'extra' ? { extraPayment: true } : { installmentNumber: Number(choice) }
+    }
     setInputError('')
     setCategoryMemoryError('')
 
@@ -416,6 +452,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
       const changedDebtDetails = currentDebtId !== nextDebtId
         || currentTransaction.amount !== normalizeTransactionAmount(amount, kind)
         || currentTransaction.date !== newDate
+        || (paymentChoice != null && installmentChoice !== '' && installmentChoice !== existingChoice)
       if (currentTransaction.cleared && currentTransaction.linkedDebtPaymentId && changedDebtDetails
         && !window.confirm('This cleared debt payment will be corrected in its payment history. Continue?')) {
         return
@@ -448,7 +485,9 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
           setDebtPaymentLinkForTransaction(
             editingTransactionId,
             nextDebtId === '' ? null : Number(nextDebtId),
-            { extraPayment: !currentTransaction.linkedBillOccurrenceId && !currentTransaction.linkedOccurrenceId }
+            paymentChoice ?? (currentDebtId === nextDebtId
+              ? {}
+              : { extraPayment: !currentTransaction.linkedBillOccurrenceId && !currentTransaction.linkedOccurrenceId })
           )
         }
       } catch (error) {
@@ -474,7 +513,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
       savedTransaction = transaction
       if (kind === 'expense' && linkedDebtId !== '') {
         try {
-          setDebtPaymentLinkForTransaction(transaction.id, Number(linkedDebtId), { extraPayment: true })
+          setDebtPaymentLinkForTransaction(transaction.id, Number(linkedDebtId), paymentChoice ?? { extraPayment: true })
         } catch (error) {
           setTransactions(transactions)
           saveAccountData(accounts, transactions)
@@ -1093,6 +1132,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
           setNewDate(todayDate)
           setKind('expense')
           setLinkedDebtId('')
+          setInstallmentChoice('')
           setCategoryType('expense')
           setCategory(getDefaultCategoryForFlow('out', categoryConfig))
           setCategoryWasChosen(false)
@@ -1243,13 +1283,26 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
                     aria-label="Link to Debt"
                     value={linkedDebtId}
                     disabled={Boolean(editingTransaction?.linkedBillOccurrenceId)}
-                    onChange={event => setLinkedDebtId(event.target.value)}
+                    onChange={event => { setLinkedDebtId(event.target.value); setInstallmentChoice('') }}
                     style={field}
                   >
                     <option value="">No debt</option>
                     {debtOptions.map(debt => (
                       <option key={debt.id} value={debt.id}>{debt.name}{debt.archived ? ' (Archived)' : ''}</option>
                     ))}
+                  </select>
+                </label>
+              )}
+              {chooseInstallment && (
+                <label style={{ display: 'grid', gap: 4, color: '#79502A', fontSize: 12 }}>
+                  Apply to
+                  <select aria-label="Debt installment" value={installmentChoice || existingChoice || (exactMatches.length === 1 ? String(exactMatches[0].installmentNumber) : '')}
+                    onChange={event => setInstallmentChoice(event.target.value)} style={field}>
+                    <option value="">Choose an installment or extra payment</option>
+                    {installmentOptions.map(row => <option key={row.installmentNumber} value={row.installmentNumber}>
+                      Installment {row.installmentNumber} · {row.dueDate} · {money(row.amount)}
+                    </option>)}
+                    <option value="extra">Extra payment</option>
                   </select>
                 </label>
               )}

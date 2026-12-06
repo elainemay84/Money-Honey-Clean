@@ -38,14 +38,14 @@ only reads the files, and never writes to them or to app data.
 
 ## Home financial calculations
 
-Available Funds is the signed sum of opening balances plus cleared **and uncleared**
+The daily spending calculation's Available Funds is the signed sum of opening balances plus cleared **and uncleared**
 register transactions dated through today, respecting each account's opening date.
 All active Checking, Savings, Cash and Other accounts (including negative balances)
 are included. Investment accounts, credit limits, credit-card balances, archived accounts, and future
 register entries are not available cash. Registers themselves still show their
 full dated running balances, including future entries.
 
-The forecast runs from today **through payday, inclusive**. Payday settings take
+That calculation's forecast runs from today **through payday, inclusive**. Payday settings take
 precedence; otherwise the next active cash-account income occurrence supplies the
 cutoff. Settings supply dates, never an invented paycheck amount.
 
@@ -68,16 +68,13 @@ Debt schedules reuse their linked bill, or a read-only projection of the existin
 debt schedule when no bill has been saved yet. They are never added as both a debt
 expense and a bill expense. No dashboard calculation writes financial records.
 
-Bills Before Payday includes all non-skipped obligations due today through payday,
-plus older obligations not fully cleared, across all scheduled accounts.
-`Total Due = Cleared + Remaining`, and `Remaining = Paid but Uncleared + Unpaid`.
-Cleared uses fully matching, cleared linked payments; only fully
-cleared occurrences advance the count/progress bar. Mismatched amounts, accounts,
-or payees retain the existing review-required status, but the forecast still
-counts their actual cash movement only once. Pending payments remain in
-Remaining but are not deducted from forecast cash twice. Legacy paid flags without
-a linked account entry do not prove a cash deduction or clearance, so the amount
-remains reserved; no replacement transaction is invented. All summaries use cents.
+Projected Before Next Payday and Bills Before Payday use the Main Account's
+Transactions register through the day before the next paycheck. They use the
+register's opening/reference date and actual transaction dates, including
+overdue uncleared transactions after that reference date. Scheduled bills,
+debts, and income not recorded as transactions are not included. The activity
+shows current-period transactions and earlier uncleared transactions. The Main
+Account must be designated in Accounts.
 
 Account, bill/income, debt, and payday-setting save events update Home immediately.
 Storage events update other tabs; foregrounding and the local date rollover update
@@ -296,9 +293,14 @@ finite schedules, balances, payment status, installment counts, and linked
 transactions. It uses saved statement totals when available; recurring or partial
 schedules cannot always be compared to a full repayment total. Interest, fees,
 early payments and extra payments can explain differences. Review the details
-and make any corrections manually in Debt or Accounts/Bills; the audit does not
-change financial data. Debt records rejected by storage validation are shown
-for review without being changed or discarded; financial operations are paused
+and make any corrections manually in Debt or Accounts/Bills. Future uncleared
+debt transactions remain scheduled without reducing the outstanding balance or
+completed installment count; clearing and unclearing applies or reverses their
+principal. Older payments already applied to the balance are flagged for review,
+and their principal is restored only if you explicitly confirm marking them
+scheduled. The audit otherwise does not change financial data. Debt records
+rejected by storage validation are shown for review without being changed or
+discarded; financial operations are paused
 and a backup can be exported. Existing safety checks may prevent editing
 conflicting links until they are reviewed.
 

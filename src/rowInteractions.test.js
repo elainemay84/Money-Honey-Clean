@@ -49,13 +49,14 @@ const vite = await createServer({
   appType: 'custom',
   logLevel: 'silent'
 })
-const [{ default: Bills }, { default: Accounts }, { default: Debt }, { default: App }, { default: Settings }, { default: PayoffPlanner }] = await Promise.all([
+const [{ default: Bills }, { default: Accounts }, { default: Debt }, { default: App }, { default: Settings }, { default: PayoffPlanner }, { default: DebtIntegrityAudit }] = await Promise.all([
   vite.ssrLoadModule('/src/Bills.jsx'),
   vite.ssrLoadModule('/src/Accounts.jsx'),
   vite.ssrLoadModule('/src/Debt.jsx'),
   vite.ssrLoadModule('/src/App.jsx'),
   vite.ssrLoadModule('/src/Settings.jsx'),
-  vite.ssrLoadModule('/src/PayoffPlanner.jsx')
+  vite.ssrLoadModule('/src/PayoffPlanner.jsx'),
+  vite.ssrLoadModule('/src/DebtIntegrityAudit.jsx')
 ])
 const roots = new Set()
 const rootContainers = new Map()
@@ -672,14 +673,13 @@ test('payment plan history shows statement and linked payments once without chan
   }])
   synchronizeDebtBills()
   createDebtPayment(7, 'history-payment', { total: 20, principal: 20, date: '2027-07-12', accountId: 1 })
+  setOccurrenceTransactionCleared(loadDebts()[0].paymentHistory[0].transactionId, true)
   const debts = loadDebts()
   debts[0].paymentSchedule = createPaymentPlan(debts[0].paymentSchedule.installments.map(row =>
     row.dueDate === '2027-07-14' ? { ...row, paid: true } : row))
   saveDebts(debts)
   synchronizeDebtBills()
   const accounts = readAccountData()
-  accounts.transactions[0].cleared = true
-  browser.localStorage.setItem('money-honey-account-data', JSON.stringify(accounts))
   const savedDebts = loadDebts()
   const savedBills = JSON.parse(browser.localStorage.getItem('money-honey-bills'))
   const container = await render(Debt)
@@ -745,6 +745,7 @@ test('editing a partially paid plan keeps its verified balance, legacy totals, l
   }])
   synchronizeDebtBills()
   createDebtPayment(7, 'verified-payment', { total: 30, principal: 30, date: '2027-02-17', accountId: 1 })
+  setOccurrenceTransactionCleared(loadDebts()[0].paymentHistory[0].transactionId, true)
   const before = loadDebts()[0]
   const accounts = readAccountData()
   const container = await render(Debt)
@@ -1652,7 +1653,7 @@ test('Home pay-period forecast updates live without payday settings or duplicate
   const billDate = shiftDate(today, 1)
   const accounts = [{
     id: 1, name: 'Checking', type: 'Checking', openingBalance: 1000,
-    openingDate: shiftDate(payday, -30)
+    openingDate: shiftDate(payday, -30), isMain: true
   }]
   const transactions = [
     { id: 1, accountId: 1, name: 'Before payday', amount: -100, date: shiftDate(payday, -1), cleared: true },
@@ -1680,15 +1681,19 @@ test('Home pay-period forecast updates live without payday settings or duplicate
   const amountFor = label => [...summary.querySelectorAll('span')].find(item =>
     item.textContent === label
   )?.nextElementSibling?.textContent
-  const projected = () => forecast.querySelector('h2').textContent
+  const projected = () => {
+    const value = forecast.querySelector('h2').textContent
+    assert.equal(amountFor('Pay-period remaining'), value)
+    return value
+  }
   assert.ok(forecast.textContent.includes(`${displayDate(payday)} – ${displayDate(shiftDate(nextPayday, -1))}`))
-  assert.equal(amountFor('Pay-period opening funds'), '$900.00')
-  assert.equal(amountFor('Starting paycheck'), '$1,000.00')
-  assert.equal(amountFor('Total additional income'), '$50.00')
-  assert.equal(amountFor('Total outgoing transactions'), '-$90.00')
-  assert.equal(amountFor('Scheduled unpaid Bills and debt payments'), '-$80.00')
-  assert.equal(amountFor('Projected money remaining'), '$1,780.00')
-  assert.equal(projected(), '$1,780.00')
+  assert.equal(amountFor('Pay-period incoming'), '$1,050.00')
+  assert.equal(amountFor('Pay-period pending (uncleared)'), '-$50.00')
+  assert.equal(amountFor('Pay-period remaining'), '$1,860.00')
+  assert.equal(projected(), '$1,860.00')
+  assert.equal(summary.querySelector('details').open, false)
+  assert.match(summary.querySelector('details').textContent, /Uncleared expense · Uncleared/)
+  assert.doesNotMatch(summary.textContent, /Scheduled unpaid Bills|Pay-period opening funds|Utility/)
   assert.equal(summary.querySelector('button'), null)
   assert.equal(container.textContent.includes('Payday settings'), false)
   assert.equal(browser.localStorage.getItem('money-honey-account-data'), financialDataBefore)
@@ -1697,15 +1702,19 @@ test('Home pay-period forecast updates live without payday settings or duplicate
     id: 8, accountId: 1, name: 'Backdated expense', amount: -10,
     date: shiftDate(payday, 2), cleared: false
   }]))
-  assert.equal(projected(), '$1,770.00')
+  assert.equal(projected(), '$1,850.00')
   await act(async () => setOccurrenceTransactionCleared(4, true))
-  assert.equal(projected(), '$1,770.00')
+  assert.equal(projected(), '$1,850.00')
   await act(async () => setOccurrenceTransactionCleared(4, false))
-  assert.equal(projected(), '$1,770.00')
+  assert.equal(projected(), '$1,850.00')
   await act(async () => updateOccurrenceTransaction(8, { amount: -15 }))
-  assert.equal(projected(), '$1,765.00')
+  assert.equal(projected(), '$1,845.00')
+  await act(async () => updateOccurrenceTransaction(8, { date: nextPayday }))
+  assert.equal(projected(), '$1,860.00')
+  await act(async () => updateOccurrenceTransaction(8, { date: shiftDate(payday, 2) }))
+  assert.equal(projected(), '$1,845.00')
   await act(async () => saveAccountData(accounts, transactions))
-  assert.equal(projected(), '$1,780.00')
+  assert.equal(projected(), '$1,860.00')
 
   await act(async () => {
     saveBillData({
@@ -1714,7 +1723,6 @@ test('Home pay-period forecast updates live without payday settings or duplicate
     })
     browser.dispatchEvent(new Event('money-honey-bills-updated'))
   })
-  assert.equal(amountFor('Scheduled unpaid Bills and debt payments'), '$0.00')
   assert.equal(projected(), '$1,860.00')
 
   await act(async () => {
@@ -1726,9 +1734,9 @@ test('Home pay-period forecast updates live without payday settings or duplicate
   await act(async () => {
     billPayment = createOccurrenceTransaction('out', occurrence, today).transaction
   })
-  assert.equal(amountFor('Scheduled unpaid Bills and debt payments'), '$0.00')
-  assert.equal(amountFor('Total outgoing transactions'), '-$170.00')
+  assert.equal(amountFor('Pay-period pending (uncleared)'), '-$130.00')
   assert.equal(projected(), '$1,780.00')
+  assert.equal((summary.querySelector('details').textContent.match(/Utility/g) ?? []).length, 1)
   await act(async () => setOccurrenceTransactionCleared(billPayment.id, true))
   assert.equal(projected(), '$1,780.00')
   await act(async () => setOccurrenceTransactionCleared(billPayment.id, false))
@@ -3186,7 +3194,7 @@ test('account uncleared net reconciles future and pre-opening register entries i
   ]
   const transactions = [
     { id: 1, sequence: 1, accountId: 1, name: 'Earlier', amount: -30, date: '2026-11-01', cleared: false },
-    { id: 2, sequence: 2, accountId: 1, name: 'Linked bill', amount: -100, date: '2026-12-10', cleared: false, linkedBillOccurrenceId: 'bill:99:2026-12-10', linkedDebtId: 99 },
+    { id: 2, sequence: 2, accountId: 1, name: 'Linked bill', amount: -100, date: '2026-12-10', cleared: false, linkedBillOccurrenceId: 'bill:99:2026-12-10' },
     { id: 3, sequence: 3, accountId: 1, name: 'Future deposit', amount: 40, date: '2027-01-10', cleared: false },
     { id: 4, sequence: 4, accountId: 1, name: 'Cleared deposit', amount: 10, date: '2026-12-11', cleared: true },
     { id: 5, sequence: 5, accountId: 1, name: 'Cleared expense', amount: -5, date: '2026-12-12', cleared: true },
@@ -3464,6 +3472,90 @@ test('regular transaction can link, edit, and delete an extra debt payment witho
   assert.equal(debt.currentBalance, 1000)
   assert.deepEqual(debt.paymentHistory, [])
   assert.equal(readAccountData().transactions.length, 0)
+})
+
+test('future debt transactions select installments, remain visible, and clear and unclear without changing the plan', async () => {
+  const schedule = createPaymentPlan([
+    { dueDate: '2098-01-01', amount: 25 }, { dueDate: '2098-02-01', amount: 35 }
+  ])
+  saveDebts([{ id: 77, name: 'Budget plan', type: 'Other', startingBalance: 60, currentBalance: 60,
+    interestRate: 0, accountId: 1, paymentHistory: [], paymentSchedule: schedule }])
+  synchronizeDebtBills()
+  const container = await render(Accounts)
+  await click(buttonContaining(container, 'Checking'))
+  await click(button(container, 'Add transaction'))
+  let dialog = container.querySelector('[role="dialog"]')
+  await changeValue(dialog.querySelector('[aria-label="Payee or description"]'), 'Future installment')
+  await changeValue(dialog.querySelector('[aria-label="Amount"]'), '25')
+  await changeValue(dialog.querySelector('[aria-label="Transaction date"]'), '2098-01-01')
+  await changeValue(dialog.querySelector('[aria-label="Link to Debt"]'), '77')
+  assert.equal(dialog.querySelector('[aria-label="Debt installment"]').value, '1')
+  await submit(dialog.querySelector('form'))
+  const transaction = readAccountData().transactions.find(item => item.name === 'Future installment')
+  assert.ok(container.querySelector(`[data-transaction-id="${transaction.id}"]`))
+  assert.equal(loadDebts()[0].currentBalance, 60)
+  assert.equal(getDebtInstallmentProgress(loadDebts()[0]).completed, 0)
+  const debtView = await render(Debt)
+  await click(debtView.querySelector('[aria-label="Debt row: Budget plan"]'))
+  assert.match(debtView.querySelector('[aria-label="Payment History"]').textContent, /Scheduled/)
+  let row = container.querySelector(`[data-transaction-id="${transaction.id}"]`)
+  await click(button(row, 'Mark cleared'))
+  assert.equal(loadDebts()[0].currentBalance, 35)
+  assert.equal(getDebtInstallmentProgress(loadDebts()[0]).completed, 1)
+  row = container.querySelector(`[data-transaction-id="${transaction.id}"]`)
+  await click(button(row, 'Mark pending'))
+  assert.equal(loadDebts()[0].currentBalance, 60)
+  assert.equal(getDebtInstallmentProgress(loadDebts()[0]).completed, 0)
+  await click(container.querySelector(`[data-transaction-id="${transaction.id}"]`))
+  dialog = container.querySelector('[role="dialog"]')
+  await changeValue(dialog.querySelector('[aria-label="Transaction date"]'), '2098-03-01')
+  await submit(dialog.querySelector('form'))
+  const payment = loadDebts()[0].paymentHistory[0]
+  assert.equal(payment.installmentNumber, 1)
+  assert.equal(payment.scheduledDueDate, '2098-01-01')
+  assert.equal(payment.date, '2098-03-01')
+  assert.deepEqual(loadDebts()[0].paymentSchedule, schedule)
+  await changeValue(container.querySelector('[aria-label="Date for Future installment"]'), '2098-03-05')
+  assert.equal(loadDebts()[0].paymentHistory[0].date, '2098-03-05')
+  assert.equal(loadDebts()[0].paymentHistory[0].scheduledDueDate, '2098-01-01')
+
+  await click(button(container, 'Add transaction'))
+  dialog = container.querySelector('[role="dialog"]')
+  await changeValue(dialog.querySelector('[aria-label="Payee or description"]'), 'Future extra')
+  await changeValue(dialog.querySelector('[aria-label="Amount"]'), '10')
+  await changeValue(dialog.querySelector('[aria-label="Transaction date"]'), '2098-03-02')
+  await changeValue(dialog.querySelector('[aria-label="Link to Debt"]'), '77')
+  await submit(dialog.querySelector('form'))
+  assert.match(dialog.textContent, /Choose an installment or designate this as an extra payment/)
+  await changeValue(dialog.querySelector('[aria-label="Debt installment"]'), 'extra')
+  await submit(dialog.querySelector('form'))
+  assert.equal(loadDebts()[0].paymentHistory.at(-1).extraPayment, true)
+  assert.equal(loadDebts()[0].currentBalance, 60)
+})
+
+test('legacy scheduled payment balance review requires confirmation', async () => {
+  saveDebts([{ id: 77, name: 'Legacy plan', type: 'Other', startingBalance: 60, currentBalance: 35,
+    interestRate: 0, accountId: 1, paymentSchedule: createPaymentPlan([
+      { dueDate: '2098-01-01', amount: 25 }, { dueDate: '2098-02-01', amount: 35 }
+    ]), paymentHistory: [{ id: 'legacy', transactionId: 9, date: '2098-01-01', total: 25,
+      principal: 25, installmentNumber: 1, scheduledDueDate: '2098-01-01' }] }])
+  const accountData = readAccountData()
+  accountData.transactions.push({ id: 9, accountId: 1, name: 'Legacy payment', amount: -25,
+    date: '2098-01-01', cleared: false, linkedDebtId: 77, linkedDebtPaymentId: 'legacy' })
+  saveAccountData(accountData.accounts, accountData.transactions)
+  const Audit = () => React.createElement(DebtIntegrityAudit, {
+    debts: loadDebts(), transactions: readAccountData().transactions, bills: [],
+    today: '2097-01-01', onBack: () => {}, onReviewDebt: () => {}, onReviewTransaction: () => {}
+  })
+  const container = await render(Audit)
+  assert.ok(container.querySelector('.debt-audit-card'))
+  browser.confirm = () => false
+  await click(button(container, 'Mark scheduled'))
+  assert.equal(loadDebts()[0].currentBalance, 35)
+  browser.confirm = () => true
+  await click(button(container, 'Mark scheduled'))
+  assert.equal(loadDebts()[0].currentBalance, 60)
+  assert.equal(loadDebts()[0].paymentHistory[0].status, 'scheduled')
 })
 
 test('decimal keypads preserve signed balances and expense amounts without rounding', async () => {
