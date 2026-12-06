@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import FinancialInput from './FinancialInput'
 import { parseFinancialAmount } from './financialAmounts.js'
+import { isFinancialDraft, withFinancialTransaction } from './financialTransaction.js'
 import ResponsiveText from './ResponsiveText'
 import StatementAutofill from './StatementAutofill'
 import {
@@ -266,6 +267,7 @@ export default function Bills({ statementExtractor } = {}) {
   )).getUTCDate()
   const firstWeekday = selectedMonth.getUTCDay()
   const currentMonthRef = useRef(null)
+  const [editedScheduleSnapshot, setEditedScheduleSnapshot] = useState(null)
 
   useEffect(() => {
     currentMonthRef.current?.scrollIntoView?.({ block: 'start' })
@@ -289,13 +291,6 @@ export default function Bills({ statementExtractor } = {}) {
       document.removeEventListener('visibilitychange', refreshToday)
     }
   }, [])
-
-  function persistData(nextBills = bills, nextIncomes = incomes) {
-    saveBillData({ bills: nextBills, incomes: nextIncomes })
-    setBills(nextBills)
-    setIncomes(nextIncomes)
-    window.dispatchEvent(new Event('money-honey-bills-updated'))
-  }
 
   useEffect(() => {
     const refreshAccountData = () => setAccountData(loadSavedAccountData())
@@ -332,28 +327,44 @@ export default function Bills({ statementExtractor } = {}) {
     }
   }, [])
 
-  function updateBills(nextBills) {
-    persistData(nextBills, incomes)
+  function updateBills(nextBills, storage = localStorage) {
+    saveBillData({ bills: nextBills }, storage)
+    if (!isFinancialDraft(storage)) {
+      setBills(nextBills)
+      window.dispatchEvent(new Event('money-honey-bills-updated'))
+    }
   }
 
-  function updateIncomes(nextIncomes) {
-    persistData(bills, nextIncomes)
+  function updateIncomes(nextIncomes, storage = localStorage) {
+    saveBillData({ incomes: nextIncomes }, storage)
+    if (!isFinancialDraft(storage)) {
+      setIncomes(nextIncomes)
+      window.dispatchEvent(new Event('money-honey-bills-updated'))
+    }
   }
 
-  function persistDebtBillLink(billId, debtId) {
-    const linkedElsewhere = debts.find(debt =>
+  function persistDebtBillLink(billId, debtId, storage = localStorage) {
+    const savedDebts = loadDebts(storage)
+    if (debtId != null && !savedDebts.some(debt => debt.id === debtId && !debt.archived)) {
+      throw new Error('The selected debt is unavailable or archived.')
+    }
+    const savedBill = loadBillData([], storage).bills.find(bill => bill.id === billId)
+    if (savedDebts.some(debt => debt.billId === billId && debt.id !== savedBill?.debtId)) {
+      throw new Error('This bill is referenced by a different debt. Review the links before saving.')
+    }
+    const linkedElsewhere = savedDebts.find(debt =>
       debt.id === debtId && debt.billId != null && debt.billId !== billId
     )
     if (linkedElsewhere) {
       throw new Error('This debt is already linked to another bill schedule.')
     }
-    const nextDebts = debts.map(debt => {
+    const nextDebts = savedDebts.map(debt => {
       if (debt.id === debtId) return { ...debt, billId }
       if (debt.billId === billId) return { ...debt, billId: null }
       return debt
     })
-    setDebts(nextDebts)
-    saveDebts(nextDebts)
+    saveDebts(nextDebts, storage)
+    if (!isFinancialDraft(storage)) setDebts(nextDebts)
   }
 
   function openNewBill() {
@@ -381,6 +392,7 @@ export default function Bills({ statementExtractor } = {}) {
     const savedBill = flow === 'out'
       ? bills.find(item => item.id === bill.id) ?? bill
       : incomes.find(item => item.id === bill.id) ?? bill
+    setEditedScheduleSnapshot(JSON.stringify(savedBill))
     setEditingBillId(savedBill.id)
     setEditingScope('schedule')
     setEditingOccurrenceDate(null)
@@ -405,6 +417,7 @@ export default function Bills({ statementExtractor } = {}) {
     const savedSchedule = flow === 'out'
       ? bills.find(item => item.id === occurrence.id) ?? occurrence
       : incomes.find(item => item.id === occurrence.id) ?? occurrence
+    setEditedScheduleSnapshot(JSON.stringify(savedSchedule))
     setEditingBillId(savedSchedule.id)
     setEditingScope('occurrence')
     setEditingOccurrence(occurrence)
@@ -483,7 +496,11 @@ export default function Bills({ statementExtractor } = {}) {
       if (flow === 'out' && !accountOptions.some(account => account.id === occurrence.accountId)) {
         throw new Error('Choose an active account for this payment.')
       }
-      const result = createOccurrenceTransaction(flow, occurrence, actualDate)
+      const result = withFinancialTransaction(localStorage, draft => {
+        const created = createOccurrenceTransaction(flow, occurrence, actualDate, draft)
+        if (created.status !== 'matches') recordOccurrencePayment(occurrence, created.transaction.id, draft)
+        return created
+      })
       if (result.status === 'matches') {
         setTransactionOptions(result.transactions)
         setLinkingOccurrence(occurrence)
@@ -493,7 +510,6 @@ export default function Bills({ statementExtractor } = {}) {
         setIsLinkDialogOpen(true)
         return
       }
-      recordOccurrencePayment(occurrence, result.transaction.id)
       setAccountData(loadSavedAccountData())
       setSelectedOccurrence(null)
     } catch (error) {
@@ -501,10 +517,15 @@ export default function Bills({ statementExtractor } = {}) {
     }
   }
 
-  function recordOccurrencePayment(occurrence, transactionId) {
+  function recordOccurrencePayment(occurrence, transactionId, storage) {
     const scheduledDate = occurrence.scheduledDate ?? occurrence.dueDate
+    const data = loadBillData([], storage)
     if (flow === 'out') {
-      const bill = bills.find(item => item.id === occurrence.id)
+      const bill = data.bills.find(item => item.id === occurrence.id)
+      const original = bills.find(item => item.id === occurrence.id)
+      if (!bill || JSON.stringify(bill) !== JSON.stringify(original)) {
+        throw new Error('This bill changed. Reopen it before recording a payment.')
+      }
       if (bill?.debtId != null) {
         recordDebtPaymentFromTransaction(bill.debtId, transactionId, {
           date: actualDate,
@@ -514,9 +535,9 @@ export default function Bills({ statementExtractor } = {}) {
           automaticPrincipal: true,
           scheduledDueDate: scheduledDate,
           billOccurrenceId: occurrence.occurrenceId
-        })
+        }, storage)
       }
-      updateBills(bills.map(bill => bill.id === occurrence.id
+      saveBillData({ bills: data.bills.map(bill => bill.id === occurrence.id
         ? (() => {
           const history = bill.paymentHistory ?? []
           if (history.some(entry => entry.transactionId === transactionId)) return bill
@@ -533,12 +554,16 @@ export default function Bills({ statementExtractor } = {}) {
           }
         })()
         : bill
-      ))
+      ) }, storage)
     } else {
-      const income = incomes.find(item => item.id === occurrence.id)
+      const income = data.incomes.find(item => item.id === occurrence.id)
+      const original = incomes.find(item => item.id === occurrence.id)
+      if (!income || JSON.stringify(income) !== JSON.stringify(original)) {
+        throw new Error('This income schedule changed. Reopen it before recording a receipt.')
+      }
       if (income?.paymentHistory?.some(entry => entry.transactionId === transactionId)) return
       const updated = updateIncomeStatus(income, scheduledDate, 'received', new Date().toISOString(), transactionId)
-      updateIncomes(incomes.map(item => item.id === occurrence.id ? updated : item))
+      saveBillData({ incomes: data.incomes.map(item => item.id === occurrence.id ? updated : item) }, storage)
     }
   }
 
@@ -549,27 +574,38 @@ export default function Bills({ statementExtractor } = {}) {
     }
 
     try {
-      const transaction = removeOccurrenceTransaction(flow, occurrence)
-      if (flow === 'out') removeDebtPaymentForTransaction(transaction.id)
-      if (flow === 'out') {
-        updateBills(bills.map(bill => bill.id === occurrence.id
+      withFinancialTransaction(localStorage, draft => {
+        const data = loadBillData([], draft)
+        const current = (flow === 'out' ? data.bills : data.incomes).find(item => item.id === occurrence.id)
+        const original = (flow === 'out' ? bills : incomes).find(item => item.id === occurrence.id)
+        if (!current || JSON.stringify(current) !== JSON.stringify(original)) {
+          throw new Error('This schedule changed. Reopen it before undoing the payment.')
+        }
+        const transaction = removeOccurrenceTransaction(flow, occurrence, draft)
+        if (flow === 'out' && transaction.linkedDebtId != null && transaction.linkedDebtId !== current.debtId) {
+          throw new Error('The transaction links to another debt. Review the links before undoing the payment.')
+        }
+        if (flow === 'out') removeDebtPaymentForTransaction(transaction.id, draft)
+        if (flow === 'out') {
+          saveBillData({ bills: data.bills.map(bill => bill.id === occurrence.id
           ? {
             ...bill,
             paymentHistory: (bill.paymentHistory ?? [])
               .filter(entry => entry.transactionId !== transaction.id)
           }
           : bill
-        ))
-      } else {
-        updateIncomes(incomes.map(income => income.id === occurrence.id
+          ) }, draft)
+        } else {
+          saveBillData({ incomes: data.incomes.map(income => income.id === occurrence.id
           ? {
             ...income,
             paymentHistory: (income.paymentHistory ?? [])
               .filter(entry => entry.transactionId !== transaction.id)
           }
           : income
-        ))
-      }
+          ) }, draft)
+        }
+      })
       setAccountData(loadSavedAccountData())
     } catch (error) {
       window.alert(error.message)
@@ -599,10 +635,13 @@ export default function Bills({ statementExtractor } = {}) {
       `Skip ${occurrence.name} scheduled for ${formatDueDate(occurrence.dueDate)} (${money(occurrence.amount)})? This is only an internal planning status. It does not change your lender's terms, interest, fees, or payment obligation.`
     )) return
 
-    updateBills(bills.map(item => item.id === bill.id
+    const snapshotWasCurrent = JSON.stringify(bill) === editedScheduleSnapshot
+    const nextBills = bills.map(item => item.id === bill.id
       ? updateBillOccurrenceSkip(item, dueDate, skipped)
       : item
-    ))
+    )
+    updateBills(nextBills)
+    if (snapshotWasCurrent) setEditedScheduleSnapshot(JSON.stringify(nextBills.find(item => item.id === bill.id)))
     setEditingOccurrence(current => current?.occurrenceId === occurrence.occurrenceId
       ? { ...current, skipped }
       : current)
@@ -610,11 +649,13 @@ export default function Bills({ statementExtractor } = {}) {
 
   function updateScheduleManagement(changes) {
     if (editingBillId === null) return
+    const snapshotWasCurrent = JSON.stringify(editingSchedule) === editedScheduleSnapshot
     if (flow === 'out') {
       updateBills(bills.map(bill => bill.id === editingBillId ? { ...bill, ...changes } : bill))
     } else {
       updateIncomeSchedule(editingBillId, changes)
     }
+    if (snapshotWasCurrent) setEditedScheduleSnapshot(JSON.stringify({ ...editingSchedule, ...changes }))
   }
 
   function removeBillSchedule(action) {
@@ -641,6 +682,27 @@ export default function Bills({ statementExtractor } = {}) {
   function saveBill(event) {
     event.preventDefault()
     setFormError('')
+    const cancelled = Symbol('cancelled')
+    try {
+      withFinancialTransaction(localStorage, draft => {
+        if (!saveBillDraft(draft)) throw cancelled
+      })
+      setIsFormOpen(false)
+    } catch (error) {
+      if (error !== cancelled) setFormError(error.message)
+    }
+  }
+
+  function saveBillDraft(storage) {
+    const savedData = loadBillData([], storage)
+    const savedBills = savedData.bills
+    const savedIncomes = savedData.incomes
+    if (editingBillId !== null) {
+      const current = (flow === 'out' ? savedBills : savedIncomes).find(item => item.id === editingBillId)
+      if (!current || JSON.stringify(current) !== editedScheduleSnapshot) {
+        throw new Error('This schedule changed while you were editing it. Reopen it before saving.')
+      }
+    }
     let numericAmount
     try {
       numericAmount = parseFinancialAmount(amount, 'Amount')
@@ -689,14 +751,8 @@ export default function Bills({ statementExtractor } = {}) {
             setFormError('The linked transaction was not changed; cancel or confirm the matching transaction update.')
             return
           }
-          try {
-            updateOccurrenceTransaction(editingLinkedTransactionId, linkedChanges)
-            if ('amount' in linkedChanges || 'date' in linkedChanges) reconcileDebtPaymentForTransaction(editingLinkedTransactionId)
-            setAccountData(loadSavedAccountData())
-          } catch (error) {
-            setFormError(error.message)
-            return
-          }
+          updateOccurrenceTransaction(editingLinkedTransactionId, linkedChanges, storage)
+          if ('amount' in linkedChanges || 'date' in linkedChanges) reconcileDebtPaymentForTransaction(editingLinkedTransactionId, storage)
         }
       }
       const occurrenceChanges = {
@@ -711,25 +767,24 @@ export default function Bills({ statementExtractor } = {}) {
         occurrenceChanges.debtAmountOverride = true
       }
       if (flow === 'out') occurrenceChanges.autopay = autopay
-      const updatedSchedules = (flow === 'out' ? bills : incomes).map(schedule =>
+      const updatedSchedules = (flow === 'out' ? savedBills : savedIncomes).map(schedule =>
         schedule.id === editingBillId
           ? updateScheduleOccurrence(schedule, editingOccurrenceDate, occurrenceChanges)
           : schedule
       )
-      if (flow === 'out') updateBills(updatedSchedules)
-      else updateIncomes(updatedSchedules)
+      if (flow === 'out') updateBills(updatedSchedules, storage)
+      else updateIncomes(updatedSchedules, storage)
       const occurrenceDate = new Date(`${dueDate}T00:00:00Z`)
       if (Number.isFinite(occurrenceDate.getTime())) {
         setSelectedMonth(monthStart(occurrenceDate))
         setSelectedDay(dueDate)
       }
-      setIsFormOpen(false)
-      return
+      return true
     }
 
     if (flow === 'out' && editingScope === 'schedule' && editingBillId !== null) {
-      const currentSchedule = bills.find(item => item.id === editingBillId)
-      const linkedTransactions = accountTransactions.filter(transaction =>
+      const currentSchedule = savedBills.find(item => item.id === editingBillId)
+      const linkedTransactions = (loadSavedAccountData(storage)?.transactions ?? []).filter(transaction =>
         transaction.linkedOccurrenceId?.startsWith(`bill:${editingBillId}:`)
       )
       const linkedChanges = {}
@@ -750,27 +805,16 @@ export default function Bills({ statementExtractor } = {}) {
           setFormError('The schedule was not changed because its linked transactions were not updated.')
           return
         }
-        try {
-          updateOccurrenceTransactions(linkedTransactions.map(transaction => transaction.id), linkedChanges)
-          if ('amount' in linkedChanges) {
-            for (const transaction of linkedTransactions) reconcileDebtPaymentForTransaction(transaction.id)
-          }
-          setAccountData(loadSavedAccountData())
-        } catch (error) {
-          setFormError(error.message)
-          return
+        updateOccurrenceTransactions(linkedTransactions.map(transaction => transaction.id), linkedChanges, storage)
+        if ('amount' in linkedChanges) {
+          for (const transaction of linkedTransactions) reconcileDebtPaymentForTransaction(transaction.id, storage)
         }
       }
     }
 
     if (flow === 'out' && editingBillId !== null) {
-      try {
-        persistDebtBillLink(editingBillId, linkedDebtId === '' ? null : Number(linkedDebtId))
-      } catch (error) {
-        setFormError(error.message)
-        return
-      }
-      updateBills(bills.map(bill => bill.id === editingBillId
+      persistDebtBillLink(editingBillId, linkedDebtId === '' ? null : Number(linkedDebtId), storage)
+      updateBills(savedBills.map(bill => bill.id === editingBillId
         ? withCategory({
           ...bill,
           name: name.trim(),
@@ -784,16 +828,11 @@ export default function Bills({ statementExtractor } = {}) {
           daysOfMonth: frequency === 'twice-monthly' ? selectedDays : []
         }, category)
         : bill
-      ))
+      ), storage)
     } else if (flow === 'out') {
-      const newBillId = createBillId(bills)
-      try {
-        if (linkedDebtId !== '') persistDebtBillLink(newBillId, Number(linkedDebtId))
-      } catch (error) {
-        setFormError(error.message)
-        return
-      }
-      updateBills([...bills, withCategory({
+      const newBillId = createBillId(savedBills)
+      if (linkedDebtId !== '') persistDebtBillLink(newBillId, Number(linkedDebtId), storage)
+      updateBills([...savedBills, withCategory({
         id: newBillId,
         name: name.trim(),
         amount: numericAmount,
@@ -807,7 +846,7 @@ export default function Bills({ statementExtractor } = {}) {
           ? [...new Set(daysOfMonth.map(Number).filter(day => Number.isInteger(day) && day >= 1 && day <= 31))].sort((a, b) => a - b)
           : [],
         paymentHistory: []
-      }, category)])
+      }, category)], storage)
     } else {
       const incomeChanges = {
         name: name.trim(),
@@ -819,33 +858,36 @@ export default function Bills({ statementExtractor } = {}) {
         daysOfMonth: selectedDays
       }
       if (editingBillId !== null) {
-        updateIncomes(incomes.map(income => income.id === editingBillId
+        updateIncomes(savedIncomes.map(income => income.id === editingBillId
           ? withCategory({ ...income, ...incomeChanges }, category)
           : income
-        ))
+        ), storage)
       } else {
-        updateIncomes([...incomes, withCategory({
-          id: createIncomeId(incomes),
+        updateIncomes([...savedIncomes, withCategory({
+          id: createIncomeId(savedIncomes),
           ...incomeChanges,
           active: true,
           archived: false,
           paymentHistory: []
-        }, category)])
+        }, category)], storage)
       }
     }
 
-    setIsFormOpen(false)
+    return true
   }
 
   function linkExistingTransaction(event) {
     event.preventDefault()
     try {
-      const linked = linkExistingOccurrenceTransaction(
-        flow,
-        linkingOccurrence,
-        Number(selectedTransactionId)
-      )
-      recordOccurrencePayment(linkingOccurrence, linked.id)
+      withFinancialTransaction(localStorage, draft => {
+        const linked = linkExistingOccurrenceTransaction(
+          flow,
+          linkingOccurrence,
+          Number(selectedTransactionId),
+          draft
+        )
+        recordOccurrencePayment(linkingOccurrence, linked.id, draft)
+      })
       setAccountData(loadSavedAccountData())
       setIsLinkDialogOpen(false)
     } catch (error) {

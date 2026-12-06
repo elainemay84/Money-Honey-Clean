@@ -2,8 +2,10 @@ export const ACCOUNT_STORAGE_KEY = 'money-honey-account-data'
 export const ACCOUNT_STORAGE_VERSION = 1
 import { getDefaultCategoryForFlow, getScheduleTransactionCategoryFields } from './categoryData.js'
 import { setDebtTransactionCleared } from './debtData.js'
+import { isFinancialDraft } from './financialTransaction.js'
+import { isScheduleDate } from './debtSchedule.js'
 
-function assertAccountData(data) {
+export function assertAccountData(data) {
   if (!data || !Array.isArray(data.accounts) || !Array.isArray(data.transactions)) {
     throw new Error('Saved Money Honey account data is invalid.')
   }
@@ -15,10 +17,23 @@ function assertAccountData(data) {
     if (new Set(records.map(record => record.id)).size !== records.length) {
       throw new Error(`Saved Money Honey ${label} contain duplicate IDs.`)
     }
+    if (data.accounts.some(account =>
+      (account.openingBalance != null && !Number.isFinite(account.openingBalance))
+      || (account.openingDate && !isScheduleDate(account.openingDate)))) {
+      throw new Error('Saved Money Honey accounts contain an invalid balance or date.')
+    }
+    if (data.transactions.some(transaction =>
+      (transaction.amount != null && !Number.isFinite(transaction.amount))
+      || (transaction.date != null && !isScheduleDate(transaction.date))
+      || (transaction.accountId != null && !Number.isInteger(transaction.accountId))
+      || (transaction.cleared != null && typeof transaction.cleared !== 'boolean'))) {
+      throw new Error('Saved Money Honey transactions contain an invalid amount, date, account or clearing status.')
+    }
   }
 }
 
 export function saveAccountData(accounts, transactions, storage = localStorage) {
+  if (storage.getItem(ACCOUNT_STORAGE_KEY) !== null) loadSavedAccountData(storage)
   const data = {
     version: ACCOUNT_STORAGE_VERSION,
     accounts,
@@ -26,7 +41,7 @@ export function saveAccountData(accounts, transactions, storage = localStorage) 
   }
   assertAccountData(data)
   storage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(data))
-  if (typeof window !== 'undefined') {
+  if (typeof window !== 'undefined' && !isFinancialDraft(storage)) {
     window.dispatchEvent(new Event('money-honey-accounts-updated'))
   }
 }

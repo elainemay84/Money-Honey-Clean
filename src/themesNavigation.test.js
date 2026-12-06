@@ -183,7 +183,8 @@ test('duplicate debt IDs are flagged rather than allowing debts to share payment
 
 for (const [key, raw, label] of [
   ['money-honey-account-data', JSON.stringify({ version: 1, accounts: [{ id: 1 }, { id: 1 }], transactions: [] }), 'Account'],
-  ['money-honey-bills', JSON.stringify({ version: 1, bills: [], incomes: { invalid: true } }), 'Bill and income']
+  ['money-honey-bills', JSON.stringify({ version: 1, bills: [], incomes: { invalid: true } }), 'Bill and income'],
+  ['money-honey-pay-schedule', JSON.stringify({ version: 1, schedule: { frequency: 'weekly', nextPayday: '2026-02-30' } }), 'Pay schedule']
 ]) {
   test(`invalid ${label.toLowerCase()} data is shown for review without changing storage`, async () => {
     browser.localStorage.setItem(key, raw)

@@ -313,6 +313,14 @@ conflicting links until they are reviewed.
 Account, transaction, bill and income records with invalid or duplicate IDs are
 rejected rather than overwritten. Invalid saved income data is retained for review;
 it is not replaced with an empty schedule list.
+Financial amounts and dates are checked when the corresponding records load and
+save, and backups are checked again before restoration. Linked debt, transaction
+and bill edits are staged before writing; if a write fails, Money Honey attempts
+to restore the previous values and reports if restoration cannot be verified.
+Editing a stale transaction, debt, or bill schedule requires reopening it before
+saving. Browser storage does not provide an atomic transaction across separate
+keys, so an interruption or a storage failure that also prevents rollback can
+still require restoring a backup.
 
 **Accounting rule (unchanged):** spending, budgets, and reports count recorded
 purchase transactions, not debt records or scheduled bills. Purchase Category is

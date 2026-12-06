@@ -1,5 +1,6 @@
 import { getLinkedOccurrenceTransaction } from './accountStorage.js'
 import { getDefaultCategoryForFlow, getScheduleTransactionCategoryFields } from './categoryData.js'
+import { isScheduleDate } from './debtSchedule.js'
 
 export const BILL_STORAGE_KEY = 'money-honey-bills'
 export const BILL_STORAGE_VERSION = 1
@@ -575,6 +576,14 @@ export function getOutstandingBillOccurrences(bills, startDate, endDate, transac
   )
 }
 
+function assertPaySchedule(data) {
+  if (!data || data.version !== PAY_SCHEDULE_STORAGE_VERSION || !data.schedule
+    || !['weekly', 'biweekly', 'monthly'].includes(data.schedule.frequency)
+    || !isScheduleDate(data.schedule.nextPayday)) {
+    throw new Error('Saved Money Honey pay schedule has an unsupported or invalid format.')
+  }
+}
+
 export function loadPaySchedule(storage = localStorage) {
   const saved = storage.getItem(PAY_SCHEDULE_STORAGE_KEY)
   if (saved === null) return null
@@ -585,25 +594,18 @@ export function loadPaySchedule(storage = localStorage) {
   } catch (error) {
     throw new Error('Saved Money Honey pay schedule could not be read.', { cause: error })
   }
-  if (
-    !data
-    || data.version !== PAY_SCHEDULE_STORAGE_VERSION
-    || !data.schedule
-    || !['weekly', 'biweekly', 'monthly'].includes(data.schedule.frequency)
-    || !/^\d{4}-\d{2}-\d{2}$/.test(data.schedule.nextPayday)
-    || formatUTCDate(new Date(`${data.schedule.nextPayday}T00:00:00Z`)) !== data.schedule.nextPayday
-  ) {
-    throw new Error('Saved Money Honey pay schedule has an unsupported or invalid format.')
-  }
-
+  assertPaySchedule(data)
   return data.schedule
 }
 
 export function savePaySchedule(schedule, storage = localStorage) {
-  storage.setItem(PAY_SCHEDULE_STORAGE_KEY, JSON.stringify({
+  if (storage.getItem(PAY_SCHEDULE_STORAGE_KEY) !== null) loadPaySchedule(storage)
+  const data = {
     version: PAY_SCHEDULE_STORAGE_VERSION,
     schedule
-  }))
+  }
+  assertPaySchedule(data)
+  storage.setItem(PAY_SCHEDULE_STORAGE_KEY, JSON.stringify(data))
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('money-honey-pay-schedule-updated'))
   }
@@ -696,7 +698,7 @@ export function loadBills(defaultBills, storage = localStorage) {
   return loadBillData(defaultBills, storage).bills
 }
 
-function assertBillData(data) {
+export function assertBillData(data) {
   if (!data || data.version !== BILL_STORAGE_VERSION || !Array.isArray(data.bills)
     || (data.incomes !== undefined && !Array.isArray(data.incomes))) {
     throw new Error('Saved Money Honey bills and income schedules have an unsupported or invalid format.')
@@ -708,6 +710,13 @@ function assertBillData(data) {
     }
     if (new Set(records.map(record => record.id)).size !== records.length) {
       throw new Error(`Saved Money Honey ${label} contain duplicate IDs.`)
+    }
+    if (records.some(record => record.amount != null && (!Number.isFinite(record.amount) || record.amount < 0))) {
+      throw new Error(`Saved Money Honey ${label} contain an invalid amount.`)
+    }
+    if (records.some(record => (record.dueDate && !isScheduleDate(record.dueDate))
+      || (record.paymentHistory != null && !Array.isArray(record.paymentHistory)))) {
+      throw new Error(`Saved Money Honey ${label} contain an invalid date or payment history.`)
     }
   }
 }

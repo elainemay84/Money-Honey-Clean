@@ -49,6 +49,19 @@ test('invalid or duplicate account and transaction identities are rejected witho
   assert.equal(storage.getItem('money-honey-account-data'), invalid)
 })
 
+test('invalid saved amounts and dates are not silently replaced during a save', () => {
+  const storage = createStorage()
+  seedAccounts(storage)
+  const before = storage.getItem('money-honey-account-data')
+  assert.throws(() => saveAccountData([{ id: 1, openingBalance: Infinity }], [], storage), /invalid balance or date/)
+  assert.throws(() => saveAccountData([{ id: 1 }], [{ id: 4, amount: 10, date: '2026-02-30' }], storage), /invalid amount, date/)
+  assert.equal(storage.getItem('money-honey-account-data'), before)
+  const invalid = JSON.stringify({ version: 1, accounts: [{ id: 1 }], transactions: [{ id: 4, amount: '10', date: '2026-01-01' }] })
+  storage.setItem('money-honey-account-data', invalid)
+  assert.throws(() => saveAccountData([{ id: 1 }], [], storage), /invalid amount, date/)
+  assert.equal(storage.getItem('money-honey-account-data'), invalid)
+})
+
 const billOccurrence = {
   id: 7,
   occurrenceId: 'bill:7:2026-04-10',

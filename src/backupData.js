@@ -370,6 +370,15 @@ export function restoreBackup(backup, storage = globalThis.localStorage, { expec
     )
   }
 
+  if (!isPlainObject(backup?.data)) throw new BackupImportError('This backup has invalid data; nothing was changed.')
+  for (const key of BACKUP_STORAGE_KEYS) {
+    const value = backup.data[key]
+    if (value !== null && typeof value !== 'string') {
+      throw new BackupImportError(`Backup data for ${key} is invalid; nothing was changed.`)
+    }
+    if (value !== null) sanitizeValue(key, value)
+  }
+
   try {
     for (const key of BACKUP_STORAGE_KEYS) writeValue(storage, key, backup.data[key])
     for (const key of BACKUP_STORAGE_KEYS) {

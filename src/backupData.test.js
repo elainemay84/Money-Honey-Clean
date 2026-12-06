@@ -682,6 +682,18 @@ test('a write failure part-way through rolls every key back', () => {
   assert.deepEqual(Object.fromEntries(values), Object.fromEntries(before))
 })
 
+test('restore revalidates the backup immediately before writing', () => {
+  const { storage, values } = withStorage(existingData)
+  const { backup } = parseBackup(backupText(), storage)
+  const before = Object.fromEntries(values)
+  backup.data[ACCOUNT_STORAGE_KEY] = JSON.stringify({
+    version: 1, accounts: [{ id: 1, name: 'Checking' }],
+    transactions: [{ id: 1, name: 'Expense', amount: -10, date: '2026-02-30' }]
+  })
+  assert.throws(() => restoreBackup(backup, storage), BackupImportError)
+  assert.deepEqual(Object.fromEntries(values), before)
+})
+
 test('a write that does not verify rolls back', () => {
   const { storage, values } = withStorage(existingData)
   const before = Object.fromEntries(values)

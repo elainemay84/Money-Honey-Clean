@@ -1,19 +1,22 @@
 import {
   ACCOUNT_STORAGE_KEY,
   ACCOUNT_STORAGE_VERSION,
+  assertAccountData,
   loadSavedAccountData,
   saveAccountData
 } from './accountStorage.js'
-import { getDebtScheduledPayments, getNextScheduledDebtPayment, getPaidInstallmentNumbers, sortPaymentPlanInstallments, validatePaymentSchedule } from './debtSchedule.js'
+import { getDebtScheduledPayments, getNextScheduledDebtPayment, getPaidInstallmentNumbers, isScheduleDate, sortPaymentPlanInstallments, validatePaymentSchedule } from './debtSchedule.js'
 import {
   createBillId,
   BILL_STORAGE_KEY,
   BILL_STORAGE_VERSION,
+  assertBillData,
   getBillOccurrencesInRange,
   loadBillData,
   saveBillData,
   updateScheduleOccurrence
 } from './billData.js'
+import { isFinancialDraft, withFinancialTransaction } from './financialTransaction.js'
 
 export const DEBT_STORAGE_KEY = 'money-honey-debts'
 export const DEBT_STORAGE_VERSION = 1
@@ -61,6 +64,20 @@ function assertDebts(debts) {
 
 export function validateDebtMetadata(debt) {
   validatePaymentSchedule(debt.paymentSchedule)
+  const paymentIds = new Set()
+  for (const payment of debt.paymentHistory ?? []) {
+    if (!payment || typeof payment !== 'object' || Array.isArray(payment)
+      || ['total', 'principal', 'interest', 'fees'].some(key =>
+        payment[key] != null && (!Number.isFinite(payment[key]) || payment[key] < 0))
+      || (payment.date != null && !isScheduleDate(payment.date))
+      || (payment.scheduledDueDate != null && !isScheduleDate(payment.scheduledDueDate))) {
+      throw new Error('Saved debt payment history contains an invalid amount or date.')
+    }
+    if (payment.id != null) {
+      if (paymentIds.has(payment.id)) throw new Error('Saved debt payment history contains duplicate payment IDs.')
+      paymentIds.add(payment.id)
+    }
+  }
   for (const key of ['purchaseCategory', 'provider', 'merchant']) {
     if (debt[key] != null && typeof debt[key] !== 'string') throw new Error(`Enter a valid ${key}.`)
   }
@@ -216,7 +233,7 @@ function saveDebtData({ debts, assignees }, storage) {
     debts,
     assignees
   }))
-  if (typeof window !== 'undefined') {
+  if (typeof window !== 'undefined' && !isFinancialDraft(storage)) {
     window.dispatchEvent(new Event('money-honey-debts-updated'))
   }
   return { debts, assignees }
@@ -280,8 +297,9 @@ export function isDebtPaidOff(debt) {
 }
 
 function isTransactionLinkedToDebt(transaction, debt) {
-  return transaction.linkedDebtId === debt.id
-    || (debt.paymentHistory ?? []).some(payment => payment.transactionId != null && payment.transactionId === transaction.id)
+  return transaction.linkedDebtId != null
+    ? transaction.linkedDebtId === debt.id
+    : (debt.paymentHistory ?? []).some(payment => !payment.reversedAt && payment.transactionId === transaction.id)
 }
 
 export function getDebtDeletionLinks(debt, transactions = []) {
@@ -294,12 +312,22 @@ export function getDebtDeletionLinks(debt, transactions = []) {
 // Deletes one debt. Linked account transactions are kept and only unlinked, so a later debt that reuses
 // the id cannot inherit them. Debt-managed schedules are removed; user-created bills are kept and unlinked.
 export function deleteDebt(debtId, storage = localStorage) {
+  if (!isFinancialDraft(storage)) {
+    return withFinancialTransaction(storage, draft => deleteDebt(debtId, draft))
+  }
   const debtData = loadDebtData(storage)
   const debts = debtData.debts
   const debt = debts.find(item => item.id === debtId)
   if (!debt) throw new Error('This debt no longer exists.')
 
   const accountData = loadSavedAccountData(storage)
+  if (accountData?.transactions.some(transaction =>
+    (transaction.linkedDebtId != null && transaction.linkedDebtId !== debt.id
+      && debt.paymentHistory.some(payment => !payment.reversedAt && payment.transactionId === transaction.id))
+    || (transaction.linkedDebtId === debt.id && debts.some(item => item.id !== debt.id
+      && item.paymentHistory.some(payment => !payment.reversedAt && payment.transactionId === transaction.id))))) {
+    throw new Error('A transaction is linked to multiple debts. Review the links before deleting this debt.')
+  }
   const linkedTransactions = accountData?.transactions.filter(transaction => isTransactionLinkedToDebt(transaction, debt)) ?? []
   const billData = loadBillData([], storage)
   const { bills } = billData
@@ -363,7 +391,7 @@ export function deleteDebt(debtId, storage = localStorage) {
     throw error
   }
 
-  if (typeof window !== 'undefined') {
+  if (typeof window !== 'undefined' && !isFinancialDraft(storage)) {
     if (linkedTransactions.length) window.dispatchEvent(new Event('money-honey-accounts-updated'))
     if (bills.some(isLinkedBill)) window.dispatchEvent(new Event('money-honey-bills-updated'))
     window.dispatchEvent(new Event('money-honey-debts-updated'))
@@ -760,6 +788,9 @@ export function getDebtForecastBills(bills, debts) {
 }
 
 export function synchronizeDebtBills(storage = localStorage, choices = {}, debtIds = null) {
+  if (!isFinancialDraft(storage)) {
+    return withFinancialTransaction(storage, draft => synchronizeDebtBills(draft, choices, debtIds))
+  }
   const data = loadBillData([], storage)
   let bills = data.bills
   let debts = loadDebts(storage)
@@ -860,10 +891,20 @@ export function synchronizeDebtBills(storage = localStorage, choices = {}, debtI
     }
     throw error
   }
-  if (billsChanged && typeof window !== 'undefined') {
+  if (billsChanged && typeof window !== 'undefined' && !isFinancialDraft(storage)) {
     window.dispatchEvent(new Event('money-honey-bills-updated'))
   }
   return { bills, debts }
+}
+
+export function saveAndSynchronizeDebts(debts, choices = {}, debtIds = null, storage = localStorage, expectedDebts = null) {
+  return withFinancialTransaction(storage, draft => {
+    if (expectedDebts !== null && JSON.stringify(loadDebts(draft)) !== JSON.stringify(expectedDebts)) {
+      throw new Error('Debts changed while saving. Reopen the debt before trying again.')
+    }
+    saveDebts(debts, draft)
+    return synchronizeDebtBills(draft, choices, debtIds)
+  })
 }
 
 function getNextPaymentId(debt) {
@@ -947,9 +988,14 @@ export function reviewLegacyScheduledDebtPayment(transactionId, storage = localS
 }
 
 function commitLinkedTransactionData({ accountData, debts, bills }, storage) {
+  if (!isFinancialDraft(storage)) {
+    return withFinancialTransaction(storage, draft => commitLinkedTransactionData({ accountData, debts, bills }, draft))
+  }
   const debtData = loadDebtData(storage)
   const nextDebts = debts
   assertDebts(nextDebts)
+  assertAccountData(accountData)
+  if (bills) assertBillData({ version: BILL_STORAGE_VERSION, ...bills })
   const nextDebtData = {
     version: DEBT_STORAGE_VERSION,
     debts: nextDebts,
@@ -996,7 +1042,7 @@ function commitLinkedTransactionData({ accountData, debts, bills }, storage) {
     throw error
   }
 
-  if (typeof window !== 'undefined') {
+  if (typeof window !== 'undefined' && !isFinancialDraft(storage)) {
     window.dispatchEvent(new Event('money-honey-accounts-updated'))
     window.dispatchEvent(new Event('money-honey-debts-updated'))
     if (bills) window.dispatchEvent(new Event('money-honey-bills-updated'))
@@ -1132,7 +1178,7 @@ function alignDebtBillOccurrence(occurrenceId, transaction, storage) {
   saveBillData({ bills: data.bills.map(bill => bill.id === Number(id) ? updateScheduleOccurrence(bill, date, {
     name: transaction.name, amount: Math.abs(transaction.amount), accountId: transaction.accountId
   }) : bill) }, storage)
-  if (typeof window !== 'undefined') window.dispatchEvent(new Event('money-honey-bills-updated'))
+  if (typeof window !== 'undefined' && !isFinancialDraft(storage)) window.dispatchEvent(new Event('money-honey-bills-updated'))
 }
 
 export function recordDebtPaymentFromTransaction(
@@ -1141,6 +1187,9 @@ export function recordDebtPaymentFromTransaction(
   details,
   storage = localStorage
 ) {
+  if (!isFinancialDraft(storage)) {
+    return withFinancialTransaction(storage, draft => recordDebtPaymentFromTransaction(debtId, transactionId, details, draft))
+  }
   const debts = loadDebts(storage)
   const debt = debts.find(item => item.id === debtId)
   if (!debt) throw new Error('The linked debt is no longer available.')
@@ -1395,6 +1444,15 @@ export function deleteTransactionWithDebtAccounting(
       || (debt.id === transaction.linkedDebtId && payment.id === transaction.linkedDebtPaymentId)
     ))
     .map(payment => ({ debt, payment })))
+  if (linkedPayments.length > 1) {
+    throw new Error('This transaction has multiple debt payment records. Review them before deleting it.')
+  }
+  if (linkedPayments.some(({ debt, payment }) =>
+    (transaction.linkedDebtId != null && transaction.linkedDebtId !== debt.id)
+    || (transaction.linkedDebtPaymentId != null && transaction.linkedDebtPaymentId !== payment.id)
+    || !Number.isFinite(payment.principal) || payment.principal < 0)) {
+    throw new Error('The debt payment links or principal are invalid. Review them before deleting the transaction.')
+  }
   const billData = loadBillData([], storage)
   const hasBillLink = transaction.linkedBillOccurrenceId != null
     || transaction.linkedOccurrenceType === 'bill'
@@ -1452,6 +1510,9 @@ export function deleteTransactionWithDebtAccounting(
 }
 
 export function createDebtPayment(debtId, paymentId, details, storage = localStorage) {
+  if (!isFinancialDraft(storage)) {
+    return withFinancialTransaction(storage, draft => createDebtPayment(debtId, paymentId, details, draft))
+  }
   const debts = loadDebts(storage)
   const debt = debts.find(item => item.id === debtId)
   if (!debt) throw new Error('The selected debt is no longer available.')
@@ -1538,19 +1599,26 @@ export function createDebtPayment(debtId, paymentId, details, storage = localSto
 }
 
 export function reverseDebtPayment(paymentId, storage = localStorage) {
+  if (!isFinancialDraft(storage)) {
+    return withFinancialTransaction(storage, draft => reverseDebtPayment(paymentId, draft))
+  }
   const debts = loadDebts(storage)
-  const debt = debts.find(item => item.paymentHistory.some(payment =>
-    payment.id === paymentId && !payment.reversedAt
-  ))
-  if (!debt) throw new Error('The debt payment no longer exists.')
-  const payment = debt.paymentHistory.find(item => item.id === paymentId)
+  const matches = debts.flatMap(debt => debt.paymentHistory
+    .filter(payment => payment.id === paymentId && !payment.reversedAt)
+    .map(payment => ({ debt, payment })))
+  if (matches.length !== 1) throw new Error('The debt payment is missing or has an ambiguous reference. Review it before reversing.')
+  const { debt, payment } = matches[0]
   const accountData = loadSavedAccountData(storage)
   if (!accountData) throw new Error('No saved account is available for this payment.')
   const transaction = accountData.transactions.find(item =>
     item.id === payment.transactionId
     && item.linkedDebtPaymentId === paymentId
+    && item.linkedDebtId === debt.id
   )
   if (!transaction) throw new Error('The linked debt payment transaction is unavailable.')
+  if (!Number.isFinite(payment.principal) || payment.principal < 0) {
+    throw new Error('The recorded principal is invalid. Review it before reversing.')
+  }
 
   accountData.transactions = accountData.transactions.filter(item => item.id !== transaction.id)
   debt.paymentHistory = debt.paymentHistory.map(item => item.id === paymentId
@@ -1565,6 +1633,12 @@ export function reverseDebtPayment(paymentId, storage = localStorage) {
 
 export function removeDebtPaymentForTransaction(transactionId, storage = localStorage) {
   const debts = loadDebts(storage)
+  const matches = debts.flatMap(debt => debt.paymentHistory
+    .filter(payment => payment.transactionId === transactionId && !payment.reversedAt))
+  if (matches.length > 1) throw new Error('This transaction has multiple debt payment records. Review them before undoing it.')
+  if (matches.some(payment => !Number.isFinite(payment.principal) || payment.principal < 0)) {
+    throw new Error('The recorded principal is invalid. Review it before undoing the payment.')
+  }
   let changed = false
   const nextDebts = debts.map(debt => {
     const payment = debt.paymentHistory.find(item =>

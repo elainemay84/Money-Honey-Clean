@@ -34,7 +34,7 @@ import {
   loadDebts,
   renameDebtAssignee,
   saveDebts,
-  synchronizeDebtBills,
+  saveAndSynchronizeDebts,
   validateDebt
 } from './debtData.js'
 
@@ -411,8 +411,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
         `A monthly bill named "${match.name}" for ${money(match.amount)} already exists. Link that bill to this debt instead of creating another?`
       ) ? match.id : false
     }
-    saveDebts(nextDebts)
-    const synchronized = synchronizeDebtBills(localStorage, choices, [debtToSave.id])
+    const synchronized = saveAndSynchronizeDebts(nextDebts, choices, [debtToSave.id], localStorage, savedDebts)
     setDebts(synchronized.debts)
     setIsFormOpen(false)
   }

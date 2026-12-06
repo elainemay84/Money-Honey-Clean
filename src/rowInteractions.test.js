@@ -2066,6 +2066,40 @@ test('recurring row offers occurrence or schedule scope and only changes the sel
   assert.equal(saved.bills[0].occurrenceOverrides[0].name, 'One-time change')
 })
 
+test('bill edits preserve another schedule changed while the editor is open after reopening', async () => {
+  seedData({ recurring: true })
+  const saved = JSON.parse(browser.localStorage.getItem('money-honey-bills'))
+  saved.bills.push({ ...saved.bills[0], id: 8, name: 'Other bill', amount: 25 })
+  browser.localStorage.setItem('money-honey-bills', JSON.stringify(saved))
+  let container = await render(Bills)
+  await click(container.querySelector('[aria-label="Bill row: Repeating"]'))
+  const dialog = container.querySelector('[role="dialog"]')
+  const latest = JSON.parse(browser.localStorage.getItem('money-honey-bills'))
+  latest.bills[1].amount = 32
+  latest.bills[1].dueDate = shiftDate(localDate(), 2)
+  browser.localStorage.setItem('money-honey-bills', JSON.stringify(latest))
+  await changeValue(dialog.querySelector('[aria-label="Bill name"]'), 'Edited occurrence')
+  await submit(dialog.querySelector('form'))
+  container = await reload(Bills, container)
+  const reloaded = JSON.parse(browser.localStorage.getItem('money-honey-bills'))
+  assert.deepEqual(reloaded.bills[1], latest.bills[1])
+  assert.equal(reloaded.bills[0].occurrenceOverrides[0].name, 'Edited occurrence')
+})
+
+test('a stale bill editor refuses to overwrite a newer change', async () => {
+  seedData({ recurring: true })
+  const container = await render(Bills)
+  await click(container.querySelector('[aria-label="Bill row: Repeating"]'))
+  const dialog = container.querySelector('[role="dialog"]')
+  const latest = JSON.parse(browser.localStorage.getItem('money-honey-bills'))
+  latest.bills[0].amount = 123
+  browser.localStorage.setItem('money-honey-bills', JSON.stringify(latest))
+  await changeValue(dialog.querySelector('[aria-label="Bill name"]'), 'Unsaved name')
+  await submit(dialog.querySelector('form'))
+  assert.match(dialog.textContent, /changed while you were editing/)
+  assert.deepEqual(JSON.parse(browser.localStorage.getItem('money-honey-bills')), latest)
+})
+
 test('changing a recurring bill date does not rewrite different historical transaction amounts', async () => {
   seedData({ recurring: true })
   const date = localDate()
@@ -2506,6 +2540,49 @@ test('account detail summary preserves all three large balances and the full acc
   assert.equal(summary.querySelectorAll('.account-summary-item').length, 3)
   assert.match(summary.textContent, /Going out/)
   assert.equal(browser.localStorage.getItem('money-honey-account-data'), before)
+})
+
+test('transaction edits retain another transaction changed while the editor is open after reopening', async () => {
+  seedData()
+  const data = readAccountData()
+  data.transactions = [
+    { id: 1, accountId: 1, name: 'First', amount: -10, date: localDate(), cleared: false },
+    { id: 2, accountId: 1, name: 'Second', amount: -20, date: localDate(), cleared: false }
+  ]
+  saveAccountData(data.accounts, data.transactions)
+  let container = await render(Accounts)
+  await click(container.querySelector('[data-account-id="1"]'))
+  await click(container.querySelector('[data-transaction-id="1"]'))
+  const dialog = container.querySelector('[role="dialog"]')
+  const latest = readAccountData()
+  latest.transactions[1].amount = -37
+  latest.transactions[1].date = shiftDate(localDate(), 2)
+  browser.localStorage.setItem('money-honey-account-data', JSON.stringify(latest))
+  await changeValue(dialog.querySelector('[aria-label="Payee or description"]'), 'Edited first')
+  await submit(dialog.querySelector('form'))
+  container = await reload(Accounts, container)
+  const reloaded = readAccountData()
+  assert.equal(reloaded.transactions[0].name, 'Edited first')
+  assert.deepEqual(reloaded.transactions[1], latest.transactions[1])
+})
+
+test('a stale transaction editor refuses to overwrite a newer amount or date', async () => {
+  seedData()
+  const data = readAccountData()
+  data.transactions = [{ id: 1, accountId: 1, name: 'First', amount: -10, date: localDate(), cleared: false }]
+  saveAccountData(data.accounts, data.transactions)
+  const container = await render(Accounts)
+  await click(container.querySelector('[data-account-id="1"]'))
+  await click(container.querySelector('[data-transaction-id="1"]'))
+  const dialog = container.querySelector('[role="dialog"]')
+  const latest = readAccountData()
+  latest.transactions[0].amount = -30
+  latest.transactions[0].date = shiftDate(localDate(), 2)
+  browser.localStorage.setItem('money-honey-account-data', JSON.stringify(latest))
+  await changeValue(dialog.querySelector('[aria-label="Payee or description"]'), 'Unsaved name')
+  await submit(dialog.querySelector('form'))
+  assert.match(dialog.textContent, /changed while you were editing/)
+  assert.deepEqual(readAccountData(), latest)
 })
 
 test('transaction row edits directly; clearing and inline date changes do not open the editor', async () => {

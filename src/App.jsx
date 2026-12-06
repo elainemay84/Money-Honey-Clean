@@ -20,11 +20,13 @@ import PageHeader from './PageHeader'
 import ResponsiveText from './ResponsiveText'
 import {
   BILL_STORAGE_KEY,
+  PAY_SCHEDULE_STORAGE_KEY,
   createDemoBills,
   getTodayDate,
   loadBillData,
   loadBills,
-  loadIncomeSchedules
+  loadIncomeSchedules,
+  loadPaySchedule
 } from './billData.js'
 import { ACCOUNT_STORAGE_KEY, getMainAccountId, loadAccountData, loadSavedAccountData, saveAccountData } from './accountStorage.js'
 import { calculateOverallDebtSummary, getDebtForecastBills, inspectDebtStorage, loadDebts } from './debtData.js'
@@ -1041,7 +1043,8 @@ function inspectFinancialStorage(storage = localStorage) {
   if (debtReport) return debtReport
   for (const [key, label, load] of [
     [ACCOUNT_STORAGE_KEY, 'Account', () => loadSavedAccountData(storage)],
-    [BILL_STORAGE_KEY, 'Bill and income', () => loadBillData([], storage)]
+    [BILL_STORAGE_KEY, 'Bill and income', () => loadBillData([], storage)],
+    [PAY_SCHEDULE_STORAGE_KEY, 'Pay schedule', () => loadPaySchedule(storage)]
   ]) {
     const raw = storage.getItem(key)
     if (raw === null) continue
@@ -1062,11 +1065,13 @@ export default function App() {
     window.addEventListener('money-honey-debts-updated', refresh)
     window.addEventListener('money-honey-accounts-updated', refresh)
     window.addEventListener('money-honey-bills-updated', refresh)
+    window.addEventListener('money-honey-pay-schedule-updated', refresh)
     return () => {
       window.removeEventListener('storage', refresh)
       window.removeEventListener('money-honey-debts-updated', refresh)
       window.removeEventListener('money-honey-accounts-updated', refresh)
       window.removeEventListener('money-honey-bills-updated', refresh)
+      window.removeEventListener('money-honey-pay-schedule-updated', refresh)
     }
   }, [])
   return report ? <DebtStorageReview report={report} onRetry={() => setReport(inspectFinancialStorage())} /> : <MainApp />

@@ -34,6 +34,7 @@ import {
   renameDebtAssignee,
   renameDebtPurchaseCategory,
   saveDebts,
+  saveAndSynchronizeDebts,
   setDebtPaymentLinkForTransaction,
   synchronizeDebtBills,
   getNextDebtPaymentDue,
@@ -942,6 +943,74 @@ test('debt synchronization restores the original bills if saving the debt link f
   assert.deepEqual(keys.map(key => storage.getItem(key)), before)
 })
 
+test('saving a debt and its bill is all-or-nothing on synchronization failure', () => {
+  const storage = createStorage()
+  saveBillData({ bills: [], incomes: [] }, storage)
+  const original = installmentDebt({ billId: null })
+  saveDebts([original], storage)
+  const before = [storage.getItem('money-honey-bills'), storage.getItem(DEBT_STORAGE_KEY)]
+  let fail = true
+  const interrupted = {
+    ...storage,
+    setItem(key, value) {
+      if (key === DEBT_STORAGE_KEY && fail) {
+        fail = false
+        throw new Error('debt write failed')
+      }
+      storage.setItem(key, value)
+    }
+  }
+  assert.throws(() => saveAndSynchronizeDebts([{ ...original, name: 'Updated loan' }], {}, [original.id], interrupted), /debt write failed/)
+  assert.deepEqual([storage.getItem('money-honey-bills'), storage.getItem(DEBT_STORAGE_KEY)], before)
+  assert.deepEqual(loadDebts(storage), [original])
+})
+
+test('reversing a payment rolls back its transaction if the debt write fails', () => {
+  const storage = createStorage()
+  seed(storage)
+  createDebtPayment(7, 'manual:7:rollback', {
+    total: 400, principal: 250, interest: 150, fees: 0, date: '2026-04-15'
+  }, storage)
+  const beforeAccounts = loadSavedAccountData(storage)
+  const beforeDebts = loadDebts(storage)
+  let fail = true
+  const interrupted = {
+    ...storage,
+    setItem(key, value) {
+      if (key === DEBT_STORAGE_KEY && fail) {
+        fail = false
+        throw new Error('debt write failed')
+      }
+      storage.setItem(key, value)
+    }
+  }
+  assert.throws(() => reverseDebtPayment('manual:7:rollback', interrupted), /debt write failed/)
+  assert.deepEqual(loadSavedAccountData(storage), beforeAccounts)
+  assert.deepEqual(loadDebts(storage), beforeDebts)
+})
+
+test('conflicting payment references cannot modify either debt when deleting or reversing', () => {
+  const storage = createStorage()
+  seed(storage)
+  const [first] = loadDebts(storage)
+  const payment = { id: 'shared', transactionId: 12, principal: 10, total: 10, date: '2026-04-15' }
+  const debts = [
+    { ...first, paymentHistory: [payment] },
+    { ...first, id: 8, name: 'Other debt', paymentHistory: [{ ...payment }] }
+  ]
+  saveDebts(debts, storage)
+  saveAccountData(loadSavedAccountData(storage).accounts, [{
+    id: 12, accountId: 1, name: 'Payment', amount: -10, date: '2026-04-15',
+    cleared: true, linkedDebtId: 7, linkedDebtPaymentId: 'shared'
+  }], storage)
+  const before = [storage.getItem('money-honey-account-data'), storage.getItem(DEBT_STORAGE_KEY)]
+  assert.throws(() => deleteTransactionWithDebtAccounting(12, {}, storage), /multiple debt payment records/)
+  assert.throws(() => reverseDebtPayment('shared', storage), /ambiguous reference/)
+  assert.throws(() => removeDebtPaymentForTransaction(12, storage), /multiple debt payment records/)
+  assert.throws(() => deleteDebt(8, storage), /linked to multiple debts/)
+  assert.deepEqual([storage.getItem('money-honey-account-data'), storage.getItem(DEBT_STORAGE_KEY)], before)
+})
+
 test('credit limits calculate available credit independently of historical payoff balances', () => {
   const debt = { type: 'Credit Card', startingBalance: 2000, currentBalance: 1500.25, creditLimit: 5000 }
   const before = structuredClone(debt)
@@ -1648,7 +1717,7 @@ test('debt principal cannot exceed balance and reversing payment restores it', (
   assert.ok(loadDebts(storage)[0].paymentHistory[0].reversedAt)
 })
 
-test('retry after a debt-save interruption reuses the already-created transaction', () => {
+test('a debt-save interruption leaves no partial payment and retry creates it once', () => {
   const storage = createStorage()
   seed(storage)
   let failDebtSave = true
@@ -1670,7 +1739,8 @@ test('retry after a debt-save interruption reuses the already-created transactio
     date: '2026-04-15'
   }
   assert.throws(() => createDebtPayment(7, 'manual:7:retry', details, interruptedStorage))
-  assert.equal(loadSavedAccountData(storage).transactions.length, 1)
+  assert.equal(loadSavedAccountData(storage).transactions.length, 0)
+  assert.equal(loadDebts(storage)[0].currentBalance, 8000)
 
   createDebtPayment(7, 'manual:7:retry', details, storage)
   assert.equal(loadSavedAccountData(storage).transactions.length, 1)

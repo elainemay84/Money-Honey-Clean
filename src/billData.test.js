@@ -70,6 +70,15 @@ test('invalid income data and duplicate schedule identities are retained and rej
   assert.equal(storage.getItem(BILL_STORAGE_KEY), before)
 })
 
+test('invalid pay schedules are rejected without replacing the saved schedule', () => {
+  const values = new Map()
+  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)) }
+  savePaySchedule({ frequency: 'weekly', nextPayday: '2026-01-15' }, storage)
+  const before = storage.getItem('money-honey-pay-schedule')
+  assert.throws(() => savePaySchedule({ frequency: 'weekly', nextPayday: '2026-02-30' }, storage), /invalid format/)
+  assert.equal(storage.getItem('money-honey-pay-schedule'), before)
+})
+
 test('ended bills retain historical payments but are excluded from outstanding forecasts', () => {
   const ended = endBillSchedule(bill({
     paymentHistory: [{ dueDate: '2026-04-01', transactionId: 7 }]
