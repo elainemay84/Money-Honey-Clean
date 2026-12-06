@@ -123,7 +123,7 @@ test('debt audit is read-only and opens the relevant debt and transaction for re
   await click(findNavigationItem(container, 'More'))
   await click(findButton(container, 'Settings'))
   await click(findButton(container, 'Debt Integrity Audit'))
-  assert.match(container.textContent, /Loan.*Outstanding balance differs/s)
+  assert.match(container.textContent, /Loan.*Balance comparison needs review/s)
   assert.match(container.textContent, /Schedule total differs/)
   assert.match(container.textContent, /Future installment marked paid/)
   assert.match(container.textContent, /Payment linked to a different debt/)
@@ -180,6 +180,21 @@ test('duplicate debt IDs are flagged rather than allowing debts to share payment
   assert.match(container.textContent, /Second/)
   assert.equal(browser.localStorage.getItem('money-honey-debts'), raw)
 })
+
+for (const [key, raw, label] of [
+  ['money-honey-account-data', JSON.stringify({ version: 1, accounts: [{ id: 1 }, { id: 1 }], transactions: [] }), 'Account'],
+  ['money-honey-bills', JSON.stringify({ version: 1, bills: [], incomes: { invalid: true } }), 'Bill and income']
+]) {
+  test(`invalid ${label.toLowerCase()} data is shown for review without changing storage`, async () => {
+    browser.localStorage.setItem(key, raw)
+    const container = await renderApp()
+    assert.match(container.textContent, new RegExp(`${label} data needs review`))
+    assert.match(container.textContent, /No records were changed or discarded/)
+    await click(findButton(container, 'Check again'))
+    assert.equal(browser.localStorage.getItem(key), raw)
+    assert.equal(browser.localStorage.length, 1)
+  })
+}
 
 test('opening and reopening Debt does not synchronize or claim a matching bill', async () => {
   saveDebts([{ id: 1, name: 'Provider', type: 'Other', startingBalance: 100, currentBalance: 100,

@@ -19,12 +19,14 @@ import { clearRestoreNotice, hasRestoreNotice } from './backupRestoreNotice.js'
 import PageHeader from './PageHeader'
 import ResponsiveText from './ResponsiveText'
 import {
+  BILL_STORAGE_KEY,
   createDemoBills,
   getTodayDate,
+  loadBillData,
   loadBills,
   loadIncomeSchedules
 } from './billData.js'
-import { getMainAccountId, loadAccountData, loadSavedAccountData, saveAccountData } from './accountStorage.js'
+import { ACCOUNT_STORAGE_KEY, getMainAccountId, loadAccountData, loadSavedAccountData, saveAccountData } from './accountStorage.js'
 import { calculateOverallDebtSummary, getDebtForecastBills, inspectDebtStorage, loadDebts } from './debtData.js'
 import { calculatePaycheckForecast, calculatePayPeriodForecast } from './paycheckForecast.js'
 import { calculateBudgetSnapshot, loadBudgetSettings, loadBudgets } from './budgetData.js'
@@ -1034,16 +1036,38 @@ function MainApp() {
   )
 }
 
+function inspectFinancialStorage(storage = localStorage) {
+  const debtReport = inspectDebtStorage(storage)
+  if (debtReport) return debtReport
+  for (const [key, label, load] of [
+    [ACCOUNT_STORAGE_KEY, 'Account', () => loadSavedAccountData(storage)],
+    [BILL_STORAGE_KEY, 'Bill and income', () => loadBillData([], storage)]
+  ]) {
+    const raw = storage.getItem(key)
+    if (raw === null) continue
+    try {
+      load()
+    } catch (error) {
+      return { label, message: error.message, records: [], raw }
+    }
+  }
+  return null
+}
+
 export default function App() {
-  const [report, setReport] = useState(() => inspectDebtStorage())
+  const [report, setReport] = useState(() => inspectFinancialStorage())
   useEffect(() => {
-    const refresh = () => setReport(inspectDebtStorage())
+    const refresh = () => setReport(inspectFinancialStorage())
     window.addEventListener('storage', refresh)
     window.addEventListener('money-honey-debts-updated', refresh)
+    window.addEventListener('money-honey-accounts-updated', refresh)
+    window.addEventListener('money-honey-bills-updated', refresh)
     return () => {
       window.removeEventListener('storage', refresh)
       window.removeEventListener('money-honey-debts-updated', refresh)
+      window.removeEventListener('money-honey-accounts-updated', refresh)
+      window.removeEventListener('money-honey-bills-updated', refresh)
     }
   }, [])
-  return report ? <DebtStorageReview report={report} onRetry={() => setReport(inspectDebtStorage())} /> : <MainApp />
+  return report ? <DebtStorageReview report={report} onRetry={() => setReport(inspectFinancialStorage())} /> : <MainApp />
 }

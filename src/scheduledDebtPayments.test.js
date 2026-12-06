@@ -92,7 +92,7 @@ test('balance differences remain visible for scheduled payments', () => {
   const debt = loadDebts(store)[0]
   debt.currentBalance = 59
   const result = auditDebtIntegrity([debt], loadSavedAccountData(store).transactions, [], '2097-01-01')
-  assert.deepEqual(result[0].issues.map(issue => issue.type), ['Outstanding balance differs'])
+  assert.deepEqual(result[0].issues.map(issue => issue.type), ['Balance comparison needs review'])
 })
 
 test('a future bill payment stays unpaid until its transaction is cleared', () => {
@@ -175,4 +175,22 @@ test('clearing one scheduled debt does not affect a second debt with the same pr
   assert.equal(loadDebts(store)[0].currentBalance, 35)
   assert.deepEqual(loadDebts(store)[1], otherBefore)
   assert.equal(loadSavedAccountData(store).transactions[1].cleared, false)
+})
+
+test('another transaction cannot claim an installment already reserved by a payment', () => {
+  for (const completed of [false, true]) {
+    const store = seed()
+    const data = loadSavedAccountData(store)
+    data.transactions.push({ id: 2, accountId: 1, name: 'Another payment', amount: -25,
+      date: '2098-01-01', cleared: false })
+    saveAccountData(data.accounts, data.transactions, store)
+    setDebtPaymentLinkForTransaction(1, 1, { installmentNumber: 1 }, store)
+    if (completed) setOccurrenceTransactionCleared(1, true, store)
+    const debts = loadDebts(store)
+    const accounts = loadSavedAccountData(store)
+    assert.throws(() => recordDebtPaymentFromTransaction(1, 2, { scheduledDueDate: '2098-01-01' }, store),
+      /already has a payment/)
+    assert.deepEqual(loadDebts(store), debts)
+    assert.deepEqual(loadSavedAccountData(store), accounts)
+  }
 })

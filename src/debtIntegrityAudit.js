@@ -52,7 +52,7 @@ export function auditDebtIntegrity(debts, transactions, bills, today) {
       }, 0)
       const overrideDifference = remaining - unpaid.reduce((sum, row) => sum + cents(row.amount), 0)
       if (remaining !== cents(debt.currentBalance)) {
-        add(debt, 'Outstanding balance differs', `Outstanding balance ${money(cents(debt.currentBalance))}; remaining scheduled payments ${money(remaining)}. Interest, fees, extra payments, or schedule changes may explain the difference.`)
+        add(debt, 'Balance comparison needs review', `Outstanding balance ${money(cents(debt.currentBalance))}; remaining scheduled payments ${money(remaining)}. Scheduled amounts may include interest and fees, and extra payments or missing history may affect the comparison, so this alone does not confirm an error.`)
       }
 
       const stated = debt.statementDetails?.totalRepayment
@@ -96,6 +96,10 @@ export function auditDebtIntegrity(debts, transactions, bills, today) {
     const byInstallment = new Map()
     for (const payment of activeHistory) {
       const transaction = transactionsById.get(payment.transactionId)
+      if ([payment.total, payment.principal, payment.interest, payment.fees].every(Number.isFinite)
+        && cents(payment.principal) + cents(payment.interest) + cents(payment.fees) > cents(payment.total)) {
+        add(debt, 'Payment allocation exceeds amount', `Payment ${payment.id}: principal ${money(cents(payment.principal))}, interest ${money(cents(payment.interest))}, and fees ${money(cents(payment.fees))} exceed the payment amount ${money(cents(payment.total))}.`, transaction ? [transaction.id] : [])
+      }
       if (transaction && transaction.linkedDebtId != null && transaction.linkedDebtId !== debt.id) {
         const other = debts.find(item => item.id === transaction.linkedDebtId)
         add(debt, 'Payment linked to a different debt', `Payment ${payment.id}, transaction ${transaction.id} (${transaction.date}, ${money(cents(Math.abs(transaction.amount)))}), is in this debt's history but links to ${other?.name ?? `debt #${transaction.linkedDebtId}`}.`, [transaction.id])

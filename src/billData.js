@@ -696,10 +696,27 @@ export function loadBills(defaultBills, storage = localStorage) {
   return loadBillData(defaultBills, storage).bills
 }
 
+function assertBillData(data) {
+  if (!data || data.version !== BILL_STORAGE_VERSION || !Array.isArray(data.bills)
+    || (data.incomes !== undefined && !Array.isArray(data.incomes))) {
+    throw new Error('Saved Money Honey bills and income schedules have an unsupported or invalid format.')
+  }
+  for (const [label, records] of [['bills', data.bills], ['income schedules', data.incomes ?? []]]) {
+    if (records.some(record => !record || typeof record !== 'object' || Array.isArray(record)
+      || !Number.isInteger(record.id))) {
+      throw new Error(`Saved Money Honey ${label} contain an invalid record.`)
+    }
+    if (new Set(records.map(record => record.id)).size !== records.length) {
+      throw new Error(`Saved Money Honey ${label} contain duplicate IDs.`)
+    }
+  }
+}
+
 export function loadBillData(defaultBills, storage = localStorage) {
   const saved = storage.getItem(BILL_STORAGE_KEY)
   if (saved === null) {
     const data = { version: BILL_STORAGE_VERSION, bills: defaultBills, incomes: [] }
+    assertBillData(data)
     storage.setItem(BILL_STORAGE_KEY, JSON.stringify(data))
     return data
   }
@@ -710,11 +727,9 @@ export function loadBillData(defaultBills, storage = localStorage) {
   } catch (error) {
     throw new Error('Saved Money Honey bills could not be read.', { cause: error })
   }
-  if (!data || data.version !== BILL_STORAGE_VERSION || !Array.isArray(data.bills)) {
-    throw new Error('Saved Money Honey bills have an unsupported or invalid format.')
-  }
+  assertBillData(data)
 
-  return { ...data, incomes: Array.isArray(data.incomes) ? data.incomes : [] }
+  return { ...data, incomes: data.incomes ?? [] }
 }
 
 export function saveBillData({ bills, incomes }, storage = localStorage) {
@@ -726,12 +741,15 @@ export function saveBillData({ bills, incomes }, storage = localStorage) {
     } catch (error) {
       throw new Error('Saved Money Honey bills could not be read.', { cause: error })
     }
+    assertBillData(existing)
   }
-  storage.setItem(BILL_STORAGE_KEY, JSON.stringify({
+  const data = {
     version: BILL_STORAGE_VERSION,
     bills: bills ?? existing.bills ?? [],
     incomes: incomes ?? existing.incomes ?? []
-  }))
+  }
+  assertBillData(data)
+  storage.setItem(BILL_STORAGE_KEY, JSON.stringify(data))
 }
 
 export function saveBills(bills, storage = localStorage) {

@@ -841,13 +841,28 @@ export function synchronizeDebtBills(storage = localStorage, choices = {}, debtI
     return { ...debt, billId: id }
   })
 
-  if (billsChanged) {
-    saveBillData({ bills }, storage)
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event('money-honey-bills-updated'))
+  const previousBills = storage.getItem(BILL_STORAGE_KEY)
+  let billWriteCompleted = false
+  try {
+    if (billsChanged) {
+      saveBillData({ bills }, storage)
+      billWriteCompleted = true
     }
+    if (debtsChanged) saveDebts(debts, storage)
+  } catch (error) {
+    if (billWriteCompleted) {
+      try {
+        if (previousBills === null) storage.removeItem(BILL_STORAGE_KEY)
+        else storage.setItem(BILL_STORAGE_KEY, previousBills)
+      } catch (rollbackError) {
+        throw new AggregateError([error, rollbackError], 'Debt synchronization failed and bills could not be restored.')
+      }
+    }
+    throw error
   }
-  if (debtsChanged) saveDebts(debts, storage)
+  if (billsChanged && typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('money-honey-bills-updated'))
+  }
   return { bills, debts }
 }
 
@@ -957,14 +972,18 @@ function commitLinkedTransactionData({ accountData, debts, bills }, storage) {
   }
 
   const previous = changes.map(([key]) => [key, storage.getItem(key)])
+  const written = []
   try {
-    changes.forEach(([key, value]) => storage.setItem(key, value))
+    changes.forEach(([key, value]) => {
+      storage.setItem(key, value)
+      written.push(key)
+    })
   } catch (error) {
     let rollbackFailed = false
-    previous.forEach(([key, value]) => {
-      if (value === null) return
+    previous.reverse().filter(([key]) => written.includes(key)).forEach(([key, value]) => {
       try {
-        storage.setItem(key, value)
+        if (value === null) storage.removeItem(key)
+        else storage.setItem(key, value)
       } catch {
         rollbackFailed = true
       }
@@ -1073,6 +1092,17 @@ function assertDebtOccurrence(debt, occurrenceId, storage) {
   }
 }
 
+function assertUnreservedInstallment(debt, transactionId, { billOccurrenceId, scheduledDueDate, installmentNumber }) {
+  const conflict = debt.paymentHistory.find(payment =>
+    !payment.reversedAt && !payment.extraPayment && payment.transactionId !== transactionId
+    && ((billOccurrenceId && payment.billOccurrenceId === billOccurrenceId)
+      || (scheduledDueDate && payment.scheduledDueDate === scheduledDueDate)
+      || (installmentNumber != null && payment.installmentNumber === installmentNumber)))
+  if (conflict) {
+    throw new Error('This installment already has a payment. Review the existing payment or record an extra payment.')
+  }
+}
+
 function getUnpaidDebtSlot(debt, storage) {
   if (!debt.paymentSchedule) return null
   const reservedDebt = {
@@ -1142,12 +1172,11 @@ export function recordDebtPaymentFromTransaction(
   }
   assertDebtOccurrence(debt, billOccurrenceId, storage)
   const existing = debt.paymentHistory.find(payment =>
-    !payment.reversedAt && (
-    payment.transactionId === transactionId
-    || (billOccurrenceId && payment.billOccurrenceId === billOccurrenceId)
-    )
-  )
+    !payment.reversedAt && payment.transactionId === transactionId)
   if (existing) return existing
+  if (!details.extraPayment) {
+    assertUnreservedInstallment(debt, transactionId, { billOccurrenceId, scheduledDueDate })
+  }
 
   const total = roundMoney(Math.abs(transaction.amount))
   const {
@@ -1239,6 +1268,9 @@ export function setDebtPaymentLinkForTransaction(
       if (currentOccurrence.billOccurrenceId && (extraPayment || currentOccurrence.scheduledDueDate !== row?.scheduledDate)) {
         throw new Error('This transaction is linked to a bill occurrence. Change the bill link before choosing another installment.')
       }
+      if (!extraPayment) assertUnreservedInstallment(existingDebt, transactionId, {
+        billOccurrenceId: currentOccurrence.billOccurrenceId, scheduledDueDate: row?.scheduledDate, installmentNumber
+      })
       existingPayment.extraPayment = extraPayment
       existingPayment.installmentNumber = row?.installmentNumber ?? null
       existingPayment.scheduledDueDate = row?.scheduledDate ?? null
@@ -1318,6 +1350,9 @@ export function setDebtPaymentLinkForTransaction(
     }
   }
   assertDebtOccurrence(debt, billOccurrenceId, storage)
+  if (!extraPayment) assertUnreservedInstallment(debt, transactionId, {
+    billOccurrenceId, scheduledDueDate, installmentNumber
+  })
   const payment = {
     id: getNextPaymentId(debt),
     sequence: debt.paymentHistory.length + 1,

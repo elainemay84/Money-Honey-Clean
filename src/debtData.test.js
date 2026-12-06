@@ -925,6 +925,23 @@ test('linked transaction deletion rolls back account and debt records when stora
   assert.deepEqual(keys.map(key => storage.getItem(key)), before)
 })
 
+test('debt synchronization restores the original bills if saving the debt link fails', () => {
+  const storage = createStorage()
+  saveBillData({ bills: [], incomes: [] }, storage)
+  saveDebts([installmentDebt({ billId: null })], storage)
+  const keys = ['money-honey-bills', DEBT_STORAGE_KEY]
+  const before = keys.map(key => storage.getItem(key))
+  const failingStorage = {
+    getItem: storage.getItem,
+    setItem(key, value) {
+      if (key === DEBT_STORAGE_KEY) throw new Error('simulated debt storage interruption')
+      storage.setItem(key, value)
+    }
+  }
+  assert.throws(() => synchronizeDebtBills(failingStorage), /simulated debt storage interruption/)
+  assert.deepEqual(keys.map(key => storage.getItem(key)), before)
+})
+
 test('credit limits calculate available credit independently of historical payoff balances', () => {
   const debt = { type: 'Credit Card', startingBalance: 2000, currentBalance: 1500.25, creditLimit: 5000 }
   const before = structuredClone(debt)

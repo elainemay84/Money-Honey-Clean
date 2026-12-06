@@ -31,6 +31,7 @@ import {
   getDebtTypes,
   isDebtPaidOff,
   loadDebtData,
+  loadDebts,
   renameDebtAssignee,
   saveDebts,
   synchronizeDebtBills,
@@ -115,6 +116,12 @@ function blankDebt() {
   }
 }
 
+function installmentSignature(schedule) {
+  if (schedule?.kind !== 'payment-plan' || !schedule.installments.length) return null
+  return JSON.stringify(sortPaymentPlanInstallments(schedule.installments).map(row =>
+    [row.dueDate, Math.round(row.amount * 100)]))
+}
+
 export default function Debt({ statementExtractor, initialSelectedDebtId = null, onReviewConsumed } = {}) {
   const [initialDebtData] = useState(() => loadDebtData())
   const [debts, setDebts] = useState(initialDebtData.debts)
@@ -134,6 +141,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
   const [planBalanceOverridden, setPlanBalanceOverridden] = useState(false)
   const addMenuRef = useRef(null)
   const displayedNextDueRef = useRef('')
+  const editedDebtSnapshot = useRef(null)
   const statementDialogRef = useRef(null)
   const [statementReview, setStatementReview] = useState(null)
   const [planReviewConfirmed, setPlanReviewConfirmed] = useState(false)
@@ -307,6 +315,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
     setStatementReview(null)
     setSelectedDebtId(null)
     setEditingDebtId(null)
+    editedDebtSnapshot.current = null
     setIsNewPaymentPlan(false)
     setPlanBalanceOverridden(false)
     setFormValues(blankDebt())
@@ -332,6 +341,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
     setStatementReview(null)
     setSelectedDebtId(null)
     setEditingDebtId(debt.id)
+    editedDebtSnapshot.current = JSON.stringify(debt)
     displayedNextDueRef.current = scheduleStatusFor(debt).nextDueDate
     setFormValues({
       ...debt,
@@ -351,7 +361,24 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
   }
 
   function persistDebt(debt) {
-    const previousDebt = debts.find(item => item.id === debt.id)
+    const savedDebts = loadDebts()
+    const previousDebt = savedDebts.find(item => item.id === debt.id)
+    if (editingDebtId !== null && (!previousDebt || JSON.stringify(previousDebt) !== editedDebtSnapshot.current)) {
+      throw new Error('This debt changed while you were editing it. Reopen it to review the latest values before saving.')
+    }
+    const signature = installmentSignature(debt.paymentSchedule)
+    if (signature && signature !== installmentSignature(previousDebt?.paymentSchedule)) {
+      const matchingDebt = debt.paymentSchedule.installments.length < 2 ? null : savedDebts.find(item => item.id !== debt.id
+        && installmentSignature(item.paymentSchedule) === signature)
+      if (matchingDebt && !window.confirm(
+        `This installment schedule matches ${matchingDebt.name}. Identical schedules can be legitimate. Save this schedule as entered?`
+      )) return
+      const total = debt.paymentSchedule.installments.reduce((sum, row) => sum + Math.round(row.amount * 100), 0)
+      const stated = debt.statementDetails?.totalRepayment
+      if (Number.isFinite(stated) && total !== Math.round(stated * 100) && !window.confirm(
+        `Installments total ${money(total / 100)}, but the stated total repayment is ${money(stated)}. This may be a partial schedule. Save these values as entered?`
+      )) return
+    }
     let debtToSave = debt
     const unresolvedPayments = previousDebt?.paymentHistory.filter(payment =>
       debtPaymentNeedsBalanceReview(previousDebt, payment)
@@ -369,8 +396,8 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
       debtToSave = applyPrincipalOnlyToReviewPayments(debt)
     }
     const nextDebts = editingDebtId === null
-      ? [...debts, debtToSave]
-      : debts.map(item => item.id === editingDebtId ? debtToSave : item)
+      ? [...savedDebts, debtToSave]
+      : savedDebts.map(item => item.id === editingDebtId ? debtToSave : item)
     const billData = loadBillData([])
     const savedBill = billData.bills.find(bill => bill.id === debtToSave.billId)
     if (savedBill?.debtId != null && savedBill.debtId !== debtToSave.id) {
@@ -409,7 +436,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
       }
       const debt = validateDebt({
         ...values,
-        id: editingDebtId ?? createDebtId(debts),
+        id: editingDebtId ?? createDebtId(loadDebts()),
         startingBalance: isPlanForm
           ? editingDebt?.startingBalance ?? parseFinancialAmount(formValues.startingBalance === '' ? formBalance : formValues.startingBalance, 'Starting balance')
           : formValues.type === 'Credit Card' || formSchedule?.kind === 'pay-in-4'
@@ -484,9 +511,13 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
   function saveAssignee(event) {
     event.preventDefault()
     try {
+      const before = editingDebtId == null ? null : loadDebts().find(item => item.id === editingDebtId)
       const data = editingAssignee === null
         ? addDebtAssignee(assigneeName)
         : renameDebtAssignee(editingAssignee, assigneeName)
+      if (before && JSON.stringify(before) === editedDebtSnapshot.current) {
+        editedDebtSnapshot.current = JSON.stringify(data.debts.find(item => item.id === editingDebtId))
+      }
       setDebts(data.debts)
       setAssignees(data.assignees)
       if (editingAssignee !== null) {
@@ -506,11 +537,15 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
   function removeAssignee(name) {
     try {
       const current = loadDebtData()
+      const before = current.debts.find(item => item.id === editingDebtId)
       const count = current.debts.filter(debt => getDebtAssignee(debt, current.assignees) === name).length
       if (!window.confirm(
         `Delete "${name}"? ${count} ${count === 1 ? 'debt' : 'debts'} will be set to Unassigned. No debts, balances, or payment histories will be deleted or otherwise changed.`
       )) return
       const data = deleteDebtAssignee(name)
+      if (before && JSON.stringify(before) === editedDebtSnapshot.current) {
+        editedDebtSnapshot.current = JSON.stringify(data.debts.find(item => item.id === editingDebtId))
+      }
       setDebts(data.debts)
       setAssignees(data.assignees)
       setFormValues(values => ({ ...values, assignedTo: values.assignedTo === name ? '' : values.assignedTo }))

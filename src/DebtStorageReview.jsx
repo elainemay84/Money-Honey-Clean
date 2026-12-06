@@ -3,10 +3,11 @@ import { downloadBackup } from './backupData.js'
 
 export default function DebtStorageReview({ report, onRetry }) {
   const [error, setError] = useState('')
+  const label = report.label ?? 'Debt'
   return (
     <main style={{ maxWidth: 600, margin: 'auto', padding: 20 }}>
-      <h1>Debt data needs review</h1>
-      <p role="alert">Saved debt data could not be safely loaded: {report.message}</p>
+      <h1>{label} data needs review</h1>
+      <p role="alert">Saved {label.toLowerCase()} data could not be safely loaded: {report.message}</p>
       <p>No records were changed or discarded. Financial operations are paused to protect the saved data. Export a backup before reviewing the records.</p>
       {report.records.map(record => (
         <section key={record.index}>
@@ -15,7 +16,7 @@ export default function DebtStorageReview({ report, onRetry }) {
           <details><summary>View saved record</summary><pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{JSON.stringify(record.value, null, 2)}</pre></details>
         </section>
       ))}
-      <details><summary>View original debt data</summary><pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{report.raw}</pre></details>
+      <details><summary>View original {label.toLowerCase()} data</summary><pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{report.raw}</pre></details>
       <button type="button" onClick={() => {
         try {
           downloadBackup()

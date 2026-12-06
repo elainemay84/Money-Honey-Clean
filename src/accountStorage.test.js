@@ -36,6 +36,19 @@ function seedAccounts(storage) {
   ], [], storage)
 }
 
+test('invalid or duplicate account and transaction identities are rejected without overwriting saved data', () => {
+  const storage = createStorage()
+  seedAccounts(storage)
+  const before = storage.getItem('money-honey-account-data')
+  assert.throws(() => saveAccountData([{ id: 1 }, { id: 1 }], [], storage), /duplicate IDs/)
+  assert.throws(() => saveAccountData([{ id: 1 }], [{ id: 7 }, { id: 7 }], storage), /duplicate IDs/)
+  assert.equal(storage.getItem('money-honey-account-data'), before)
+  const invalid = JSON.stringify({ version: 1, accounts: [{ id: 1 }], transactions: [{ id: 7 }, { id: 7 }] })
+  storage.setItem('money-honey-account-data', invalid)
+  assert.throws(() => loadSavedAccountData(storage), /duplicate IDs/)
+  assert.equal(storage.getItem('money-honey-account-data'), invalid)
+})
+
 const billOccurrence = {
   id: 7,
   occurrenceId: 'bill:7:2026-04-10',
