@@ -735,7 +735,7 @@ test('editing a partially paid plan keeps its verified balance, legacy totals, l
   saveDebts([{
     id: 7, name: 'Verified plan', provider: 'Example Finance', type: 'Other',
     startingBalance: 100, currentBalance: 67.42, interestRate: 0, minimumPayment: 30,
-    accountId: 1, paymentHistory: [],
+    accountId: 1, nextPaymentDue: '2027-01-18', paymentHistory: [],
     statementDetails: { purchaseAmount: 100, totalRepayment: 110, totalInterest: 10 },
     paymentSchedule: createPaymentPlan([
       { dueDate: '2027-01-18', amount: 20, paid: true },
@@ -764,6 +764,7 @@ test('editing a partially paid plan keeps its verified balance, legacy totals, l
   let saved = loadDebts()[0]
   assert.equal(saved.currentBalance, before.currentBalance)
   assert.equal(saved.startingBalance, before.startingBalance)
+  assert.equal(saved.nextPaymentDue, before.nextPaymentDue)
   assert.deepEqual(saved.statementDetails, before.statementDetails)
   assert.deepEqual(saved.paymentHistory, before.paymentHistory)
   assert.deepEqual(saved.paymentSchedule, before.paymentSchedule)
@@ -1968,6 +1969,29 @@ test('recurring row offers occurrence or schedule scope and only changes the sel
   assert.equal(saved.bills[0].name, 'Repeating')
   assert.equal(saved.bills[0].occurrenceOverrides.length, 1)
   assert.equal(saved.bills[0].occurrenceOverrides[0].name, 'One-time change')
+})
+
+test('changing a recurring bill date does not rewrite different historical transaction amounts', async () => {
+  seedData({ recurring: true })
+  const date = localDate()
+  const accountData = readAccountData()
+  accountData.transactions = [{
+    id: 12, sequence: 12, accountId: 1, name: 'Repeating', amount: -72,
+    date: shiftDate(date, -1), cleared: true, linkedOccurrenceType: 'bill',
+    linkedOccurrenceId: `bill:1:${date}`, linkedBillOccurrenceId: `bill:1:${date}`
+  }]
+  saveAccountData(accountData.accounts, accountData.transactions)
+  const container = await render(Bills)
+  await click(container.querySelector('[aria-label="Show Completed"]'))
+  await click(container.querySelector('[aria-label="Bill row: Repeating"]'))
+  const dialog = container.querySelector('[role="dialog"]')
+  await click(dialog.querySelector('input[name="edit-scope"][value="schedule"]'))
+  await changeValue(dialog.querySelector('[aria-label="Due date"]'), shiftDate(date, 1))
+  let confirmations = 0
+  browser.confirm = () => { confirmations += 1; return true }
+  await submit(dialog.querySelector('form'))
+  assert.equal(confirmations, 0)
+  assert.deepEqual(readAccountData().transactions, accountData.transactions)
 })
 
 test('income schedule edits never rewrite linked receipts and individual edits use the actual amount', async () => {
@@ -4463,6 +4487,25 @@ test('Debt links a matching monthly bill instead of duplicating its schedule', a
   assert.equal(bills[0].debtId, debts[0].id)
   assert.equal(debts[0].billId, bills[0].id)
   assert.equal(bills[0].debtManaged, false)
+})
+
+test('editing a transaction description does not reconcile a pre-existing debt payment discrepancy', async () => {
+  saveDebts([{ id: 7, name: 'Loan', type: 'Other', startingBalance: 100, currentBalance: 80,
+    interestRate: 0, paymentHistory: [{ id: '7:1', transactionId: 10, date: '2026-01-01',
+      total: 20, principal: 20, automaticPrincipal: true }] }])
+  const accountData = readAccountData()
+  accountData.transactions = [{ id: 10, accountId: 1, name: 'Loan payment', amount: -25,
+    date: '2026-01-02', category: 'Debt Payments', linkedDebtId: 7, linkedDebtPaymentId: '7:1' }]
+  saveAccountData(accountData.accounts, accountData.transactions)
+  const before = structuredClone(loadDebts())
+  const container = await render(() => React.createElement(Accounts, { editRequest: { transactionId: 10, accountId: 1 } }))
+  const form = container.querySelector('[aria-label="Payee or description"]').closest('form')
+  await changeValue(form.querySelector('[aria-label="Payee or description"]'), 'Renamed payment')
+  await submit(form)
+  assert.deepEqual(loadDebts(), before)
+  assert.equal(readAccountData().transactions[0].name, 'Renamed payment')
+  assert.equal(readAccountData().transactions[0].amount, -25)
+  assert.equal(readAccountData().transactions[0].date, '2026-01-02')
 })
 
 test('Debt page displays overall summary with remaining, paid off, progress percent, and progress bar above cards', async () => {

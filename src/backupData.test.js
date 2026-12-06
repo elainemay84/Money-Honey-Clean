@@ -366,6 +366,23 @@ test('backup restore preserves new debt metadata, historical balances and histor
   }
 })
 
+test('invalid backup debt is identified for review without changing current or source records', () => {
+  const { storage } = sampleStorage()
+  const snapshot = createBackupSnapshot(storage)
+  const raw = JSON.stringify({ version: 1, debts: [{
+    id: 42, name: 'Invalid plan', startingBalance: 50, currentBalance: 25, paymentHistory: [],
+    paymentSchedule: { kind: 'payment-plan', frequency: 'explicit', totalInstallments: 2,
+      completedInstallments: 0, remainingTotal: 25, installments: [
+        { dueDate: '2027-01-01', scheduledDate: '2027-01-01', amount: 25, paid: false, installmentNumber: 1 }
+      ] }
+  }] })
+  snapshot.data[DEBT_STORAGE_KEY] = raw
+  const before = createBackupSnapshot(storage).data
+  assert.throws(() => parseBackup(JSON.stringify(snapshot), storage), /Invalid plan.*needs review.*totals/)
+  assert.equal(snapshot.data[DEBT_STORAGE_KEY], raw)
+  assert.deepEqual(createBackupSnapshot(storage).data, before)
+})
+
 test('backup restore preserves managed assignees, renamed assignments and intentionally deleted defaults', () => {
   const { storage } = sampleStorage()
   const debt = {

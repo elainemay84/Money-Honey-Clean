@@ -291,6 +291,17 @@ statement count toward progress but never create historical bank transactions.
 Recorded payments retain their links and cannot be removed through the row editor;
 correct or undo those payments in Accounts/Bills.
 
+Settings offers a read-only **Debt Integrity Audit** for possible discrepancies in
+finite schedules, balances, payment status, installment counts, and linked
+transactions. It uses saved statement totals when available; recurring or partial
+schedules cannot always be compared to a full repayment total. Interest, fees,
+early payments and extra payments can explain differences. Review the details
+and make any corrections manually in Debt or Accounts/Bills; the audit does not
+change financial data. Debt records rejected by storage validation are shown
+for review without being changed or discarded; financial operations are paused
+and a backup can be exported. Existing safety checks may prevent editing
+conflicting links until they are reviewed.
+
 **Accounting rule (unchanged):** spending, budgets, and reports count recorded
 purchase transactions, not debt records or scheduled bills. Purchase Category is
 descriptive metadata; selecting it or scanning a plan does not create an expense.

@@ -409,7 +409,9 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     if (editingTransactionId !== null) {
       const currentTransaction = transactions.find(item => item.id === editingTransactionId)
       if (!currentTransaction) return
-      const currentDebtId = currentTransaction.linkedDebtId == null ? '' : String(currentTransaction.linkedDebtId)
+      const currentDebt = debts.find(debt => debt.id === currentTransaction.linkedDebtId)
+        ?? debts.find(debt => debt.paymentHistory.some(payment => payment.transactionId === currentTransaction.id && !payment.reversedAt))
+      const currentDebtId = currentDebt ? String(currentDebt.id) : ''
       const nextDebtId = kind === 'expense' ? linkedDebtId : ''
       const changedDebtDetails = currentDebtId !== nextDebtId
         || currentTransaction.amount !== normalizeTransactionAmount(amount, kind)
@@ -442,11 +444,13 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
         amount: normalizeTransactionAmount(amount, kind)
       }
       try {
-        setDebtPaymentLinkForTransaction(
-          editingTransactionId,
-          nextDebtId === '' ? null : Number(nextDebtId),
-          { extraPayment: !currentTransaction.linkedBillOccurrenceId && !currentTransaction.linkedOccurrenceId }
-        )
+        if (changedDebtDetails) {
+          setDebtPaymentLinkForTransaction(
+            editingTransactionId,
+            nextDebtId === '' ? null : Number(nextDebtId),
+            { extraPayment: !currentTransaction.linkedBillOccurrenceId && !currentTransaction.linkedOccurrenceId }
+          )
+        }
       } catch (error) {
         setTransactions(transactions)
         saveAccountData(accounts, transactions)

@@ -691,7 +691,7 @@ export default function Bills({ statementExtractor } = {}) {
           }
           try {
             updateOccurrenceTransaction(editingLinkedTransactionId, linkedChanges)
-            reconcileDebtPaymentForTransaction(editingLinkedTransactionId)
+            if ('amount' in linkedChanges || 'date' in linkedChanges) reconcileDebtPaymentForTransaction(editingLinkedTransactionId)
             setAccountData(loadSavedAccountData())
           } catch (error) {
             setFormError(error.message)
@@ -732,35 +732,28 @@ export default function Bills({ statementExtractor } = {}) {
       const linkedTransactions = accountTransactions.filter(transaction =>
         transaction.linkedOccurrenceId?.startsWith(`bill:${editingBillId}:`)
       )
-      const linkedFieldsChanged = linkedTransactions.length > 0 && (
-        linkedTransactions.some(transaction =>
-          transaction.name !== name.trim()
-          || transaction.amount !== -numericAmount
-          || transaction.accountId !== (accountId === '' ? null : Number(accountId))
-        )
-        || currentSchedule?.dueDate !== dueDate
-        || currentSchedule?.frequency !== frequency
-        || JSON.stringify(currentSchedule?.daysOfMonth ?? []) !== JSON.stringify(selectedDays)
-      )
+      const linkedChanges = {}
+      if (currentSchedule?.name !== name.trim()) linkedChanges.name = name.trim()
+      if (currentSchedule?.amount !== numericAmount) linkedChanges.amount = -numericAmount
+      if (currentSchedule?.accountId !== (accountId === '' ? null : Number(accountId))) {
+        linkedChanges.accountId = accountId === '' ? null : Number(accountId)
+      }
+      const linkedFieldsChanged = linkedTransactions.length > 0 && Object.keys(linkedChanges).length > 0
       if (linkedFieldsChanged) {
         if (accountId === '') {
           setFormError('Choose an associated account to keep linked transactions valid.')
           return
         }
         if (!window.confirm(
-          `This schedule has ${linkedTransactions.length} linked transaction(s). Confirm the schedule change and update transaction descriptions, amounts, and accounts to match. Actual transaction dates and clearing statuses will be preserved.`
+          `This schedule has ${linkedTransactions.length} linked transaction(s). Confirm the schedule change and update the changed transaction fields to match. Actual transaction dates and clearing statuses will be preserved.`
         )) {
           setFormError('The schedule was not changed because its linked transactions were not updated.')
           return
         }
         try {
-          updateOccurrenceTransactions(linkedTransactions.map(transaction => transaction.id), {
-            name: name.trim(),
-            amount: -numericAmount,
-            accountId: Number(accountId)
-          })
-          for (const transaction of linkedTransactions) {
-            reconcileDebtPaymentForTransaction(transaction.id)
+          updateOccurrenceTransactions(linkedTransactions.map(transaction => transaction.id), linkedChanges)
+          if ('amount' in linkedChanges) {
+            for (const transaction of linkedTransactions) reconcileDebtPaymentForTransaction(transaction.id)
           }
           setAccountData(loadSavedAccountData())
         } catch (error) {
