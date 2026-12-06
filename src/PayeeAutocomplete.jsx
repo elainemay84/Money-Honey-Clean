@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { loadPayees, payeeMatchKey, savePayees } from './payeeData.js'
 
-export default function PayeeAutocomplete({ value, onChange, onSelect, style }) {
-  const [payees, setPayees] = useState(loadPayees)
+export default function PayeeAutocomplete({ value, onChange, onSelect, style, storage = localStorage }) {
+  const [payees, setPayees] = useState(() => loadPayees(storage))
   const [isOpen, setIsOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
   const [error, setError] = useState('')
@@ -77,14 +77,14 @@ export default function PayeeAutocomplete({ value, onChange, onSelect, style }) 
 
   function save() {
     try {
-      const current = loadPayees()
+      const current = loadPayees(storage)
       if (current.some(name => payeeMatchKey(name) === key)) {
         setPayees(current)
         setError('This payee is already saved.')
         return
       }
       const name = value.trim()
-      setPayees(savePayees([...current, name]))
+      setPayees(savePayees([...current, name], storage))
       choose(name)
     } catch (saveError) {
       setError(saveError.message)
@@ -113,7 +113,7 @@ export default function PayeeAutocomplete({ value, onChange, onSelect, style }) 
         aria-activedescendant={showMenu && activeIndex >= 0 ? `transaction-payee-option-${activeIndex}` : undefined}
         autoComplete="off"
         value={value}
-        onFocus={() => { setPayees(loadPayees()); setIsOpen(true) }}
+        onFocus={() => { setPayees(loadPayees(storage)); setIsOpen(true) }}
         onChange={event => {
           onChange(event)
           setIsOpen(true)

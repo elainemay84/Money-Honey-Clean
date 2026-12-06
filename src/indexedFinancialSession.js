@@ -1,5 +1,6 @@
 import { ACCOUNT_STORAGE_KEY, loadSavedAccountData } from './accountStorage.js'
 import { BACKUP_STORAGE_KEYS } from './backupData.js'
+import { SANITIZERS } from './backupSanitize.js'
 import { BILL_STORAGE_KEY, PAY_SCHEDULE_STORAGE_KEY, loadBillData, loadPaySchedule } from './billData.js'
 import { DEBT_STORAGE_KEY, loadDebtData } from './debtData.js'
 import { notifyFinancialStorageChanges, withFinancialTransaction } from './financialTransaction.js'
@@ -8,6 +9,7 @@ import { openStagedFinancialStore } from './stagedFinancialStore.js'
 
 function storageFor(values) {
   return {
+    readOnly: true,
     getItem: key => Object.hasOwn(values, key) ? values[key] : null
   }
 }
@@ -33,6 +35,7 @@ export async function initializeIndexedFinancialSession(options) {
   }
   let closed = false
   const storage = Object.freeze({
+    readOnly: true,
     getItem(key) {
       if (closed) throw new Error('The financial storage session is closed.')
       return Object.hasOwn(state.data, key) ? state.data[key] : null
@@ -63,10 +66,13 @@ export async function initializeIndexedFinancialSession(options) {
           throw new Error('Financial operations must be synchronous.')
         }
         return value
-      }, { notify: false })
+      }, { notify: false, keys: BACKUP_STORAGE_KEYS })
       const changes = Object.fromEntries(BACKUP_STORAGE_KEYS
         .filter(key => values[key] !== before.data[key])
         .map(key => [key, values[key]]))
+      for (const [key, value] of Object.entries(changes)) {
+        if (value !== null) SANITIZERS[key](value)
+      }
       const committed = await store.commit(before.revision, changes, validate)
       state = committed
       notifyFinancialStorageChanges(before.data, committed.data)

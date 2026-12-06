@@ -73,7 +73,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
   const [newAccountDefaultCleared, setNewAccountDefaultCleared] = useState(false)
   const [newAccountIsMain, setNewAccountIsMain] = useState(false)
   const [transactionSort, setTransactionSort] = useState(() =>
-    localStorage.getItem('money-honey-transaction-sort') === 'asc' ? 'asc' : 'desc'
+    readStorage.getItem('money-honey-transaction-sort') === 'asc' ? 'asc' : 'desc'
   )
   const [newName, setNewName] = useState(startEdit?.transaction.name ?? '')
   const [newAmount, setNewAmount] = useState(startEdit ? String(Math.abs(startEdit.transaction.amount)) : '')
@@ -86,7 +86,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     return linkedDebt ? String(linkedDebt.id) : ''
   })
   const [installmentChoice, setInstallmentChoice] = useState('')
-  const [categoryConfig] = useState(() => loadCategoryConfig())
+  const [categoryConfig] = useState(() => loadCategoryConfig(readStorage))
   const [category, setCategory] = useState(startEdit ? startEdit.transaction.category ?? '' : getDefaultCategoryForFlow('out', categoryConfig))
   const [categoryType, setCategoryType] = useState(startEdit ? getTransactionCategoryType(startEdit.transaction, categoryConfig) : 'expense')
   const [categoryWasChosen, setCategoryWasChosen] = useState(Boolean(startEdit))
@@ -325,7 +325,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
 
   function getRememberedCategory(name, flow) {
     try {
-      return suggestRememberedCategory(name, flow, categoryConfig)
+      return suggestRememberedCategory(name, flow, categoryConfig, readStorage)
     } catch (error) {
       setInputError(error.message)
       return null
@@ -1270,6 +1270,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
                 <option value="income">Income</option>
               </select>
               <PayeeAutocomplete
+                storage={readStorage}
                 value={newName}
                 onSelect={name => {
                   setNewName(name)

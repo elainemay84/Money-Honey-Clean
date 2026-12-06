@@ -36,12 +36,12 @@ const REPORT_SECTIONS = [
   { id: 'needs-classification', Component: ClassificationReviewReport }
 ]
 
-export default function Reports({ transactions, accounts = [], today, cardColor = '#FFFFFF', onBack, onEditTransaction }) {
+export default function Reports({ transactions, accounts = [], today, cardColor = '#FFFFFF', onBack, onEditTransaction, storage = localStorage }) {
   const currentMonth = today.slice(0, 7)
   const [month, setMonth] = useState(() => monthToRestore ?? currentMonth)
   const [expanded, setExpanded] = useState(null)
   useEffect(() => { monthToRestore = null }, [])
-  const categoryConfig = loadCategoryConfig()
+  const categoryConfig = loadCategoryConfig(storage)
   const categories = getHistoricalCategories(categoryConfig)
   const categorizedTransactions = getReportingTransactions(transactions, categoryConfig)
   const bounds = getMonthBounds(transactions, currentMonth)

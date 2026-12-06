@@ -2,10 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb'
 import { ACCOUNT_STORAGE_KEY, loadSavedAccountData, saveAccountData, setOccurrenceTransactionCleared } from './accountStorage.js'
-import { createBackupSnapshot } from './backupData.js'
+import { createBackupSnapshot, parseBackup, restoreBackup } from './backupData.js'
+import { loadPaySchedule, savePaySchedule } from './billData.js'
+import { loadBudgetSettings, loadBudgets, saveBudgetSettings, saveBudgets } from './budgetData.js'
 import { DEBT_STORAGE_KEY, loadDebts, saveDebts, setDebtPaymentLinkForTransaction } from './debtData.js'
 import { createPaymentPlan } from './debtSchedule.js'
 import { initializeIndexedFinancialSession } from './indexedFinancialSession.js'
+import { loadPayoffPlan, savePayoffPlan } from './payoffPlannerData.js'
 import { openStagedFinancialStore } from './stagedFinancialStore.js'
 
 function memoryStorage() {
@@ -120,4 +123,48 @@ test('a failed IndexedDB write does not update the cache or notify the UI', asyn
     else globalThis.window = oldWindow
     session.close()
   }
+})
+
+test('budget, paycheck, and payoff updates commit together without altering the legacy snapshot', async () => {
+  const legacy = fixture()
+  legacy.setItem('money-honey-budgets', '{"budgets":{"Groceries":100}}')
+  const before = createBackupSnapshot(legacy).data
+  const options = { name: 'session', indexedDB: new IDBFactory(), legacyStorage: legacy }
+  const session = await initializeIndexedFinancialSession(options)
+  assert.deepEqual(loadBudgets('manual', session.storage), { Groceries: 100 })
+  assert.equal(session.storage.getItem('money-honey-manual-budgets'), null)
+  await session.transaction(draft => {
+    saveBudgets({ Groceries: 125 }, 'manual', draft)
+    saveBudgetSettings({ mode: 'manual', period: 'monthly' }, draft)
+    savePaySchedule({ frequency: 'weekly', nextPayday: '2098-01-08' }, draft)
+    savePayoffPlan({ method: 'custom', extraMonthlyPayment: 15, debtChoices: [{ id: 1, included: true }], customOrder: [1] }, draft)
+  })
+  assert.deepEqual(loadBudgets('manual', session.storage), { Groceries: 125 })
+  assert.equal(loadBudgetSettings(session.storage).mode, 'manual')
+  assert.equal(loadPaySchedule(session.storage).nextPayday, '2098-01-08')
+  assert.equal(loadPayoffPlan(session.storage).extraMonthlyPayment, 15)
+  assert.deepEqual(createBackupSnapshot(legacy).data, before)
+  session.close()
+  const reopened = await initializeIndexedFinancialSession(options)
+  assert.deepEqual(loadBudgets('manual', reopened.storage), { Groceries: 125 })
+  assert.equal(loadPayoffPlan(reopened.storage).extraMonthlyPayment, 15)
+  reopened.close()
+})
+
+test('backup restoration stages all supported keys atomically and preserves a missing payoff plan', async () => {
+  const legacy = fixture()
+  const options = { name: 'session', indexedDB: new IDBFactory(), legacyStorage: legacy }
+  const session = await initializeIndexedFinancialSession(options)
+  await session.transaction(draft => savePayoffPlan({ method: 'snowball', extraMonthlyPayment: 10, debtChoices: [], customOrder: [] }, draft))
+  const before = createBackupSnapshot(session.storage).data
+  const backup = createBackupSnapshot(legacy)
+  backup.data[ACCOUNT_STORAGE_KEY] = JSON.stringify({ version: 1, accounts: [{ id: 9, name: 'Restored' }], transactions: [] })
+  delete backup.data['money-honey-payoff-plan']
+  const parsed = parseBackup(JSON.stringify(backup), session.storage)
+  await session.transaction(draft => restoreBackup(parsed.backup, draft, { expectedFingerprint: parsed.preview.currentFingerprint }))
+  const after = createBackupSnapshot(session.storage).data
+  assert.equal(after['money-honey-payoff-plan'], before['money-honey-payoff-plan'])
+  assert.equal(JSON.parse(after[ACCOUNT_STORAGE_KEY]).accounts[0].id, 9)
+  assert.deepEqual(createBackupSnapshot(legacy).data, createBackupSnapshot(fixture()).data)
+  session.close()
 })

@@ -466,9 +466,9 @@ export function getDefaultThemeSettings() {
   }
 }
 
-export function loadCustomThemes() {
+export function loadCustomThemes(storage = localStorage) {
   try {
-    const saved = JSON.parse(localStorage.getItem(CUSTOM_THEME_STORAGE_KEY) ?? '[]')
+    const saved = JSON.parse(storage.getItem(CUSTOM_THEME_STORAGE_KEY) ?? '[]')
     return Array.isArray(saved) ? saved.filter(theme =>
       theme?.id
       && theme.name
@@ -487,15 +487,15 @@ export function saveCustomThemes(themes) {
   return themes
 }
 
-export function loadThemeSettings() {
+export function loadThemeSettings(storage = localStorage) {
   const fallback = getDefaultThemeSettings()
   try {
-    const saved = JSON.parse(localStorage.getItem(THEME_STORAGE_KEY) ?? 'null')
+    const saved = JSON.parse(storage.getItem(THEME_STORAGE_KEY) ?? 'null')
     const savedThemeId = saved?.presetVersion === THEME_PRESET_VERSION
       ? saved?.themeId
       : (saved?.themeId === 'funky-pop' ? 'pink-sugar' : saved?.themeId)
     const preset = THEME_PRESETS.find(theme => theme.id === savedThemeId)
-      ?? loadCustomThemes().find(theme => theme.id === savedThemeId)
+      ?? loadCustomThemes(storage).find(theme => theme.id === savedThemeId)
       ?? defaultTheme
     return {
       ...fallback,

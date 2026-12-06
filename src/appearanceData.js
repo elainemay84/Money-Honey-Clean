@@ -1,8 +1,8 @@
 export const APPEARANCE_SIZE_STORAGE_KEY = 'money-honey-appearance-size'
 export const APPEARANCE_SIZES = ['small', 'medium', 'large']
 
-export function loadAppearanceSize() {
-  const saved = localStorage.getItem(APPEARANCE_SIZE_STORAGE_KEY)
+export function loadAppearanceSize(storage = localStorage) {
+  const saved = storage.getItem(APPEARANCE_SIZE_STORAGE_KEY)
   return APPEARANCE_SIZES.includes(saved) ? saved : 'medium'
 }
 

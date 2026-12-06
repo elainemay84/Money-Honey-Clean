@@ -1,3 +1,4 @@
+import { isFinancialDraft } from './financialTransaction.js'
 import { getLinkedOccurrenceTransaction } from './accountStorage.js'
 import { getDefaultCategoryForFlow, getScheduleTransactionCategoryFields } from './categoryData.js'
 import { isScheduleDate } from './debtSchedule.js'
@@ -606,7 +607,7 @@ export function savePaySchedule(schedule, storage = localStorage) {
   }
   assertPaySchedule(data)
   storage.setItem(PAY_SCHEDULE_STORAGE_KEY, JSON.stringify(data))
-  if (typeof window !== 'undefined') {
+  if (typeof window !== 'undefined' && !isFinancialDraft(storage)) {
     window.dispatchEvent(new Event('money-honey-pay-schedule-updated'))
   }
 }

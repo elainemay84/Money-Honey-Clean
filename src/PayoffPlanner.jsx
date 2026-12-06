@@ -41,9 +41,9 @@ function dateLabel(date) {
   })
 }
 
-function loadInitialSettings() {
+function loadInitialSettings(storage) {
   try {
-    return { plan: loadPayoffPlan(), error: '' }
+    return { plan: loadPayoffPlan(storage), error: '' }
   } catch (error) {
     return { plan: null, error: error.message }
   }
@@ -86,8 +86,9 @@ function Estimate({ label, result }) {
   )
 }
 
-export default function PayoffPlanner({ debts, onClose }) {
-  const [initial] = useState(loadInitialSettings)
+export default function PayoffPlanner({ debts, onClose, indexedSession = null }) {
+  const storage = indexedSession?.storage ?? localStorage
+  const [initial] = useState(() => loadInitialSettings(storage))
   const initialPlan = initial.plan
   const activeDebts = debts.filter(debt => !debt.archived && Number(debt.currentBalance) > 0)
   const [method, setMethod] = useState(initialPlan?.method ?? 'snowball')
@@ -145,9 +146,9 @@ export default function PayoffPlanner({ debts, onClose }) {
     setSaveMessage('')
   }
 
-  function saveSettings() {
+  async function saveSettings() {
     try {
-      const saved = savePayoffPlan({
+      const plan = {
         method,
         extraMonthlyPayment: extraPayment.trim() === '' ? NaN : Number(extraPayment),
         debtChoices: activeDebts.map(debt => ({
@@ -155,7 +156,10 @@ export default function PayoffPlanner({ debts, onClose }) {
           included: eligibleDebts.includes(debt) && includedDebts.includes(debt)
         })),
         customOrder: orderedIds
-      })
+      }
+      const saved = indexedSession
+        ? await indexedSession.transaction(draft => savePayoffPlan(plan, draft))
+        : savePayoffPlan(plan, storage)
       setChoices(new Map(saved.debtChoices.map(choice => [choice.id, choice.included])))
       setCustomOrder(saved.customOrder)
       setSettingsError('')
