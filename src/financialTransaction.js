@@ -26,7 +26,14 @@ function validateFinancialStorage(storage) {
   if (storage.getItem(FINANCIAL_STORAGE_KEYS[2]) !== null) loadDebtData(storage)
 }
 
-export function withFinancialTransaction(storage, operation) {
+export function notifyFinancialStorageChanges(previous, current) {
+  if (typeof window === 'undefined') return
+  for (const key of FINANCIAL_STORAGE_KEYS) {
+    if (previous[key] !== current[key]) window.dispatchEvent(new Event(EVENTS[key]))
+  }
+}
+
+export function withFinancialTransaction(storage, operation, { notify = true } = {}) {
   if (isFinancialDraft(storage)) return operation(storage)
   validateFinancialStorage(storage)
   const previous = new Map(FINANCIAL_STORAGE_KEYS.map(key => [key, storage.getItem(key)]))
@@ -77,8 +84,6 @@ export function withFinancialTransaction(storage, operation) {
     }
     throw error
   }
-  if (typeof window !== 'undefined') {
-    for (const key of changed) window.dispatchEvent(new Event(EVENTS[key]))
-  }
+  if (notify) notifyFinancialStorageChanges(Object.fromEntries(previous), Object.fromEntries(values))
   return result
 }

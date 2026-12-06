@@ -42,18 +42,25 @@ only reads the files, and never writes to them or to app data.
 
 ## IndexedDB migration phase
 
-`src/stagedFinancialStore.js` is an isolated prototype, not the app's active
-storage. It copies supported backup keys byte-for-byte, keeps a legacy snapshot,
-and uses IndexedDB transactions and revision checks for staged changes. It never
-writes or deletes localStorage. Tests use synthetic records only.
+`src/stagedFinancialStore.js` and `src/indexedFinancialSession.js` are not the
+app's active storage. They copy supported backup keys byte-for-byte, keep a legacy
+snapshot, validate saved financial data, and use IndexedDB transactions and
+revision checks for staged changes. They never write or delete localStorage.
+Tests use synthetic records only.
+
+The isolated browser harness initializes a session before rendering the real
+Accounts component and tests clearing, unclearing, and rescheduling a linked
+debt payment. Only those component workflows have been adapted; other Accounts
+writes are blocked in this harness. Other app workflows still use localStorage.
+Do not provide an IndexedDB session to the full app yet.
 
 The app still uses localStorage, and its linked saves and backup restores are not
 IndexedDB-atomic. A legacy tab can write between a conflict check and an IndexedDB
 commit; conflict checks alone cannot make cutover safe. Do not enable this store
 for existing users until initialization, all writers and backup operations are
 integrated, legacy-tab conflicts are safely resolved, and browser failure and
-recovery behavior is verified. The prototype does not validate migrated legacy
-records, request persistent storage, or provide an initialization/recovery UI.
+recovery behavior is verified. The app does not yet request persistent storage
+or provide an IndexedDB initialization/recovery UI.
 Offline reopening of the app shell is not guaranteed because the app has no
 service worker.
 

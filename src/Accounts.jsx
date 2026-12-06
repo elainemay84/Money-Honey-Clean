@@ -41,9 +41,10 @@ const money = amount =>
 
 // editRequest ({ transactionId, accountId }) opens the editor for that exact transaction, so other screens
 // (such as Reports) reuse this editor instead of duplicating it.
-export default function Accounts({ editRequest = null, onEditConsumed, onEditFinished, entryRequest = null, onQuickAddFinished }) {
+export default function Accounts({ editRequest = null, onEditConsumed, onEditFinished, entryRequest = null, onQuickAddFinished, indexedSession = null }) {
+  const readStorage = indexedSession?.storage ?? localStorage
   const [initialAccountData] = useState(() =>
-    loadAccountData(startingAccounts, startingTransactions)
+    loadAccountData(startingAccounts, startingTransactions, readStorage)
   )
   const [startEdit] = useState(() => {
     if (!editRequest) return null
@@ -58,7 +59,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     !item.archived && item.id === entryRequest?.accountId)?.id ?? null)
   const [accounts, setAccounts] = useState(initialAccountData.accounts)
   const [transactions, setTransactions] = useState(initialAccountData.transactions)
-  const [debts, setDebts] = useState(() => loadDebts())
+  const [debts, setDebts] = useState(() => loadDebts(readStorage))
   const nextAccountId = useRef(
     initialAccountData.accounts.reduce((maxId, item) => Math.max(maxId, item.id), 0) + 1
   )
@@ -106,7 +107,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
 
   useEffect(() => {
     const refreshAccountData = () => {
-      const current = loadSavedAccountData()
+      const current = loadSavedAccountData(readStorage)
       if (!current) return
       setAccounts(current.accounts)
       setTransactions(current.transactions)
@@ -118,17 +119,17 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
       window.removeEventListener('money-honey-accounts-updated', refreshAccountData)
       window.removeEventListener('storage', refreshAccountData)
     }
-  }, [])
+  }, [readStorage])
 
   useEffect(() => {
-    const refreshDebts = () => setDebts(loadDebts())
+    const refreshDebts = () => setDebts(loadDebts(readStorage))
     window.addEventListener('money-honey-debts-updated', refreshDebts)
     window.addEventListener('storage', refreshDebts)
     return () => {
       window.removeEventListener('money-honey-debts-updated', refreshDebts)
       window.removeEventListener('storage', refreshDebts)
     }
-  }, [])
+  }, [readStorage])
 
   useEffect(() => {
     if (openedFromRequest.current && !isAddTransactionOpen) {
@@ -188,7 +189,14 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     ? existingPayment.installmentNumber != null ? String(existingPayment.installmentNumber) : existingPayment.extraPayment ? 'extra' : ''
     : ''
 
+  function allowLegacyWrite() {
+    if (!indexedSession) return true
+    setInputError('This action is not available in the IndexedDB integration test.')
+    return false
+  }
+
   function updateAccounts(updater) {
+    if (!allowLegacyWrite()) return
     try {
       const current = loadSavedAccountData()
       if (!current || JSON.stringify(current.accounts) !== JSON.stringify(accounts)) {
@@ -228,6 +236,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
 
   function addAccount(event) {
     event.preventDefault()
+    if (!allowLegacyWrite()) return
     let openingBalance
     try {
       openingBalance = parseFinancialAmount(newAccountOpeningBalance || '0', 'Opening balance', { signed: true })
@@ -256,6 +265,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
   }
 
   function deleteAccount(id) {
+    if (!allowLegacyWrite()) return
     const nextAccounts = accounts.filter(item => item.id !== id)
     const nextTransactions = transactions.filter(item => item.accountId !== id)
     setAccounts(nextAccounts)
@@ -264,27 +274,38 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
   }
 
   function updateTransactionSort(sort) {
+    if (!allowLegacyWrite()) return
     setTransactionSort(sort)
     localStorage.setItem('money-honey-transaction-sort', sort)
   }
 
-  function toggleCleared(id) {
+  async function toggleCleared(id) {
     const transaction = transactions.find(item => item.id === id)
     if (!transaction) return
     try {
-      setOccurrenceTransactionCleared(id, !transaction.cleared)
+      if (indexedSession) {
+        await indexedSession.transaction(draft => {
+          const current = loadSavedAccountData(draft)?.transactions.find(item => item.id === id)
+          if (!current || JSON.stringify(current) !== JSON.stringify(transaction)) {
+            throw new Error('This transaction changed. Reopen it before editing.')
+          }
+          return setOccurrenceTransactionCleared(id, !transaction.cleared, draft)
+        })
+      } else {
+        setOccurrenceTransactionCleared(id, !transaction.cleared)
+      }
       setInputError('')
     } catch (error) {
       setInputError(error.message)
     }
   }
 
-  function updateDate(id, date) {
+  async function updateDate(id, date) {
     if (!date) return
     const transaction = transactions.find(item => item.id === id)
     if (!transaction || transaction.date === date) return
     try {
-      withFinancialTransaction(localStorage, draft => {
+      const update = draft => {
         const current = loadSavedAccountData(draft)
         const saved = current?.transactions.find(item => item.id === id)
         if (!saved || JSON.stringify(saved) !== JSON.stringify(transaction)) {
@@ -293,7 +314,9 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
         const updated = moveTransactionToDate(current.transactions, id, date, getNextTransactionSequence(current.transactions))
         saveAccountData(current.accounts, updated, draft)
         if (saved.linkedDebtPaymentId) reconcileDebtPaymentForTransaction(id, draft)
-      })
+      }
+      if (indexedSession) await indexedSession.transaction(update)
+      else withFinancialTransaction(localStorage, update)
       setInputError('')
     } catch (error) {
       setInputError(error.message)
@@ -337,7 +360,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
 
   useEffect(() => {
     if (!editRequest) return
-    const currentTransactions = loadSavedAccountData()?.transactions || initialAccountData.transactions
+    const currentTransactions = loadSavedAccountData(readStorage)?.transactions || initialAccountData.transactions
     const target = currentTransactions.find(item =>
       String(item.id) === String(editRequest.transactionId) &&
       (editRequest.accountId == null || String(item.accountId) === String(editRequest.accountId)))
@@ -355,10 +378,10 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
 
 
   function getTransactionAssociations(transaction) {
-    const billData = localStorage.getItem(BILL_STORAGE_KEY) === null
+    const billData = readStorage.getItem(BILL_STORAGE_KEY) === null
       ? { bills: [], incomes: [] }
-      : loadBillData([])
-    const debts = loadDebts()
+      : loadBillData([], readStorage)
+    const debts = loadDebts(readStorage)
     return {
       bill: transaction.linkedOccurrenceType === 'bill'
         || transaction.linkedOccurrenceId?.startsWith('bill:')
@@ -397,6 +420,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
   }
 
   function deleteTransaction() {
+    if (!allowLegacyWrite()) return
     if (!deleteConfirmation) return
     const { transaction, associations } = deleteConfirmation
     if (!transactions.some(item => item.id === transaction.id)) {
@@ -422,6 +446,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
 
   function addTransaction(event) {
     event.preventDefault()
+    if (!allowLegacyWrite()) return
 
     let amount
     try {
@@ -927,6 +952,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
 
   return (
     <main style={{ maxWidth: 460, margin: 'auto', paddingBottom: 210 }}>
+      {indexedSession && inputError && <p role="alert">{inputError}</p>}
       {categoryMemoryError && <p role="alert">{categoryMemoryError}</p>}
       <PageHeader backLabel="Accounts" onBack={() => setScreen('overview')}>
         {account?.name ?? 'Accounts'}
