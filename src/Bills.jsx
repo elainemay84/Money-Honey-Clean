@@ -353,6 +353,13 @@ export default function Bills({ statementExtractor, indexedSession = null } = {}
     }
   }, [readStorage])
 
+  useEffect(() => {
+    if (!indexedSession) return undefined
+    const refreshCategories = () => setCategoryConfig(readCategoryConfig(readStorage))
+    window.addEventListener('money-honey-categories-updated', refreshCategories)
+    return () => window.removeEventListener('money-honey-categories-updated', refreshCategories)
+  }, [indexedSession, readStorage])
+
   function updateBills(nextBills, storage = localStorage) {
     saveBillData({ bills: nextBills }, storage)
     if (!isFinancialDraft(storage)) {

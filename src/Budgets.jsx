@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import FinancialInput from './FinancialInput'
 import { parseFinancialAmount } from './financialAmounts.js'
 import { getCategories, getHistoricalCategories, getReportingTransactions, loadCategoryConfig } from './categoryData.js'
@@ -45,6 +45,12 @@ export default function Budgets({ transactions, today, indexedSession = null }) 
   const [editingBudget, setEditingBudget] = useState(null)
   const [budgetAmount, setBudgetAmount] = useState('')
   const [showSuggestions, setShowSuggestions] = useState(false)
+  useEffect(() => {
+    if (!indexedSession) return undefined
+    const refresh = () => setBudgetSettings(loadBudgetSettings(storage))
+    window.addEventListener('money-honey-budget-settings-updated', refresh)
+    return () => window.removeEventListener('money-honey-budget-settings-updated', refresh)
+  }, [indexedSession, storage])
   const categoryConfig = loadCategoryConfig(storage)
   const { customCategories, builtInNames, disabledBuiltIns } = categoryConfig
   const mode = budgetSettings.mode
@@ -233,7 +239,7 @@ export default function Budgets({ transactions, today, indexedSession = null }) 
 
   if (isSettingsOpen) {
     return (
-      <main style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
+      <main data-financial-draft style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
         {indexedSession && notice && <p role="alert">{notice}</p>}
         <PageHeader backLabel="Budgets" onBack={closeBudgetSettings}>Budget Settings</PageHeader>
         <section style={{ ...card, padding: '12px 14px' }}>

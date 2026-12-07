@@ -6,6 +6,9 @@ import {
   loadCustomThemes,
   previewTextColor,
   saveCustomThemes,
+  saveThemeSettings,
+  CUSTOM_THEME_STORAGE_KEY,
+  THEME_STORAGE_KEY,
   THEME_PRESETS
 } from './themeData.js'
 import PageHeader from './PageHeader'
@@ -150,12 +153,21 @@ export default function Themes({
   onSave,
   onBack,
   onManualTheme,
-  manualMode = false
+  manualMode = false,
+  indexedSession = null,
+  onIndexedSave
 }) {
-  const [customThemes, setCustomThemes] = useState(() => loadCustomThemes())
+  const storage = indexedSession?.storage ?? localStorage
+  const [customThemes, setCustomThemes] = useState(() => loadCustomThemes(storage))
+  const initialSnapshot = useRef(indexedSession
+    ? [storage.getItem(THEME_STORAGE_KEY), storage.getItem(CUSTOM_THEME_STORAGE_KEY)]
+    : null)
+  const saving = useRef(false)
   const [customName, setCustomName] = useState('')
   const [editingCustomId, setEditingCustomId] = useState(null)
   const [statusMessage, setStatusMessage] = useState('')
+  const [saveError, setSaveError] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
   const [gradientExpanded, setGradientExpanded] = useState(false)
   const editorColors = colorsFor(settings)
   const editorBackground = backgroundStyleFor(settings)
@@ -166,9 +178,43 @@ export default function Themes({
     return () => window.clearTimeout(timer)
   }, [statusMessage])
 
-  function saveTheme(settingsToSave) {
-    onSave(settingsToSave)
-    setStatusMessage('Theme saved!')
+  function commitTheme(settingsToSave, nextThemes, onSuccess = () => {}, preview = settings) {
+    if (!indexedSession) {
+      if (nextThemes) setCustomThemes(saveCustomThemes(nextThemes))
+      if (settingsToSave) onSave(settingsToSave)
+      onSuccess()
+      if (settingsToSave) setStatusMessage('Theme saved!')
+      return
+    }
+    return commitIndexedTheme(settingsToSave, nextThemes, onSuccess, preview)
+  }
+
+  async function commitIndexedTheme(settingsToSave, nextThemes, onSuccess, preview) {
+    if (saving.current) return
+    saving.current = true
+    setIsSaving(true)
+    setSaveError('')
+    try {
+      const saved = await indexedSession.transaction(draft => {
+        const current = [draft.getItem(THEME_STORAGE_KEY), draft.getItem(CUSTOM_THEME_STORAGE_KEY)]
+        if (JSON.stringify(current) !== JSON.stringify(initialSnapshot.current)) {
+          throw new Error('Theme settings changed. Reopen this screen before saving.')
+        }
+        if (nextThemes) saveCustomThemes(nextThemes, draft)
+        const result = settingsToSave ? saveThemeSettings(settingsToSave, draft) : null
+        return { result, snapshot: [draft.getItem(THEME_STORAGE_KEY), draft.getItem(CUSTOM_THEME_STORAGE_KEY)] }
+      })
+      initialSnapshot.current = saved.snapshot
+      if (nextThemes) setCustomThemes(nextThemes)
+      if (saved.result) onIndexedSave(saved.result, preview)
+      onSuccess()
+      if (settingsToSave) setStatusMessage('Theme saved!')
+    } catch (error) {
+      setSaveError(error.message)
+    } finally {
+      saving.current = false
+      setIsSaving(false)
+    }
   }
 
   function chooseTheme(theme) {
@@ -183,9 +229,10 @@ export default function Themes({
       colors: colorsFor({ colors: theme.colors })
     }
     onPreview(nextSettings)
-    onSave(nextSettings)
-    setEditingCustomId(theme.id.startsWith('custom-') ? theme.id : null)
-    setCustomName(theme.id.startsWith('custom-') ? theme.name : '')
+    commitTheme(nextSettings, null, () => {
+      setEditingCustomId(theme.id.startsWith('custom-') ? theme.id : null)
+      setCustomName(theme.id.startsWith('custom-') ? theme.name : '')
+    }, nextSettings)
   }
 
   function updateColor(key, value) {
@@ -215,9 +262,7 @@ export default function Themes({
       colors: editorColors
     }
     const nextThemes = [...customThemes, customTheme]
-    setCustomThemes(saveCustomThemes(nextThemes))
-    setEditingCustomId(customTheme.id)
-    saveTheme({ ...customTheme, themeId: customTheme.id })
+    commitTheme({ ...customTheme, themeId: customTheme.id }, nextThemes, () => setEditingCustomId(customTheme.id))
   }
 
   function updateSelected() {
@@ -235,8 +280,7 @@ export default function Themes({
       colors: editorColors
     }
     const nextThemes = customThemes.map(theme => theme.id === editingCustomId ? updated : theme)
-    setCustomThemes(saveCustomThemes(nextThemes))
-    saveTheme({ ...updated, themeId: updated.id })
+    commitTheme({ ...updated, themeId: updated.id }, nextThemes)
   }
 
   function editCustomTheme(theme) {
@@ -265,13 +309,12 @@ export default function Themes({
       colors: colorsFor(theme)
     }
     onPreview(appliedTheme)
-    saveTheme(appliedTheme)
+    commitTheme(appliedTheme, null, undefined, appliedTheme)
   }
 
   function deleteCustomTheme(theme) {
     if (!window.confirm(`Delete ${theme.name}?`)) return
     const nextThemes = customThemes.filter(item => item.id !== theme.id)
-    setCustomThemes(saveCustomThemes(nextThemes))
     if (settings.themeId === theme.id) {
       const fallback = {
         ...THEME_PRESETS[0],
@@ -280,18 +323,21 @@ export default function Themes({
         backgroundStyle: undefined,
         colors: colorsFor(THEME_PRESETS[0])
       }
-      onPreview(fallback)
-      saveTheme(fallback)
-      setEditingCustomId(null)
-      setCustomName('')
+      commitTheme(fallback, nextThemes, () => {
+        setEditingCustomId(null)
+        setCustomName('')
+      })
     } else if (editingCustomId === theme.id) {
-      setEditingCustomId(null)
-      setCustomName('')
-    }
+      commitTheme(null, nextThemes, () => {
+        setEditingCustomId(null)
+        setCustomName('')
+      })
+    } else commitTheme(null, nextThemes)
   }
 
   return (
-    <main style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
+    <main inert={isSaving || undefined} aria-busy={isSaving || undefined} style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
+      {saveError && <p role="alert">{saveError}</p>}
       <PageHeader
         className={manualMode ? 'manual-theme-header' : 'themes-page-header'}
         backLabel={manualMode ? 'Themes & Fonts' : 'Settings'}

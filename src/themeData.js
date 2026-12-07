@@ -482,8 +482,8 @@ export function loadCustomThemes(storage = localStorage) {
   }
 }
 
-export function saveCustomThemes(themes) {
-  localStorage.setItem(CUSTOM_THEME_STORAGE_KEY, JSON.stringify(themes))
+export function saveCustomThemes(themes, storage = localStorage) {
+  storage.setItem(CUSTOM_THEME_STORAGE_KEY, JSON.stringify(themes))
   return themes
 }
 
@@ -519,9 +519,9 @@ export function loadThemeSettings(storage = localStorage) {
   }
 }
 
-export function saveThemeSettings(settings) {
+export function saveThemeSettings(settings, storage = localStorage) {
   const preset = THEME_PRESETS.find(theme => theme.id === settings.themeId)
-    ?? loadCustomThemes().find(theme => theme.id === settings.themeId)
+    ?? loadCustomThemes(storage).find(theme => theme.id === settings.themeId)
     ?? defaultTheme
   const value = {
     presetVersion: THEME_PRESET_VERSION,
@@ -535,6 +535,6 @@ export function saveThemeSettings(settings) {
       : undefined,
     colors: { ...preset.colors, ...(settings.colors ?? {}) }
   }
-  localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(value))
+  storage.setItem(THEME_STORAGE_KEY, JSON.stringify(value))
   return value
 }

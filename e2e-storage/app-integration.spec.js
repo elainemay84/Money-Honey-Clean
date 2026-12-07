@@ -22,6 +22,7 @@ async function seed(page) {
 }
 
 async function snapshot(page) {
+  await page.waitForFunction(() => Boolean(window.indexedSession))
   return page.evaluate(async () => {
     const { createBackupSnapshot } = await import('/src/backupData.js')
     return createBackupSnapshot(window.indexedSession.storage).data
@@ -148,6 +149,254 @@ test('appearance size saves in IndexedDB and survives reopening without altering
   await page.reload()
   await expect(page.locator('.app-shell')).toHaveClass(/appearance-large/)
   expect(await snapshot(page)).toEqual(saved)
+})
+
+test('theme changes and custom theme deletion are atomic and survive reopening', async ({ page }) => {
+  const legacy = await seed(page)
+  await page.goto('/e2e-storage/app.html')
+  await navigate(page, 'More')
+  await page.getByRole('button', { name: /^Settings/ }).click()
+  await page.getByRole('button', { name: /Themes & Fonts/ }).click()
+  await page.getByRole('button', { name: /Manual Theme/ }).click()
+  await page.getByLabel('Custom theme name').fill('Synthetic theme')
+  await page.getByLabel('Accent', { exact: true }).fill('#123456')
+  const before = await snapshot(page)
+  await page.evaluate(() => {
+    window.originalPut = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function () { throw new Error('Synthetic theme save failure') }
+  })
+  await page.getByRole('button', { name: 'Save as New' }).click()
+  await expect(page.getByRole('alert')).toContainText('Synthetic theme save failure')
+  expect(await snapshot(page)).toEqual(before)
+  await page.evaluate(() => { IDBObjectStore.prototype.put = window.originalPut })
+  await page.getByRole('button', { name: 'Save as New' }).click()
+  await expect(page.getByText('Theme saved!')).toBeVisible()
+  let saved = await snapshot(page)
+  let custom = JSON.parse(saved['money-honey-custom-themes'])
+  let active = JSON.parse(saved['money-honey-theme-settings'])
+  expect(custom).toHaveLength(1)
+  expect(custom[0]).toMatchObject({ name: 'Synthetic theme', colors: { accent: '#123456' } })
+  expect(active.themeId).toBe(custom[0].id)
+  expect(saved['money-honey-account-data']).toBe(legacy['money-honey-account-data'])
+  expect(await legacySnapshot(page)).toEqual(legacy)
+  await page.getByLabel('Accent', { exact: true }).fill('#654321')
+  await page.getByRole('button', { name: 'Update Selected' }).click()
+  await expect.poll(async () => JSON.parse((await snapshot(page))['money-honey-custom-themes'])[0].colors.accent).toBe('#654321')
+  saved = await snapshot(page)
+  custom = JSON.parse(saved['money-honey-custom-themes'])
+  active = JSON.parse(saved['money-honey-theme-settings'])
+  expect(active.colors.accent).toBe('#654321')
+  expect(active.themeId).toBe(custom[0].id)
+  await page.reload()
+  await expect(page.locator('.app-shell')).toHaveClass(new RegExp(`theme-${custom[0].id}`))
+  await navigate(page, 'More')
+  await page.getByRole('button', { name: /^Settings/ }).click()
+  await page.getByRole('button', { name: /Themes & Fonts/ }).click()
+  await page.getByRole('button', { name: /Manual Theme/ }).click()
+  await page.evaluate(() => {
+    window.originalPut = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function () { throw new Error('Synthetic theme delete failure') }
+  })
+  page.once('dialog', dialog => dialog.accept())
+  await page.locator('.saved-theme-card').getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('alert')).toContainText('Synthetic theme delete failure')
+  expect(await snapshot(page)).toEqual(saved)
+  await page.evaluate(() => { IDBObjectStore.prototype.put = window.originalPut })
+  page.once('dialog', dialog => dialog.accept())
+  await page.locator('.saved-theme-card').getByRole('button', { name: 'Delete' }).click()
+  await expect(page.locator('.saved-theme-card')).toHaveCount(0)
+  const deleted = await snapshot(page)
+  expect(JSON.parse(deleted['money-honey-custom-themes'])).toEqual([])
+  expect(JSON.parse(deleted['money-honey-theme-settings']).themeId).toBe('honey-classic')
+  expect(await legacySnapshot(page)).toEqual(legacy)
+})
+
+test('stale custom theme editor retains its draft and cannot overwrite a newer theme', async ({ page, context }) => {
+  const legacy = await seed(page)
+  await page.goto('/e2e-storage/app.html')
+  await navigate(page, 'More')
+  await page.getByRole('button', { name: /^Settings/ }).click()
+  await page.getByRole('button', { name: /Themes & Fonts/ }).click()
+  await page.getByRole('button', { name: /Manual Theme/ }).click()
+  await page.getByLabel('Custom theme name').fill('Unsaved theme')
+  const other = await context.newPage()
+  await other.goto('/e2e-storage/app.html')
+  await other.evaluate(async () => {
+    const { loadThemeSettings, saveThemeSettings } = await import('/src/themeData.js')
+    await window.indexedSession.transaction(draft => {
+      saveThemeSettings({ ...loadThemeSettings(draft), themeId: 'midnight' }, draft)
+    })
+  })
+  const committed = await snapshot(other)
+  await page.bringToFront()
+  await page.getByRole('button', { name: 'Save as New' }).click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.getByLabel('Custom theme name')).toHaveValue('Unsaved theme')
+  expect(await snapshot(other)).toEqual(committed)
+  expect(await legacySnapshot(page)).toEqual(legacy)
+})
+
+test('theme and appearance preferences refresh in another tab without changing legacy storage', async ({ page, context }) => {
+  const legacy = await seed(page)
+  await page.goto('/e2e-storage/app.html')
+  const other = await context.newPage()
+  await other.goto('/e2e-storage/app.html')
+  await other.evaluate(async () => {
+    const { loadThemeSettings, saveThemeSettings } = await import('/src/themeData.js')
+    const { saveAppearanceSize } = await import('/src/appearanceData.js')
+    await window.indexedSession.transaction(draft => {
+      saveThemeSettings({ ...loadThemeSettings(draft), themeId: 'midnight' }, draft)
+      saveAppearanceSize('large', draft)
+    })
+  })
+  await page.bringToFront()
+  await expect(page.locator('.app-shell')).toHaveClass(/theme-midnight/, { timeout: 10_000 })
+  await expect(page.locator('.app-shell')).toHaveClass(/appearance-large/)
+  expect(await legacySnapshot(page)).toEqual(legacy)
+  await page.reload()
+  await expect(page.locator('.app-shell')).toHaveClass(/theme-midnight/)
+  await expect(page.locator('.app-shell')).toHaveClass(/appearance-large/)
+})
+
+test('account and debt screens refresh committed updates from another tab', async ({ page, context }) => {
+  const legacy = await seed(page)
+  await page.goto('/e2e-storage/app.html')
+  const other = await context.newPage()
+  await other.goto('/e2e-storage/app.html')
+  await navigate(page, 'Accounts')
+  await other.evaluate(async () => {
+    const { loadSavedAccountData, saveAccountData } = await import('/src/accountStorage.js')
+    await window.indexedSession.transaction(draft => {
+      const current = loadSavedAccountData(draft)
+      saveAccountData(current.accounts.map(account => ({ ...account, name: 'Updated synthetic account' })), current.transactions, draft)
+    })
+  })
+  await page.bringToFront()
+  await expect(page.getByText('Updated synthetic account')).toBeVisible({ timeout: 10_000 })
+  await navigate(page, 'Debt')
+  await other.evaluate(async () => {
+    const { loadDebts, saveDebts } = await import('/src/debtData.js')
+    await window.indexedSession.transaction(draft => {
+      saveDebts(loadDebts(draft).map(debt => ({ ...debt, name: 'Updated synthetic debt' })), draft)
+    })
+  })
+  await expect(page.getByText('Updated synthetic debt')).toBeVisible({ timeout: 10_000 })
+  expect(await legacySnapshot(page)).toEqual(legacy)
+})
+
+test('budget settings keep an unfocused draft and reject stale saves until closed', async ({ page, context }) => {
+  const legacy = await seed(page)
+  await page.goto('/e2e-storage/app.html')
+  const other = await context.newPage()
+  await other.goto('/e2e-storage/app.html')
+  await navigate(page, 'Budgets')
+  await page.getByRole('button', { name: 'Budget settings' }).click()
+  await page.getByRole('radio', { name: /Smart Budget/ }).check()
+  await other.evaluate(async () => {
+    const { loadBudgetSettings, saveBudgetSettings } = await import('/src/budgetData.js')
+    await window.indexedSession.transaction(draft => {
+      saveBudgetSettings({ ...loadBudgetSettings(draft), period: 'paycheck' }, draft)
+    })
+  })
+  const saved = await snapshot(other)
+  await page.bringToFront()
+  await page.getByRole('heading', { name: 'Budget Settings' }).click()
+  await page.waitForTimeout(2500)
+  await expect(page.getByRole('radio', { name: /Smart Budget/ })).toBeChecked()
+  expect((await snapshot(page))['money-honey-budget-settings']).toBe(legacy['money-honey-budget-settings'])
+  await page.getByRole('button', { name: 'Save Settings' }).click()
+  await expect(page.getByRole('alert')).toContainText('Financial data changed')
+  expect(await snapshot(other)).toEqual(saved)
+  await page.getByRole('button', { name: /Budgets/ }).first().click()
+  await expect.poll(async () => (await snapshot(page))['money-honey-budget-settings']).toBe(saved['money-honey-budget-settings'])
+  await page.getByRole('button', { name: 'Budget settings' }).click()
+  await expect(page.getByLabel('Budget period')).toHaveValue('paycheck')
+  expect(await legacySnapshot(page)).toEqual(legacy)
+})
+
+test('bill list refreshes another tab’s new schedule without changing legacy data', async ({ page, context }) => {
+  const legacy = await seed(page)
+  await page.goto('/e2e-storage/app.html')
+  const other = await context.newPage()
+  await other.goto('/e2e-storage/app.html')
+  await navigate(page, 'Bills')
+  await other.evaluate(async () => {
+    const { loadBillData, saveBillData, formatLocalDate } = await import('/src/billData.js')
+    await window.indexedSession.transaction(draft => {
+      const current = loadBillData([], draft)
+      saveBillData({ ...current, bills: [...current.bills, {
+        id: 21, name: 'Synthetic cross-tab bill', amount: 12, dueDate: formatLocalDate(new Date()), frequency: 'monthly'
+      }] }, draft)
+    })
+  })
+  await page.bringToFront()
+  await expect(page.getByText('Synthetic cross-tab bill').first()).toBeVisible({ timeout: 10_000 })
+  expect(await legacySnapshot(page)).toEqual(legacy)
+  await page.reload()
+  await navigate(page, 'Bills')
+  await expect(page.getByText('Synthetic cross-tab bill').first()).toBeVisible()
+})
+
+test('budget and report calculations refresh from another tab’s committed data', async ({ page, context }) => {
+  const legacy = await seed(page)
+  await page.goto('/e2e-storage/app.html')
+  const other = await context.newPage()
+  await other.goto('/e2e-storage/app.html')
+  await navigate(page, 'Budgets')
+  await other.evaluate(async () => {
+    const { loadSavedAccountData, saveAccountData } = await import('/src/accountStorage.js')
+    const { saveBudgets } = await import('/src/budgetData.js')
+    const { formatLocalDate } = await import('/src/billData.js')
+    await window.indexedSession.transaction(draft => {
+      const current = loadSavedAccountData(draft)
+      saveAccountData(current.accounts, [...current.transactions, {
+        id: 21, accountId: 1, name: 'Synthetic purchase', amount: -37,
+        date: formatLocalDate(new Date()), category: 'Groceries', categoryType: 'expense'
+      }], draft)
+      saveBudgets({ Groceries: 175 }, 'manual', draft)
+    })
+  })
+  await page.bringToFront()
+  await expect(page.getByRole('button', { name: /Groceries/ })).toContainText('$37.00 / $175.00', { timeout: 10_000 })
+  await navigate(page, 'More')
+  await page.getByRole('button', { name: /^Reports/ }).click()
+  await expect(page.locator('[data-report-row="Groceries"]')).toContainText('$37.00')
+  await other.evaluate(async () => {
+    const { loadSavedAccountData, saveAccountData } = await import('/src/accountStorage.js')
+    await window.indexedSession.transaction(draft => {
+      const current = loadSavedAccountData(draft)
+      saveAccountData(current.accounts, current.transactions.map(item => ({ ...item, amount: -39 })), draft)
+    })
+  })
+  await expect(page.locator('[data-report-row="Groceries"]')).toContainText('$39.00', { timeout: 10_000 })
+  expect(await legacySnapshot(page)).toEqual(legacy)
+})
+
+test('account management retains an unfinished opening-balance edit until leaving', async ({ page, context }) => {
+  const legacy = await seed(page)
+  await page.goto('/e2e-storage/app.html')
+  const other = await context.newPage()
+  await other.goto('/e2e-storage/app.html')
+  await navigate(page, 'Accounts')
+  await page.getByTitle('Manage Accounts').click()
+  await page.getByLabel('Opening balance for Synthetic account').fill('')
+  await other.evaluate(async () => {
+    const { loadSavedAccountData, saveAccountData } = await import('/src/accountStorage.js')
+    await window.indexedSession.transaction(draft => {
+      const current = loadSavedAccountData(draft)
+      saveAccountData(current.accounts.map(account => ({ ...account, name: 'Concurrent name' })), current.transactions, draft)
+    })
+  })
+  const saved = await snapshot(other)
+  await page.bringToFront()
+  await page.getByText('Manage Accounts', { exact: true }).click()
+  await page.waitForTimeout(2500)
+  await expect(page.getByLabel('Opening balance for Synthetic account')).toHaveValue('')
+  expect((await snapshot(page))['money-honey-account-data']).toBe(legacy['money-honey-account-data'])
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByText('Concurrent name')).toBeVisible({ timeout: 10_000 })
+  expect(await snapshot(page)).toEqual(saved)
+  expect(await legacySnapshot(page)).toEqual(legacy)
 })
 
 for (const [kind, title, confirm] of [

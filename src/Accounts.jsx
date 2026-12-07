@@ -95,7 +95,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     return linkedDebt ? String(linkedDebt.id) : ''
   })
   const [installmentChoice, setInstallmentChoice] = useState('')
-  const [categoryConfig] = useState(() => loadCategoryConfig(readStorage))
+  const [categoryConfig, setCategoryConfig] = useState(() => loadCategoryConfig(readStorage))
   const [category, setCategory] = useState(startEdit ? startEdit.transaction.category ?? '' : getDefaultCategoryForFlow('out', categoryConfig))
   const [categoryType, setCategoryType] = useState(startEdit ? getTransactionCategoryType(startEdit.transaction, categoryConfig) : 'expense')
   const [categoryWasChosen, setCategoryWasChosen] = useState(Boolean(startEdit))
@@ -119,7 +119,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
 
   useEffect(() => {
     const refreshAccountData = () => {
-      const current = loadSavedAccountData(readStorage)
+      const current = loadSavedAccountData(readStorage) ?? (indexedSession ? { accounts: [], transactions: [] } : null)
       if (!current) return
       if (!pendingAccountWrites.current) {
         optimisticAccounts.current = current.accounts
@@ -134,7 +134,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
       window.removeEventListener('money-honey-accounts-updated', refreshAccountData)
       window.removeEventListener('storage', refreshAccountData)
     }
-  }, [readStorage])
+  }, [indexedSession, readStorage])
 
   useEffect(() => {
     const refreshDebts = () => setDebts(loadDebts(readStorage))
@@ -145,6 +145,18 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
       window.removeEventListener('storage', refreshDebts)
     }
   }, [readStorage])
+
+  useEffect(() => {
+    if (!indexedSession) return undefined
+    const refreshCategories = () => setCategoryConfig(loadCategoryConfig(readStorage))
+    const refreshSort = () => setTransactionSort(readStorage.getItem('money-honey-transaction-sort') === 'asc' ? 'asc' : 'desc')
+    window.addEventListener('money-honey-categories-updated', refreshCategories)
+    window.addEventListener('money-honey-transaction-sort-updated', refreshSort)
+    return () => {
+      window.removeEventListener('money-honey-categories-updated', refreshCategories)
+      window.removeEventListener('money-honey-transaction-sort-updated', refreshSort)
+    }
+  }, [indexedSession, readStorage])
 
   useEffect(() => {
     if (openedFromRequest.current && !isAddTransactionOpen) {
@@ -930,7 +942,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
 
   if (screen === 'manage') {
     return (
-      <main style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
+      <main data-financial-draft style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
         {inputError && <p role="alert">{inputError}</p>}
         <div className="page-heading-row page-title-row" style={{
           alignItems: 'center',

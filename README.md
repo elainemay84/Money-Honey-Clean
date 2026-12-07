@@ -71,10 +71,10 @@ management, and the payoff planner reached from Debt also use the test session.
 Linked pending debt transactions are removed on deletion only when their links
 and scheduled status can be verified; uncertain links require review. Cleared
 transactions remain. In test mode, appearance size, Categories & Payees, and
-profile reset/delete use the session. Reset and delete retain their existing
+profile reset/delete, and themes and custom themes use the session. Custom-theme
+list and active-theme changes commit together. Reset and delete retain their existing
 confirmation, backup, and deletion scope, including preserving payoff plans.
-Theme Settings actions remain blocked in the test-only app. Do not enable the
-session for production users.
+Do not enable the session for production users.
 
 The app still uses localStorage, and its linked saves and backup restores are not
 IndexedDB-atomic. A legacy tab can write between a conflict check and an IndexedDB
@@ -83,10 +83,12 @@ for existing users until initialization, all writers and backup operations are
 integrated, legacy-tab conflicts are safely resolved, and browser failure and
 recovery behavior is verified. Persistent-storage requests and the recovery
 screen currently exist only in the isolated test-mode initialization path.
-The Home dashboard refreshes verified changes from other tabs when visible and
-not editing, using notifications and foreground checks. Other screens do not
-automatically refresh; their editors must first gain safe revision-aware
-handling. Stale revision checks reject conflicting writes.
+Financial screens refresh verified changes from other tabs when visible, using
+notifications and foreground checks. Refresh is deferred while forms, dialogs,
+account management, budget settings, or other Settings editors are open, so
+their drafts and confirmations retain their original revision. A stale save is
+rejected; after closing the editor the screen refreshes. The app has static icon
+assets and no configurable app-icon setting.
 Offline reopening of the app shell is not guaranteed because the app has no
 service worker.
 

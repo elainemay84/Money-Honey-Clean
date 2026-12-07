@@ -106,10 +106,13 @@ function MainApp({ indexedSession = null }) {
     : activeTheme.colors.background
 
   useEffect(() => {
-    if (!indexedSession || activePage !== 'Home') return undefined
+    if (!indexedSession) return undefined
     let active = true
     let checking = false
-    const canApply = () => active && document.visibilityState !== 'hidden' && !isUserEditing(document)
+    const canApply = () => active && document.visibilityState !== 'hidden'
+      && !(activePage === 'Settings' && !['menu', 'debt-audit'].includes(settingsView))
+      && !document.querySelector('[data-financial-draft]')
+      && !isUserEditing(document)
     async function check() {
       if (!canApply() || checking) return
       checking = true
@@ -134,7 +137,7 @@ function MainApp({ indexedSession = null }) {
       document.removeEventListener('visibilitychange', check)
       window.clearInterval(timer)
     }
-  }, [indexedSession, activePage])
+  }, [indexedSession, activePage, settingsView])
   const themeStatusColor = themeStyle.statusBar ?? themeColor
   const isDarkTheme = previewTextColor(themeColor) === '#fffaf2'
   const transactions = accountData?.transactions ?? []
@@ -235,8 +238,13 @@ function MainApp({ indexedSession = null }) {
   useEffect(() => {
     if (!indexedSession) return undefined
     const refreshAppearance = () => setAppearanceSize(loadAppearanceSize(readStorage))
+    const refreshTheme = () => setThemeSettings(loadThemeSettings(readStorage))
     window.addEventListener('money-honey-appearance-updated', refreshAppearance)
-    return () => window.removeEventListener('money-honey-appearance-updated', refreshAppearance)
+    window.addEventListener('money-honey-theme-updated', refreshTheme)
+    return () => {
+      window.removeEventListener('money-honey-appearance-updated', refreshAppearance)
+      window.removeEventListener('money-honey-theme-updated', refreshTheme)
+    }
   }, [indexedSession, readStorage])
 
   useEffect(() => {
@@ -764,7 +772,7 @@ function MainApp({ indexedSession = null }) {
 ) : activePage === 'Debt' ? (
   <Debt indexedSession={indexedSession} initialSelectedDebtId={debtReviewId} onReviewConsumed={() => setDebtReviewId(null)} />
 ) : activePage === 'Settings' ? (
-  indexedSession && !['menu', 'backup', 'debt-audit', 'reset', 'delete', 'categories'].includes(settingsView) ? (
+  indexedSession && !['menu', 'backup', 'debt-audit', 'reset', 'delete', 'categories', 'themes', 'manual-theme'].includes(settingsView) ? (
     <main>
       <p role="alert">This settings action is not available in the IndexedDB integration test.</p>
       <button type="button" onClick={() => setSettingsView('menu')}>Back</button>
@@ -780,6 +788,11 @@ function MainApp({ indexedSession = null }) {
     />
   ) : settingsView === 'themes' ? (
     <Themes
+      indexedSession={indexedSession}
+      onIndexedSave={(saved, preview) => {
+        setThemeSettings(saved)
+        setThemePreview(current => current === preview ? null : current)
+      }}
       settings={themePreview ?? themeSettings}
       onPreview={setThemePreview}
       onManualTheme={() => setSettingsView('manual-theme')}
@@ -795,6 +808,11 @@ function MainApp({ indexedSession = null }) {
     />
   ) : settingsView === 'manual-theme' ? (
     <Themes
+      indexedSession={indexedSession}
+      onIndexedSave={(saved, preview) => {
+        setThemeSettings(saved)
+        setThemePreview(current => current === preview ? null : current)
+      }}
       settings={themePreview ?? themeSettings}
       onPreview={setThemePreview}
       manualMode
@@ -921,7 +939,7 @@ function MainApp({ indexedSession = null }) {
             key={item.key}
             type="button"
             onClick={() => {
-              if (indexedSession && !['backup', 'debt-audit', 'reset', 'delete', 'categories'].includes(item.key)) {
+              if (indexedSession && !['backup', 'debt-audit', 'reset', 'delete', 'categories', 'themes'].includes(item.key)) {
                 setIntegrationNotice('This settings action is not available in the IndexedDB integration test.')
                 return
               }

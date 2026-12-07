@@ -22,6 +22,9 @@ const EVENTS = {
   'money-honey-budget-mode': 'money-honey-budget-settings-updated',
   'money-honey-budget-settings': 'money-honey-budget-settings-updated',
   'money-honey-categories': 'money-honey-categories-updated',
+  'money-honey-theme-settings': 'money-honey-theme-updated',
+  'money-honey-custom-themes': 'money-honey-theme-updated',
+  'money-honey-transaction-sort': 'money-honey-transaction-sort-updated',
   'money-honey-appearance-size': 'money-honey-appearance-updated'
 }
 
