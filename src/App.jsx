@@ -24,8 +24,6 @@ import {
   createDemoBills,
   getTodayDate,
   loadBillData,
-  loadBills,
-  loadIncomeSchedules,
   loadPaySchedule
 } from './billData.js'
 import { ACCOUNT_STORAGE_KEY, getMainAccountId, loadAccountData, loadSavedAccountData, saveAccountData } from './accountStorage.js'
@@ -56,11 +54,17 @@ const formatForecastDate = date => new Date(`${date}T00:00:00Z`).toLocaleDateStr
   timeZone: 'UTC'
 })
 
+function readBillSchedules(storage, indexedSession) {
+  return indexedSession && storage.getItem(BILL_STORAGE_KEY) === null
+    ? { bills: [], incomes: [] }
+    : loadBillData(createDemoBills(), storage)
+}
+
 function MainApp({ indexedSession = null }) {
   const readStorage = indexedSession?.storage ?? localStorage
   const [today, setToday] = useState(getTodayDate)
-  const [bills, setBills] = useState(() => loadBills(createDemoBills(), readStorage))
-  const [incomeSchedules, setIncomeSchedules] = useState(() => loadIncomeSchedules(readStorage))
+  const [bills, setBills] = useState(() => readBillSchedules(readStorage, indexedSession).bills)
+  const [incomeSchedules, setIncomeSchedules] = useState(() => readBillSchedules(readStorage, indexedSession).incomes)
   const [accountData, setAccountData] = useState(() =>
     indexedSession
       ? loadSavedAccountData(readStorage) ?? { accounts: [], transactions: [] }
@@ -161,8 +165,9 @@ function MainApp({ indexedSession = null }) {
 
   useEffect(() => {
     const refreshData = () => {
-      setBills(loadBills(createDemoBills(), readStorage))
-      setIncomeSchedules(loadIncomeSchedules(readStorage))
+      const data = readBillSchedules(readStorage, indexedSession)
+      setBills(data.bills)
+      setIncomeSchedules(data.incomes)
     }
     window.addEventListener('money-honey-bills-updated', refreshData)
     window.addEventListener('storage', refreshData)
@@ -170,7 +175,7 @@ function MainApp({ indexedSession = null }) {
       window.removeEventListener('money-honey-bills-updated', refreshData)
       window.removeEventListener('storage', refreshData)
     }
-  }, [readStorage])
+  }, [readStorage, indexedSession])
 
   useEffect(() => {
     const refreshToday = () => setToday(getTodayDate())
@@ -700,7 +705,7 @@ function MainApp({ indexedSession = null }) {
   }}
 />
 ) : activePage === 'Bills' ? (
-  indexedSession ? <p role="alert">Bills are not available in the IndexedDB integration test.</p> : <Bills />
+  <Bills indexedSession={indexedSession} />
 ) : activePage === 'Debt' ? (
   indexedSession ? <p role="alert">Debt editing is not available in the IndexedDB integration test.</p> : <Debt initialSelectedDebtId={debtReviewId} onReviewConsumed={() => setDebtReviewId(null)} />
 ) : activePage === 'Settings' ? (

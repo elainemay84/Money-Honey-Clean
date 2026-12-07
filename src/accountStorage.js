@@ -139,7 +139,10 @@ export function createOccurrenceTransaction(flow, occurrence, actualDate, storag
   if (!actualDate) throw new Error('Choose the actual payment or received date.')
   const data = readAccountDataForMutation(storage)
   const occurrenceId = occurrence.occurrenceId
-  const existing = getLinkedOccurrenceTransaction(data.transactions, flow, occurrence)
+  const linked = data.transactions.filter(transaction =>
+    getLinkedOccurrenceTransaction([transaction], flow, occurrence))
+  if (linked.length > 1) throw new Error('This occurrence has multiple linked transactions. Review them before continuing.')
+  const existing = linked[0]
   if (existing) return { status: 'linked', transaction: existing }
 
   const account = data.accounts.find(item => item.id === occurrence.accountId && !item.archived)
@@ -167,6 +170,9 @@ export function createOccurrenceTransaction(flow, occurrence, actualDate, storag
     (max, transaction) => Math.max(max, transaction.sequence ?? transaction.id),
     0
   ) + 1
+  if (!Number.isSafeInteger(id) || !Number.isSafeInteger(sequence)) {
+    throw new Error('No safe transaction identifier is available for this occurrence.')
+  }
   const linkedFields = getOccurrenceLinkFields(flow, occurrenceId)
   const transaction = {
     id,
@@ -194,13 +200,17 @@ export function linkExistingOccurrenceTransaction(flow, occurrence, transactionI
   if (transaction.accountId !== occurrence.accountId || transaction.amount !== signedAmount) {
     throw new Error('The selected transaction does not match this occurrence account and amount.')
   }
-  const existingLink = getLinkedOccurrenceTransaction(data.transactions, flow, occurrence)
+  const links = data.transactions.filter(item => getLinkedOccurrenceTransaction([item], flow, occurrence))
+  if (links.length > 1) throw new Error('This occurrence has multiple linked transactions. Review them before continuing.')
+  const existingLink = links[0]
   if (existingLink && existingLink.id !== transactionId) {
     throw new Error('This occurrence is already linked to a different transaction.')
   }
-  const isAlreadyLinked = transaction.linkedOccurrenceId
+  const isAlreadyLinked = transaction.linkedOccurrenceType
+    || transaction.linkedOccurrenceId
     || transaction.linkedBillOccurrenceId
     || transaction.linkedIncomeOccurrenceId
+    || transaction.legacyLinkedIncomeOccurrenceId
   if (isAlreadyLinked) {
     if (getLinkedOccurrenceTransaction([transaction], flow, occurrence)) return transaction
     throw new Error('This account transaction is already linked to another occurrence.')

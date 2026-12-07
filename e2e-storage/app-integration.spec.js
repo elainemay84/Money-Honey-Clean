@@ -78,7 +78,10 @@ test('full app reads its dashboard and budgets from IndexedDB and exports and re
     buffer: Buffer.from(JSON.stringify(backup))
   })
   await page.getByRole('button', { name: 'Restore Backup' }).click()
-  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await Promise.all([
+    page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+    page.getByRole('button', { name: 'Continue', exact: true }).click()
+  ])
   await expect(page.getByText('Backup Restored!')).toBeVisible()
   const restored = await snapshot(page)
   expect(JSON.parse(restored['money-honey-manual-budgets']).budgets.Groceries).toBe(175)
@@ -86,11 +89,11 @@ test('full app reads its dashboard and budgets from IndexedDB and exports and re
   expect(await legacySnapshot(page)).toEqual(legacy)
 })
 
-test('full-app test mode blocks unconverted financial screens instead of using localStorage', async ({ page }) => {
+test('full-app test mode blocks unconverted debt screens instead of using localStorage', async ({ page }) => {
   const legacy = await seed(page)
   await page.goto('/e2e-storage/app.html')
   await navigate(page, 'Bills')
-  await expect(page.getByRole('alert')).toContainText('not available')
+  await expect(page.getByRole('button', { name: 'Add bill' })).toBeVisible()
   await navigate(page, 'Debt')
   await expect(page.getByRole('alert')).toContainText('not available')
   expect(await snapshot(page)).toEqual(legacy)

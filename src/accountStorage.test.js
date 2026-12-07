@@ -82,6 +82,30 @@ const incomeOccurrence = {
   accountId: 1
 }
 
+test('ambiguous occurrence links and exhausted transaction identifiers are refused without writes', () => {
+  const storage = createStorage()
+  seedAccounts(storage)
+  const { accounts } = loadSavedAccountData(storage)
+  const linked = [
+    { id: 1, accountId: 1, name: 'Electric', amount: -80, date: '2026-04-10', linkedOccurrenceId: billOccurrence.occurrenceId, linkedOccurrenceType: 'bill' },
+    { id: 2, accountId: 1, name: 'Electric', amount: -80, date: '2026-04-10', linkedBillOccurrenceId: billOccurrence.occurrenceId }
+  ]
+  saveAccountData(accounts, linked, storage)
+  let before = storage.getItem('money-honey-account-data')
+  assert.throws(() => createOccurrenceTransaction('out', billOccurrence, '2026-04-10', storage), /multiple linked transactions/)
+  assert.throws(() => linkExistingOccurrenceTransaction('out', billOccurrence, 1, storage), /multiple linked transactions/)
+  assert.equal(storage.getItem('money-honey-account-data'), before)
+  saveAccountData(accounts, [{ id: 1, accountId: 1, name: 'Electric', amount: -80,
+    date: '2026-04-10', linkedOccurrenceType: 'income' }], storage)
+  before = storage.getItem('money-honey-account-data')
+  assert.throws(() => linkExistingOccurrenceTransaction('out', billOccurrence, 1, storage), /already linked/)
+  assert.equal(storage.getItem('money-honey-account-data'), before)
+  saveAccountData(accounts, [{ id: Number.MAX_SAFE_INTEGER, accountId: 1, name: 'Other', amount: 5, date: '2026-04-10' }], storage)
+  before = storage.getItem('money-honey-account-data')
+  assert.throws(() => createOccurrenceTransaction('out', billOccurrence, '2026-04-10', storage), /No safe transaction identifier/)
+  assert.equal(storage.getItem('money-honey-account-data'), before)
+})
+
 test('paying a bill creates one negative uncleared linked transaction and repeated requests reuse it', () => {
   const storage = createStorage()
   seedAccounts(storage)
