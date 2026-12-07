@@ -77,11 +77,20 @@ export async function openStagedFinancialStore({ name, legacyStorage, indexedDB 
     }
     return state
   }
+  const recoveryCopies = async () => {
+    const state = await read()
+    return {
+      original: state?.legacy ?? null,
+      staged: state?.data ?? null,
+      current: readLegacy(legacyStorage)
+    }
+  }
 
   return {
     close: () => db.close(),
     read,
     verifyLegacy,
+    recoveryCopies,
     async migrate(validate) {
       if (validate !== undefined && typeof validate !== 'function') {
         throw new Error('Financial validation must be a synchronous function.')

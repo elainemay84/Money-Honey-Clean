@@ -33,6 +33,7 @@ import { calculateBudgetSnapshot, loadBudgetSettings, loadBudgets } from './budg
 import { getHistoricalCategories, getReportingTransactions, loadCategoryConfig } from './categoryData.js'
 import { calculateDailySpending } from './dailySpending.js'
 import { loadAppearanceSize, saveAppearanceSize } from './appearanceData.js'
+import { downloadBackup } from './backupData.js'
 import { isUserEditing } from './appUpdate.js'
 import UpdateNotice from './UpdateNotice.jsx'
 import {
@@ -312,6 +313,20 @@ function MainApp({ indexedSession = null }) {
     }
   }
 
+  async function exportConflictCopy(copy) {
+    try {
+      if (copy === 'current') {
+        downloadBackup(localStorage)
+        return
+      }
+      const copies = await indexedSession.recoveryCopies()
+      if (!copies[copy]) throw new Error('No IndexedDB snapshot is available to export.')
+      downloadBackup({ getItem: key => copies[copy][key] ?? null })
+    } catch (error) {
+      setSyncError(`Recovery export failed: ${error.message}`)
+    }
+  }
+
   const settingsMenuItems = [
     {
       key: 'themes',
@@ -392,7 +407,17 @@ function MainApp({ indexedSession = null }) {
     }}
     >
       <PendingOperationNotice />
-      {indexedSession && syncError && <p role="alert">Financial data could not be refreshed: {syncError}</p>}
+      {indexedSession && syncError && (
+        <section role="alert" aria-label="Financial storage recovery">
+          <p>Financial data could not be refreshed: {syncError}</p>
+          {syncError.includes('Legacy financial data changed') && <>
+            <p>Writes are paused because local data differs from the verified IndexedDB snapshot. Export each copy before reviewing; Money Honey will not merge or replace either copy.</p>
+            <button type="button" onClick={() => exportConflictCopy('current')}>Export current local data</button>
+            <button type="button" onClick={() => exportConflictCopy('original')}>Export original snapshot</button>
+            <button type="button" onClick={() => exportConflictCopy('staged')}>Export IndexedDB data</button>
+          </>}
+        </section>
+      )}
 {activePage === 'Home' ? (
       <main style={{ maxWidth: 460, margin: 'auto' }}>
         <ResponsiveText style={{

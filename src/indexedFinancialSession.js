@@ -6,6 +6,7 @@ import { DEBT_STORAGE_KEY, loadDebtData } from './debtData.js'
 import { notifyFinancialStorageChanges, withFinancialTransaction } from './financialTransaction.js'
 import { PAYOFF_PLAN_STORAGE_KEY, loadPayoffPlan } from './payoffPlannerData.js'
 import { openStagedFinancialStore } from './stagedFinancialStore.js'
+import { getTransferPair } from './transferData.js'
 
 function storageFor(values) {
   return {
@@ -15,11 +16,38 @@ function storageFor(values) {
 }
 
 function validate(storage) {
-  if (storage.getItem(ACCOUNT_STORAGE_KEY) !== null) loadSavedAccountData(storage)
+  for (const key of BACKUP_STORAGE_KEYS) {
+    const raw = storage.getItem(key)
+    if (raw !== null) SANITIZERS[key](raw)
+  }
+  const accountData = storage.getItem(ACCOUNT_STORAGE_KEY) !== null ? loadSavedAccountData(storage) : null
   if (storage.getItem(BILL_STORAGE_KEY) !== null) loadBillData([], storage)
-  if (storage.getItem(DEBT_STORAGE_KEY) !== null) loadDebtData(storage)
+  const debtData = storage.getItem(DEBT_STORAGE_KEY) !== null ? loadDebtData(storage) : null
   if (storage.getItem(PAY_SCHEDULE_STORAGE_KEY) !== null) loadPaySchedule(storage)
   if (storage.getItem(PAYOFF_PLAN_STORAGE_KEY) !== null) loadPayoffPlan(storage)
+  const accounts = new Set((accountData?.accounts ?? []).map(account => account.id))
+  const transactions = new Map((accountData?.transactions ?? []).map(transaction => [transaction.id, transaction]))
+  if ((accountData?.transactions ?? []).some(transaction => transaction.accountId != null && !accounts.has(transaction.accountId))) {
+    throw new Error('A transaction references a missing account. The records were preserved for recovery.')
+  }
+  for (const transaction of accountData?.transactions ?? []) {
+    if (transaction.transferId != null) getTransferPair(accountData.transactions, transaction)
+  }
+  for (const debt of debtData?.debts ?? []) {
+    for (const payment of debt.paymentHistory) {
+      if (payment.transactionId != null && !payment.reversedAt && !transactions.has(payment.transactionId)) {
+        throw new Error('A debt payment references a missing transaction. The records were preserved for recovery.')
+      }
+    }
+  }
+  const bills = storage.getItem(BILL_STORAGE_KEY) === null ? { bills: [], incomes: [] } : loadBillData([], storage)
+  for (const schedule of [...bills.bills, ...bills.incomes]) {
+    for (const payment of schedule.paymentHistory ?? []) {
+      if (payment.transactionId != null && !transactions.has(payment.transactionId)) {
+        throw new Error('A bill or income payment references a missing transaction. The records were preserved for recovery.')
+      }
+    }
+  }
 }
 
 async function requestPersistence(storageManager) {
@@ -54,12 +82,24 @@ export async function initializeIndexedFinancialSession(options) {
   const persistence = await requestPersistence(options.storageManager ?? globalThis.navigator?.storage)
   let closed = false
   let activeTransactions = 0
+  let legacyConflict = null
   const listeners = new Set()
+  const notifyListeners = () => { for (const listener of listeners) listener() }
+  const lockForLegacyConflict = error => {
+    if (!String(error?.message ?? error).includes('Legacy financial data changed')) return false
+    legacyConflict = error instanceof Error ? error : new Error(String(error))
+    notifyListeners()
+    return true
+  }
+  const onLegacyStorage = event => {
+    if (event?.key != null && !BACKUP_STORAGE_KEYS.includes(event.key)) return
+    store.verifyLegacy().catch(lockForLegacyConflict)
+  }
   let channel = null
   if (typeof window !== 'undefined' && typeof window.BroadcastChannel === 'function') {
     try {
       channel = new window.BroadcastChannel(`money-honey-indexed:${options.name}`)
-      channel.onmessage = () => { for (const listener of listeners) listener() }
+      channel.onmessage = notifyListeners
     } catch (error) {
       console.warn('Financial update notifications unavailable; foreground checks remain active.', error)
     }
@@ -73,10 +113,13 @@ export async function initializeIndexedFinancialSession(options) {
     setItem() { throw new Error('Financial data must be saved in a transaction.') },
     removeItem() { throw new Error('Financial data must be saved in a transaction.') }
   })
+  const observesLegacyStorage = typeof window !== 'undefined' && options.legacyStorage === window.localStorage
+  if (observesLegacyStorage) window.addEventListener('storage', onLegacyStorage)
 
   return {
     storage,
     persistence,
+    get legacyConflict() { return legacyConflict },
     subscribe(listener) {
       if (closed) throw new Error('The financial storage session is closed.')
       if (typeof listener !== 'function') throw new Error('A financial update listener is required.')
@@ -86,11 +129,17 @@ export async function initializeIndexedFinancialSession(options) {
     close() {
       closed = true
       channel?.close()
+      if (observesLegacyStorage) window.removeEventListener('storage', onLegacyStorage)
       listeners.clear()
       store.close()
     },
+    async recoveryCopies() {
+      if (closed) throw new Error('The financial storage session is closed.')
+      return store.recoveryCopies()
+    },
     async transaction(operation) {
       if (closed) throw new Error('The financial storage session is closed.')
+      if (legacyConflict) throw new Error(legacyConflict.message)
       if (typeof operation !== 'function') throw new Error('A financial operation is required.')
       activeTransactions += 1
       try {
@@ -114,7 +163,10 @@ export async function initializeIndexedFinancialSession(options) {
         for (const [key, value] of Object.entries(changes)) {
           if (value !== null) SANITIZERS[key](value)
         }
-        const committed = await store.commit(before.revision, changes, validate)
+        const committed = await store.commit(before.revision, changes, validate).catch(error => {
+          lockForLegacyConflict(error)
+          throw error
+        })
         state = committed
         notifyFinancialStorageChanges(before.data, committed.data)
         if (committed.revision !== before.revision && channel) {
@@ -129,8 +181,12 @@ export async function initializeIndexedFinancialSession(options) {
     // Call only after closing editors that might contain values from the previous revision.
     async refresh({ canApply = () => true } = {}) {
       if (closed) throw new Error('The financial storage session is closed.')
+      if (legacyConflict) throw new Error(legacyConflict.message)
       if (activeTransactions) throw new Error('A financial update is in progress. Try refreshing again.')
-      const current = await store.verifyLegacy()
+      const current = await store.verifyLegacy().catch(error => {
+        lockForLegacyConflict(error)
+        throw error
+      })
       validate(storageFor(current.data))
       if (closed) throw new Error('The financial storage session is closed.')
       if (activeTransactions) throw new Error('A financial update is in progress. Try refreshing again.')

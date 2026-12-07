@@ -144,6 +144,7 @@ test('invalid initialization leaves legacy untouched and allows retry after expl
 
 test('explicit refresh reads verified committed data and never overwrites legacy conflicts', async () => {
   const legacy = fixture()
+  const original = createBackupSnapshot(legacy).data
   const options = { name: 'refresh', indexedDB: new IDBFactory(), legacyStorage: legacy }
   const first = await initializeIndexedFinancialSession(options)
   const second = await initializeIndexedFinancialSession(options)
@@ -156,8 +157,58 @@ test('explicit refresh reads verified committed data and never overwrites legacy
   legacy.setItem(DEBT_STORAGE_KEY, '{"changed":"elsewhere"}')
   await assert.rejects(second.refresh(), /Legacy financial data changed/)
   assert.deepEqual(createBackupSnapshot(second.storage).data, before)
+  assert.match(second.legacyConflict.message, /Legacy financial data changed/)
+  const copies = await second.recoveryCopies()
+  assert.deepEqual(copies.original, original)
+  assert.deepEqual(copies.staged, before)
+  assert.equal(copies.current[DEBT_STORAGE_KEY], '{"changed":"elsewhere"}')
+  await assert.rejects(second.transaction(() => {}), /Legacy financial data changed/)
   first.close()
   second.close()
+})
+
+test('all backup records are validated before first migration write without changing their bytes', async () => {
+  const legacy = fixture()
+  legacy.setItem('money-honey-custom-themes', '{"not":"an array"}')
+  const original = createBackupSnapshot(legacy).data
+  const options = { name: 'invalid-preferences', indexedDB: new IDBFactory(), legacyStorage: legacy }
+  await assert.rejects(initializeIndexedFinancialSession(options), /Custom themes are not in the expected format/)
+  assert.deepEqual(createBackupSnapshot(legacy).data, original)
+  const store = await openStagedFinancialStore(options)
+  assert.equal(await store.read(), null)
+  store.close()
+})
+
+test('migration refuses broken account, transfer, debt-payment, and schedule links without rewriting legacy data', async () => {
+  const cases = [
+    ['money-honey-account-data', {
+      version: 1, accounts: [{ id: 1, name: 'Account' }],
+      transactions: [{ id: 1, name: 'Unknown account', accountId: 99, amount: -1, date: '2098-01-01' }]
+    }, /missing account/],
+    ['money-honey-account-data', {
+      version: 1, accounts: [{ id: 1, name: 'From' }, { id: 2, name: 'To' }],
+      transactions: [{ id: 1, name: 'Broken transfer', accountId: 1, amount: -1, date: '2098-01-01', transferId: 'broken' }]
+    }, /transfer pair is incomplete/],
+    [DEBT_STORAGE_KEY, {
+      version: 1, debts: [{ id: 1, name: 'Debt', type: 'Other', startingBalance: 10,
+        currentBalance: 10, paymentHistory: [{ transactionId: 777, total: 1 }] }]
+    }, /debt payment references a missing transaction/],
+    ['money-honey-bills', {
+      version: 1, bills: [{ id: 1, name: 'Bill', amount: 1, dueDate: '2098-01-01',
+        paymentHistory: [{ transactionId: 777, dueDate: '2098-01-01' }] }], incomes: []
+    }, /bill or income payment references a missing transaction/]
+  ]
+  for (const [key, value, message] of cases) {
+    const legacy = fixture()
+    legacy.setItem(key, JSON.stringify(value))
+    const before = createBackupSnapshot(legacy).data
+    const options = { name: `invalid-link-${key}`, indexedDB: new IDBFactory(), legacyStorage: legacy }
+    await assert.rejects(initializeIndexedFinancialSession(options), message)
+    assert.deepEqual(createBackupSnapshot(legacy).data, before)
+    const store = await openStagedFinancialStore(options)
+    assert.equal(await store.read(), null)
+    store.close()
+  }
 })
 
 test('persistent storage request reports grant, denial, unavailability, and errors without changing data', async () => {
@@ -249,13 +300,17 @@ test('backup restoration stages all supported keys atomically and preserves a mi
   await session.transaction(draft => savePayoffPlan({ method: 'snowball', extraMonthlyPayment: 10, debtChoices: [], customOrder: [] }, draft))
   const before = createBackupSnapshot(session.storage).data
   const backup = createBackupSnapshot(legacy)
-  backup.data[ACCOUNT_STORAGE_KEY] = JSON.stringify({ version: 1, accounts: [{ id: 9, name: 'Restored' }], transactions: [] })
+  const savedAccountData = JSON.parse(backup.data[ACCOUNT_STORAGE_KEY])
+  backup.data[ACCOUNT_STORAGE_KEY] = JSON.stringify({
+    ...savedAccountData,
+    accounts: [...savedAccountData.accounts, { id: 9, name: 'Restored', openingBalance: 0 }]
+  })
   delete backup.data['money-honey-payoff-plan']
   const parsed = parseBackup(JSON.stringify(backup), session.storage)
   await session.transaction(draft => restoreBackup(parsed.backup, draft, { expectedFingerprint: parsed.preview.currentFingerprint }))
   const after = createBackupSnapshot(session.storage).data
   assert.equal(after['money-honey-payoff-plan'], before['money-honey-payoff-plan'])
-  assert.equal(JSON.parse(after[ACCOUNT_STORAGE_KEY]).accounts[0].id, 9)
+  assert.equal(JSON.parse(after[ACCOUNT_STORAGE_KEY]).accounts.at(-1).id, 9)
   assert.deepEqual(createBackupSnapshot(legacy).data, createBackupSnapshot(fixture()).data)
   session.close()
 })

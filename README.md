@@ -47,13 +47,16 @@ app's active storage. They copy supported backup keys byte-for-byte, keep a lega
 snapshot, validate saved financial data, and use IndexedDB transactions and
 revision checks for staged changes. They never write or delete localStorage.
 Tests use synthetic records only.
-Test-mode initialization validates the financial snapshot before its first
-IndexedDB write, and checks byte-for-byte equality with the source after copying.
+Session initialization validates every backup key before its first IndexedDB
+write, then checks byte-for-byte equality with the source after copying. It
+rejects broken account, transfer, debt-payment, and bill/income transaction
+links without rewriting the legacy records.
 The session requests persistent browser storage when supported and exposes the
 result; denial or unavailability does not imply the data is persistent.
-On initialization failure, the full-app test harness can export the current
-local data, the original staged snapshot, or the latest staged data separately.
-It never merges or restores a conflicting copy automatically.
+On initialization or runtime legacy-conflict failure, recovery can export the
+current local data, the original staged snapshot, or the latest staged data
+separately. A detected legacy write locks staged writes and surfaces those
+separate recovery exports; it never merges or restores conflicting copies.
 
 Isolated synthetic-data harnesses initialize a session before rendering the real
 app and components. The test-only app reads dashboard data through the session;
@@ -76,13 +79,20 @@ list and active-theme changes commit together. Reset and delete retain their exi
 confirmation, backup, and deletion scope, including preserving payoff plans.
 Do not enable the session for production users.
 
-The app still uses localStorage, and its linked saves and backup restores are not
-IndexedDB-atomic. A legacy tab can write between a conflict check and an IndexedDB
-commit; conflict checks alone cannot make cutover safe. Do not enable this store
-for existing users until initialization, all writers and backup operations are
-integrated, legacy-tab conflicts are safely resolved, and browser failure and
-recovery behavior is verified. Persistent-storage requests and the recovery
-screen currently exist only in the isolated test-mode initialization path.
+Production still uses localStorage; IndexedDB session startup is intentionally
+not wired into `src/main.jsx`. A tab running an older, uncooperative build can
+write localStorage at any time, including between a conflict check and an
+IndexedDB commit. No client-only rollout, marker, lock, or notification can
+prove that such a tab is closed. The session fails closed when it detects a
+conflict and retains both versions, but that is recovery protection rather than
+a safe production cutover guarantee. Enabling production migration requires a
+cooperative deployment boundary (for example, a server-enforced maintenance
+gate that prevents old app builds from remaining active) plus a verified
+recovery path for users who were offline during rollout. This offline-capable,
+static app currently has no such gate. Until then, keep localStorage as the
+production authority and do not enable automatic migration. Persistent-storage
+requests and recovery exports are available to the isolated session path, not
+the production startup.
 Financial screens refresh verified changes from other tabs when visible, using
 notifications and foreground checks. Refresh is deferred while forms, dialogs,
 account management, budget settings, or other Settings editors are open, so
@@ -98,9 +108,9 @@ copying and verifying the snapshot and allowing IndexedDB writes. Existing old
 tabs do not honor such a protocol, and localStorage markers, notifications, or
 locks cannot prove they are gone or prevent their writes. Until a verifiable
 writer boundary and recovery procedure exist, remain in localStorage production
-mode. If a legacy conflict is detected in test mode, stop writes and keep the
-original, current legacy, and staged copies available for separate export;
-never automatically merge or discard them.
+mode. If a legacy conflict is detected in the staged session, stop writes and
+keep the original, current legacy, and staged copies available for separate
+export; never automatically merge or discard them.
 
 Run the isolated browser test with
 `npx playwright test --config playwright.storage.config.js` after installing

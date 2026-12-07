@@ -221,6 +221,7 @@ test('stale custom theme editor retains its draft and cannot overwrite a newer t
   await page.getByLabel('Custom theme name').fill('Unsaved theme')
   const other = await context.newPage()
   await other.goto('/e2e-storage/app.html')
+  await other.waitForFunction(() => Boolean(window.indexedSession))
   await other.evaluate(async () => {
     const { loadThemeSettings, saveThemeSettings } = await import('/src/themeData.js')
     await window.indexedSession.transaction(draft => {
@@ -256,6 +257,34 @@ test('theme and appearance preferences refresh in another tab without changing l
   await page.reload()
   await expect(page.locator('.app-shell')).toHaveClass(/theme-midnight/)
   await expect(page.locator('.app-shell')).toHaveClass(/appearance-large/)
+})
+
+test('a legacy-tab write locks staged writes and exposes separate recovery copies', async ({ page, context }) => {
+  const legacy = await seed(page)
+  await page.goto('/e2e-storage/app.html')
+  const other = await context.newPage()
+  await other.goto('/e2e-storage/app.html')
+  await other.evaluate(() => {
+    const data = JSON.parse(localStorage.getItem('money-honey-account-data'))
+    data.transactions.push({ id: 99, accountId: 1, name: 'Legacy-only edit', amount: -5, date: '2098-01-02' })
+    localStorage.setItem('money-honey-account-data', JSON.stringify(data))
+  })
+  await expect(page.getByRole('alert', { name: 'Financial storage recovery' })).toContainText('Legacy financial data changed', { timeout: 10_000 })
+  const before = await snapshot(page)
+  const writeError = await page.evaluate(async () => {
+    try { await window.indexedSession.transaction(draft => draft.setItem('money-honey-appearance-size', 'large')) }
+    catch (error) { return error.message }
+    return null
+  })
+  expect(writeError).toContain('Legacy financial data changed')
+  const copies = await page.evaluate(() => window.indexedSession.recoveryCopies())
+  expect(copies.original).toEqual(legacy)
+  expect(copies.staged).toEqual(before)
+  expect(JSON.parse(copies.current['money-honey-account-data']).transactions.at(-1).name).toBe('Legacy-only edit')
+  expect(await snapshot(page)).toEqual(before)
+  await expect(page.getByRole('button', { name: 'Export current local data' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Export original snapshot' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Export IndexedDB data' })).toBeVisible()
 })
 
 test('account and debt screens refresh committed updates from another tab', async ({ page, context }) => {
