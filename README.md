@@ -52,15 +52,14 @@ Isolated synthetic-data harnesses initialize a session before rendering the real
 app and components. The test-only app reads dashboard data through the session;
 budget edits and backup export/restore use it, as do the separately tested payoff
 planner and Accounts account and transaction operations. Accounts uses
-revision-checked transactions for edits, linked payments and payee changes.
+revision-checked transactions for edits, linked payments, paired transfers and
+payee changes. Transfer creation, amount/date edits and deletion update both
+sides together; inconsistent or financially linked pairs are refused for review.
 Account deletion is refused when it would leave linked financial records.
-Paired transfers cannot yet be created in Accounts, and financial edits,
-rescheduling and deletion of existing paired transfers are blocked in test mode
-until both sides can be handled atomically. Bills, Debt, and unconverted
-Settings actions remain blocked in the test-only app. The planner is not yet
-reachable from the blocked Debt screen. Income and paycheck editing, recurring
-payments, and other remaining workflows still need integration. Do not enable
-the session for production users.
+Bills, Debt, and unconverted Settings actions remain blocked in the test-only app.
+The planner is not yet reachable from the blocked Debt screen. Income and
+paycheck editing, recurring payments, and other remaining workflows still need
+integration. Do not enable the session for production users.
 
 The app still uses localStorage, and its linked saves and backup restores are not
 IndexedDB-atomic. A legacy tab can write between a conflict check and an IndexedDB

@@ -126,6 +126,36 @@ test('a linked account payment updates the full-app debt dashboard only after co
   expect(await legacySnapshot(page)).toEqual(legacy)
 })
 
+test('full app creates a transfer pair and reopens both account balances', async ({ page }) => {
+  await seed(page)
+  await page.evaluate(async () => {
+    const { loadSavedAccountData, saveAccountData } = await import('/src/accountStorage.js')
+    const current = loadSavedAccountData()
+    saveAccountData([...current.accounts, { id: 2, name: 'Synthetic savings', type: 'Savings', openingBalance: 50 }], current.transactions)
+  })
+  const legacy = await legacySnapshot(page)
+  await page.goto('/e2e-storage/app.html')
+  await navigate(page, 'Accounts')
+  await page.getByRole('button', { name: /Synthetic account/ }).click()
+  await page.getByRole('button', { name: 'Add transaction', exact: true }).click()
+  await page.getByLabel('Transaction type').selectOption('transfer')
+  await page.getByLabel('Transfer to account').selectOption('2')
+  await page.getByLabel('Payee or description').fill('App transfer')
+  await page.getByLabel('Amount', { exact: true }).fill('30')
+  await page.getByLabel('Transaction date').fill('2098-01-01')
+  await page.getByRole('dialog').getByRole('button', { name: 'Add Transaction', exact: true }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(page.getByLabel('Account balances')).toContainText('$170.00')
+  await page.reload()
+  await navigate(page, 'Accounts')
+  await page.getByRole('button', { name: /Synthetic savings/ }).click()
+  await expect(page.getByLabel('Account balances')).toContainText('$80.00')
+  const transfers = JSON.parse((await snapshot(page))['money-honey-account-data']).transactions
+  expect(transfers).toHaveLength(2)
+  expect(transfers[0].transferId).toBe(transfers[1].transferId)
+  expect(await legacySnapshot(page)).toEqual(legacy)
+})
+
 test('a stale budget editor cannot overwrite another session', async ({ context, page }) => {
   const legacy = await seed(page)
   await page.goto('/e2e-storage/app.html')

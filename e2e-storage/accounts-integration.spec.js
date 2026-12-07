@@ -30,6 +30,7 @@ async function openAccounts(page) {
 }
 
 async function saved(page) {
+  await page.waitForFunction(() => Boolean(window.indexedSession))
   return page.evaluate(async () => {
     const { createBackupSnapshot } = await import('/src/backupData.js')
     return createBackupSnapshot(window.indexedSession.storage).data
@@ -306,7 +307,7 @@ test('a failed first account save restores the empty account view without creati
   expect((await saved(page))['money-honey-account-data']).toBeNull()
 })
 
-test('paired transfer financial edits and deletion are blocked rather than leaving an inconsistent pair', async ({ page }) => {
+test('paired transfer edits and deletion update both accounts without orphaning either side', async ({ page }) => {
   await seed(page)
   await page.evaluate(async () => {
     const { saveAccountData } = await import('/src/accountStorage.js')
@@ -335,15 +336,178 @@ test('paired transfer financial edits and deletion are blocked rather than leavi
     JSON.parse(before['money-honey-account-data']).transactions)
   await page.getByText('Transfer out', { exact: true }).click()
   await page.getByLabel('Amount', { exact: true }).fill('30')
+  await page.getByLabel('Transaction date').fill('2098-01-05')
   await page.getByRole('button', { name: 'Save Transaction' }).click()
-  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('both sides')
-  expect(await saved(page)).toEqual(cleared)
+  await expect(page.getByRole('dialog')).toBeHidden()
+  let edited = await saved(page)
+  let pair = JSON.parse(edited['money-honey-account-data']).transactions
+  expect(pair.map(item => [item.amount, item.date])).toEqual([[-30, '2098-01-05'], [30, '2098-01-05']])
+  await expect(page.getByLabel('Account balances')).toContainText('$170.00')
+  await page.reload()
+  await page.getByRole('button', { name: /Synthetic savings/ }).click()
+  await expect(page.getByLabel('Account balances')).toContainText('$80.00')
+  await page.getByLabel('Date for Transfer in').fill('2098-01-06')
+  await expect.poll(async () => JSON.parse((await saved(page))['money-honey-account-data']).transactions.map(item => item.date))
+    .toEqual(['2098-01-06', '2098-01-06'])
+  await page.getByText('Transfer in', { exact: true }).click()
+  await page.getByRole('button', { name: 'Delete Transaction', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Delete Transaction?' })).toContainText('Both sides')
+  await page.getByRole('dialog', { name: 'Delete Transaction?' }).getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.getByRole('group', { name: 'Transaction row: Transfer in' })).toHaveCount(0)
+  await expect(page.getByLabel('Account balances')).toContainText('$50.00')
+  edited = await saved(page)
+  pair = JSON.parse(edited['money-honey-account-data']).transactions
+  expect(pair).toEqual([])
+  await page.reload()
+  expect(await saved(page)).toEqual(edited)
+})
+
+test('creates and duplicates complete transfer pairs and preserves the legacy snapshot', async ({ page }) => {
+  await seed(page)
+  await page.evaluate(async () => {
+    const { loadSavedAccountData, saveAccountData } = await import('/src/accountStorage.js')
+    const data = loadSavedAccountData()
+    saveAccountData([...data.accounts, { id: 2, name: 'Synthetic savings', type: 'Savings', openingBalance: 50 }], data.transactions)
+  })
+  const legacy = await page.evaluate(async () => (await import('/src/backupData.js')).createBackupSnapshot().data)
+  await openAccounts(page)
+  await page.getByRole('button', { name: 'Add transaction', exact: true }).click()
+  await page.getByLabel('Transaction type').selectOption('transfer')
+  await page.getByLabel('Transfer to account').selectOption('2')
+  await page.getByLabel('Payee or description').fill('Synthetic transfer')
+  await page.getByLabel('Amount', { exact: true }).fill('30')
+  await page.getByLabel('Transaction date').fill('2098-01-07')
+  await page.getByRole('dialog').getByRole('button', { name: 'Add Transaction', exact: true }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  let data = JSON.parse((await saved(page))['money-honey-account-data'])
+  const pair = data.transactions.filter(item => item.transferId)
+  expect(pair).toHaveLength(2)
+  expect(pair.map(item => [item.accountId, item.amount])).toEqual([[1, -30], [2, 30]])
+  expect(pair[0].transferId).toBe(pair[1].transferId)
+  await expect(page.getByLabel('Account balances')).toContainText('$145.00')
+  await page.reload()
+  await page.getByRole('button', { name: /Synthetic savings/ }).click()
+  await expect(page.getByLabel('Account balances')).toContainText('$80.00')
+  await page.getByText('Synthetic transfer', { exact: true }).click()
+  await page.getByRole('button', { name: 'Duplicate', exact: true }).click()
+  await page.getByLabel('Payee or description').fill('Synthetic second transfer')
+  await page.getByRole('dialog').getByRole('button', { name: 'Add Transaction', exact: true }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  data = JSON.parse((await saved(page))['money-honey-account-data'])
+  const transfers = data.transactions.filter(item => item.transferId)
+  expect(transfers).toHaveLength(4)
+  const second = transfers.filter(item => item.transferId !== pair[0].transferId)
+  expect(second.map(item => [item.accountId, item.amount])).toEqual([[1, -30], [2, 30]])
+  expect(data.transactions[0]).toEqual(JSON.parse(legacy['money-honey-account-data']).transactions[0])
+  expect(await page.evaluate(async () => (await import('/src/backupData.js')).createBackupSnapshot().data)).toEqual(legacy)
+})
+
+test('a failed transfer creation saves neither side', async ({ page }) => {
+  await seed(page)
+  await page.evaluate(async () => {
+    const { loadSavedAccountData, saveAccountData } = await import('/src/accountStorage.js')
+    const data = loadSavedAccountData()
+    saveAccountData([...data.accounts, { id: 2, name: 'Synthetic savings', type: 'Savings', openingBalance: 50 }], data.transactions)
+  })
+  await openAccounts(page)
+  const before = await saved(page)
+  await page.evaluate(() => {
+    window.originalPut = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function () { throw new Error('Synthetic transfer failure') }
+  })
+  await page.getByRole('button', { name: 'Add transaction', exact: true }).click()
+  await page.getByLabel('Transaction type').selectOption('transfer')
+  await page.getByLabel('Transfer to account').selectOption('2')
+  await page.getByLabel('Payee or description').fill('Synthetic transfer')
+  await page.getByLabel('Amount', { exact: true }).fill('30')
+  await page.getByRole('dialog').getByRole('button', { name: 'Add Transaction', exact: true }).click()
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Synthetic transfer failure')
+  expect(await saved(page)).toEqual(before)
+  await page.evaluate(() => { IDBObjectStore.prototype.put = window.originalPut })
+  await page.reload()
+  expect(await saved(page)).toEqual(before)
+})
+
+test('failed transfer edits and deletion keep both account transactions unchanged', async ({ page }) => {
+  await page.goto('/storage-test.html')
+  await page.evaluate(async () => {
+    const { saveAccountData } = await import('/src/accountStorage.js')
+    saveAccountData([
+      { id: 1, name: 'Synthetic checking', type: 'Checking', openingBalance: 200 },
+      { id: 2, name: 'Synthetic savings', type: 'Savings', openingBalance: 50 }
+    ], [
+      { id: 1, accountId: 1, name: 'Transfer out', amount: -25, date: '2098-01-01', cleared: false, transferId: 'transfer-test' },
+      { id: 2, accountId: 2, name: 'Transfer in', amount: 25, date: '2098-01-01', cleared: false, transferId: 'transfer-test' }
+    ])
+  })
+  await page.goto('/e2e-storage/accounts.html')
+  await page.getByRole('button', { name: /Synthetic checking/ }).click()
+  const before = await saved(page)
+  await page.evaluate(() => {
+    window.originalPut = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function () { throw new Error('Synthetic transfer edit failure') }
+  })
+  await page.getByText('Transfer out', { exact: true }).click()
+  await page.getByLabel('Amount', { exact: true }).fill('40')
+  await page.getByRole('button', { name: 'Save Transaction' }).click()
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Synthetic transfer edit failure')
+  expect(await saved(page)).toEqual(before)
   await page.getByRole('button', { name: 'Delete Transaction', exact: true }).click()
   await page.getByRole('dialog', { name: 'Delete Transaction?' }).getByRole('button', { name: 'Delete', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Edit Transaction' }).getByRole('alert')).toContainText('both sides')
-  expect(await saved(page)).toEqual(cleared)
+  await expect(page.getByRole('dialog', { name: 'Edit Transaction' }).getByRole('alert')).toContainText('Synthetic transfer edit failure')
+  expect(await saved(page)).toEqual(before)
+  await page.evaluate(() => { IDBObjectStore.prototype.put = window.originalPut })
   await page.reload()
-  expect(await saved(page)).toEqual(cleared)
+  expect(await saved(page)).toEqual(before)
+})
+
+test('editing a bill-linked installment preserves its bill, schedule, link and unrelated debt', async ({ page }) => {
+  await seed(page)
+  await page.evaluate(async () => {
+    const { loadSavedAccountData, saveAccountData } = await import('/src/accountStorage.js')
+    const { saveBillData } = await import('/src/billData.js')
+    const { loadDebts, saveDebts } = await import('/src/debtData.js')
+    const data = loadSavedAccountData()
+    Object.assign(data.transactions[0], {
+      linkedBillOccurrenceId: 'bill:1:2098-01-01',
+      linkedOccurrenceId: 'bill:1:2098-01-01', linkedOccurrenceType: 'bill'
+    })
+    saveAccountData(data.accounts, data.transactions)
+    const debts = loadDebts()
+    debts[0].billId = 1
+    debts[0].paymentHistory[0].billOccurrenceId = 'bill:1:2098-01-01'
+    saveDebts(debts)
+    saveBillData({ bills: [{ id: 1, name: 'Synthetic bill', amount: 25, dueDate: '2098-01-01', debtId: 1,
+      paymentHistory: [{ dueDate: '2098-01-01', paid: true, transactionId: 1 }] }], incomes: [] })
+  })
+  const legacy = await page.evaluate(async () => (await import('/src/backupData.js')).createBackupSnapshot().data)
+  await openAccounts(page)
+  await page.getByText('Synthetic plan', { exact: true }).click()
+  await page.getByLabel('Amount', { exact: true }).fill('30')
+  await page.getByLabel('Transaction date').fill('2098-01-15')
+  await page.getByRole('button', { name: 'Save Transaction' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  const current = await saved(page)
+  const debts = JSON.parse(current['money-honey-debts']).debts
+  const originalDebts = JSON.parse(legacy['money-honey-debts']).debts
+  const transaction = JSON.parse(current['money-honey-account-data']).transactions[0]
+  expect(current['money-honey-bills']).toBe(legacy['money-honey-bills'])
+  expect(debts[0].paymentSchedule).toEqual(originalDebts[0].paymentSchedule)
+  expect(debts[0].paymentHistory[0]).toMatchObject({
+    transactionId: 1, total: 30, date: '2098-01-15', billOccurrenceId: 'bill:1:2098-01-01'
+  })
+  expect(debts[1]).toEqual(originalDebts[1])
+  expect(transaction).toMatchObject({
+    amount: -30, date: '2098-01-15', linkedDebtId: 1, linkedBillOccurrenceId: 'bill:1:2098-01-01'
+  })
+  await openAccounts(page)
+  expect(await saved(page)).toEqual(current)
+  await page.getByText('Synthetic plan', { exact: true }).click()
+  await page.getByLabel('Transaction type').selectOption('income')
+  await page.getByRole('button', { name: 'Save Transaction' }).click()
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('linked to a bill or income schedule')
+  expect(await saved(page)).toEqual(current)
+  expect(await page.evaluate(async () => (await import('/src/backupData.js')).createBackupSnapshot().data)).toEqual(legacy)
 })
 
 test('deleting a linked bill and debt transaction is atomic and preserves unrelated schedules', async ({ page }) => {
