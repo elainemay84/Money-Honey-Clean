@@ -40,59 +40,68 @@ importing, to compare two backups instead. Add `--target 1379.76` to look for
 money-in transactions that add up to a specific amount. The tool runs locally,
 only reads the files, and never writes to them or to app data.
 
-## IndexedDB migration phase
+## Financial storage upgrade
 
-`src/stagedFinancialStore.js` and `src/indexedFinancialSession.js` are not the
-app's active storage. They copy supported backup keys byte-for-byte, keep a legacy
-snapshot, validate saved financial data, and use IndexedDB transactions and
-revision checks for staged changes. They never write or delete localStorage.
-Tests use synthetic records only.
-Session initialization validates every backup key before its first IndexedDB
-write, then checks byte-for-byte equality with the source after copying. It
-rejects broken account, transfer, debt-payment, and bill/income transaction
-links without rewriting the legacy records.
-The session requests persistent browser storage when supported and exposes the
-result; denial or unavailability does not imply the data is persistent.
-On initialization or runtime legacy-conflict failure, recovery can export the
-current local data, the original staged snapshot, or the latest staged data
-separately. A detected legacy write locks staged writes and surfaces those
-separate recovery exports; it never merges or restores conflicting copies.
+The app offers a one-time, user-confirmed upgrade from localStorage to IndexedDB.
+Before starting, close every other Money Honey tab, window, and installed app
+instance, download the recovery backup, and confirm both steps on the upgrade
+screen. The app does not begin copying records until the backup download has
+started and both confirmations are checked. Do not proceed if another app
+instance may still be open.
 
-Isolated synthetic-data harnesses initialize a session before rendering the real
-app and components. The test-only app reads dashboard data through the session;
-budget edits and backup export/restore use it, as do the separately tested payoff
+Migration validates every supported backup key and account, transfer,
+debt-payment, and bill/income transaction relationship before writing. It copies
+the original values byte-for-byte in one IndexedDB transaction, retains the
+original localStorage snapshot, and verifies the copy before opening the app in
+IndexedDB mode. Therefore the stored record counts, IDs, financial values, dates,
+and relationships remain unchanged. The app never removes or rewrites the
+localStorage recovery snapshot. The upgrade is not repeated on normal reopen.
+
+If migration or startup verification fails, the app does not silently merge,
+reset, or discard records. It provides separate downloads for the current
+localStorage data, original migration snapshot, and staged IndexedDB data where
+available. If a legacy write is detected after migration, IndexedDB writes are
+locked and those copies remain separately exportable. Resolve conflicts from
+backups; the app does not choose a winning copy automatically.
+
+**Residual risk:** this static offline app cannot verify that every older,
+uncooperative tab is closed or prevent one from writing localStorage. The
+confirmation step is a user-declared safeguard, not a browser-enforced lock. A
+late legacy write is detected when an active new app tab receives the storage
+event, on a later refresh, or at the next startup. A write racing with an
+IndexedDB operation may be detected only afterward. If this happens, the app
+stops further staged writes and retains separate recovery copies, but the
+conflicting copies require user review. The one-time upgrade does not make old
+app instances safe to continue using.
+
+The session requests persistent browser storage when supported; the browser can
+deny the request, so this is not a guarantee against browser data eviction.
+Offline reopening of the app shell is not guaranteed because the app has no
+service worker. Synthetic browser tests cover the explicit confirmation gate,
+exact migrated values and retained snapshot, reopening, failed validation, and a
+legacy-tab conflict with separate recovery copies.
+
+The full app uses the session after the confirmed upgrade; isolated
+synthetic-data harnesses also initialize one before rendering the real app and
+components. The test harness reads dashboard data through the session; budget
+edits and backup export/restore use it, as do the separately tested payoff
 planner and Accounts account and transaction operations. Accounts uses
 revision-checked transactions for edits, linked payments, paired transfers and
 payee changes. Transfer creation, amount/date edits and deletion update both
 sides together; inconsistent or financially linked pairs are refused for review.
 Account deletion is refused when it would leave linked financial records.
 Bills and income schedule operations, linked receipts and payments use the
-session in the test-only app. Schedule edits preserve linked transactions and
+session. Schedule edits preserve linked transactions and
 recorded bill occurrences; conflicting links and stale edits are refused.
 Debt forms, installment plans, debt-bill synchronization, deletion, assignee
-management, and the payoff planner reached from Debt also use the test session.
+management, and the payoff planner reached from Debt also use the session.
 Linked pending debt transactions are removed on deletion only when their links
 and scheduled status can be verified; uncertain links require review. Cleared
 transactions remain. In test mode, appearance size, Categories & Payees, and
 profile reset/delete, and themes and custom themes use the session. Custom-theme
 list and active-theme changes commit together. Reset and delete retain their existing
 confirmation, backup, and deletion scope, including preserving payoff plans.
-Do not enable the session for production users.
 
-Production still uses localStorage; IndexedDB session startup is intentionally
-not wired into `src/main.jsx`. A tab running an older, uncooperative build can
-write localStorage at any time, including between a conflict check and an
-IndexedDB commit. No client-only rollout, marker, lock, or notification can
-prove that such a tab is closed. The session fails closed when it detects a
-conflict and retains both versions, but that is recovery protection rather than
-a safe production cutover guarantee. Enabling production migration requires a
-cooperative deployment boundary (for example, a server-enforced maintenance
-gate that prevents old app builds from remaining active) plus a verified
-recovery path for users who were offline during rollout. This offline-capable,
-static app currently has no such gate. Until then, keep localStorage as the
-production authority and do not enable automatic migration. Persistent-storage
-requests and recovery exports are available to the isolated session path, not
-the production startup.
 Financial screens refresh verified changes from other tabs when visible, using
 notifications and foreground checks. Refresh is deferred while forms, dialogs,
 account management, budget settings, or other Settings editors are open, so
@@ -101,16 +110,6 @@ rejected; after closing the editor the screen refreshes. The app has static icon
 assets and no configurable app-icon setting.
 Offline reopening of the app shell is not guaranteed because the app has no
 service worker.
-
-Production cutover requires a coordinated application update that establishes
-that every potential legacy writer is quiescent and cannot restart, before
-copying and verifying the snapshot and allowing IndexedDB writes. Existing old
-tabs do not honor such a protocol, and localStorage markers, notifications, or
-locks cannot prove they are gone or prevent their writes. Until a verifiable
-writer boundary and recovery procedure exist, remain in localStorage production
-mode. If a legacy conflict is detected in the staged session, stop writes and
-keep the original, current legacy, and staged copies available for separate
-export; never automatically merge or discard them.
 
 Run the isolated browser test with
 `npx playwright test --config playwright.storage.config.js` after installing

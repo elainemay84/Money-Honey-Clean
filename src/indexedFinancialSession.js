@@ -68,7 +68,7 @@ export async function readIndexedFinancialRecovery(options) {
   }
 }
 
-// Not used by app startup until all writers and legacy-tab cutover are safe.
+// The app calls this only after the user confirms the backup and closes other instances.
 export async function initializeIndexedFinancialSession(options) {
   const store = await openStagedFinancialStore(options)
   let state
