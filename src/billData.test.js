@@ -274,6 +274,45 @@ test('linked transactions control clearing while paid history remains a separate
   assert.equal(markedUnpaid.paymentHistory.length, 2)
 })
 
+test('scheduled debt payments leave default bill totals but remain visible as scheduled', () => {
+  const scheduledDate = '2027-01-06'
+  const scheduledBill = bill({
+    id: 39,
+    name: 'Columbia',
+    amount: 39.73,
+    dueDate: scheduledDate,
+    frequency: 'one-time',
+    accountId: 1,
+    debtId: 12,
+    paymentHistory: [{ dueDate: scheduledDate, actualDate: scheduledDate, transactionId: 90, paid: true }]
+  })
+  const transactions = [{
+    id: 90,
+    accountId: 1,
+    name: 'Columbia',
+    amount: -39.73,
+    date: scheduledDate,
+    cleared: false,
+    linkedDebtId: 12,
+    debtPaymentStatus: 'scheduled',
+    linkedOccurrenceType: 'bill',
+    linkedOccurrenceId: `bill:39:${scheduledDate}`
+  }]
+  const [occurrence] = getBillOccurrencesInRange([scheduledBill], scheduledDate, scheduledDate, transactions)
+  const due = groupBillOccurrencesByUrgency([occurrence], { today: '2027-01-01' })
+  const completed = groupBillOccurrencesByUrgency([occurrence], {
+    today: '2027-01-01',
+    showCompleted: true
+  })
+
+  assert.equal(occurrence.paid, false)
+  assert.equal(occurrence.scheduled, true)
+  assert.equal(occurrence.cleared, false)
+  assert.equal(due.flatMap(group => group.visibleOccurrences).length, 0)
+  assert.equal(due.reduce((total, group) => total + group.total, 0), 0)
+  assert.deepEqual(completed.flatMap(group => group.visibleOccurrences), [occurrence])
+})
+
 test('persisted paid and received history remains completed without conflating cleared state', () => {
   const paidBill = bill({
     id: 21,

@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { createOccurrenceTransaction, saveAccountData, loadSavedAccountData, setOccurrenceTransactionCleared } from './accountStorage.js'
 import { createPaymentPlan, getDebtInstallmentProgress } from './debtSchedule.js'
 import { createDebtPayment, loadDebts, saveDebts, setDebtPaymentLinkForTransaction, reviewLegacyScheduledDebtPayment, deleteTransactionWithDebtAccounting, synchronizeDebtBills, recordDebtPaymentFromTransaction } from './debtData.js'
-import { getBillOccurrencesInRange } from './billData.js'
+import { getBillOccurrencesInRange, groupBillOccurrencesByUrgency } from './billData.js'
 import { auditDebtIntegrity } from './debtIntegrityAudit.js'
 
 function storage() {
@@ -109,13 +109,30 @@ test('a future bill payment stays unpaid until its transaction is cleared', () =
   assert.equal(debt.paymentHistory[0].status, 'scheduled')
   let current = getBillOccurrencesInRange(bills, '2098-01-01', '2098-01-31', loadSavedAccountData(store).transactions)[0]
   assert.equal(current.paid, false)
+  assert.equal(current.scheduled, true)
+  assert.equal(groupBillOccurrencesByUrgency([current], { today: '2097-01-01' })
+    .flatMap(group => group.visibleOccurrences).length, 0)
+  assert.deepEqual(groupBillOccurrencesByUrgency([current], {
+    today: '2097-01-01',
+    showCompleted: true
+  }).flatMap(group => group.visibleOccurrences).map(item => item.scheduled), [true])
   setOccurrenceTransactionCleared(transaction.id, true, store)
   debt = loadDebts(store)[0]
   current = getBillOccurrencesInRange(bills, '2098-01-01', '2098-01-31', loadSavedAccountData(store).transactions)[0]
   assert.equal(debt.currentBalance, 35)
   assert.equal(current.paid, true)
+  assert.equal(current.scheduled, false)
   setOccurrenceTransactionCleared(transaction.id, false, store)
   assert.equal(loadDebts(store)[0].currentBalance, 60)
+  current = getBillOccurrencesInRange(bills, '2098-01-01', '2098-01-31', loadSavedAccountData(store).transactions)[0]
+  assert.equal(current.paid, false)
+  assert.equal(current.scheduled, true)
+  deleteTransactionWithDebtAccounting(transaction.id, {}, store)
+  current = getBillOccurrencesInRange(bills, '2098-01-01', '2098-01-31', loadSavedAccountData(store).transactions)[0]
+  assert.equal(current.paid, false)
+  assert.equal(current.scheduled, false)
+  assert.equal(groupBillOccurrencesByUrgency([current], { today: '2097-01-01' })
+    .flatMap(group => group.visibleOccurrences).length, 1)
 })
 
 test('failed installment reassignment rolls back both records', () => {
