@@ -2462,6 +2462,63 @@ test('paying one recurring bill hides only that occurrence; completed bills rema
   assert.equal(readAccountData().transactions[0].cleared, false)
 })
 
+test('scheduled debt bills stay out of the due list and show Scheduled in the list and Calendar', async () => {
+  const today = localDate()
+  const scheduledDate = shiftDate(today, 2)
+  seedData()
+  const billData = JSON.parse(browser.localStorage.getItem('money-honey-bills'))
+  billData.bills = [{
+    id: 39,
+    name: 'Columbia',
+    amount: 39.73,
+    dueDate: scheduledDate,
+    frequency: 'one-time',
+    accountId: 1,
+    debtId: 12,
+    paymentHistory: [{ dueDate: scheduledDate, actualDate: scheduledDate, transactionId: 90, paid: true }]
+  }]
+  browser.localStorage.setItem('money-honey-bills', JSON.stringify(billData))
+  const occurrenceId = `bill:39:${scheduledDate}`
+  browser.localStorage.setItem('money-honey-account-data', JSON.stringify({
+    ...readAccountData(),
+    transactions: [{
+      id: 90,
+      sequence: 90,
+      accountId: 1,
+      name: 'Columbia',
+      amount: -39.73,
+      date: scheduledDate,
+      cleared: false,
+      linkedDebtId: 12,
+      linkedDebtPaymentId: '12:1',
+      debtPaymentStatus: 'scheduled',
+      linkedOccurrenceType: 'bill',
+      linkedOccurrenceId: occurrenceId,
+      linkedBillOccurrenceId: occurrenceId
+    }]
+  }))
+
+  let container = await render(Bills)
+  assert.equal(container.querySelector('[aria-label="Bill row: Columbia"]'), null)
+  await click(container.querySelector('[aria-label="Show Completed"]'))
+  assert.ok(button(container, 'Scheduled Columbia'))
+  assert.equal([...container.querySelectorAll('button')].find(item =>
+    item.getAttribute('aria-label') === 'Pay Columbia'), undefined)
+
+  await click(button(container, 'Calendar'))
+  if (scheduledDate.slice(0, 7) !== today.slice(0, 7)) {
+    await click(button(container, 'Next month'))
+  }
+  await click(button(container, `${scheduledDate}, bills due`))
+  assert.ok(button(container, 'Scheduled Columbia'))
+
+  container = await reload(Bills, container)
+  assert.equal(container.querySelector('[aria-label="Bill row: Columbia"]'), null)
+  assert.equal(readAccountData().transactions[0].cleared, false)
+  await click(container.querySelector('[aria-label="Show Completed"]'))
+  assert.ok(button(container, 'Scheduled Columbia'))
+})
+
 test('compact overview pairs account identity with unchanged balances and opens each account without changing saved data', async () => {
   const accounts = [
     { name: 'Checking', type: 'Checking', openingBalance: 1000 },

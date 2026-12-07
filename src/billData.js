@@ -63,7 +63,7 @@ export function groupBillOccurrencesByUrgency(occurrences, { today = getTodayDat
     { key: 'beyond-30', label: 'Due Beyond 30 Days', visibleOccurrences: [] }
   ]
   for (const occurrence of [...occurrences].sort((a, b) => a.dueDate.localeCompare(b.dueDate))) {
-    if (!showCompleted && (occurrence.paid || occurrence.skipped)) continue
+    if (!showCompleted && (occurrence.paid || occurrence.scheduled || occurrence.skipped)) continue
     const index = occurrence.dueDate < today ? 0 : occurrence.dueDate <= thirtyDaysAhead ? 1 : 2
     groups[index].visibleOccurrences.push(occurrence)
   }
@@ -188,8 +188,12 @@ function getScheduleOccurrence(schedule, scheduledDate, isIncome, transactions =
     occurrence.received = occurrence.status === 'received'
     occurrence.cleared = Boolean(linkedTransaction?.cleared)
   } else {
-    occurrence.paid = linkedTransaction?.debtPaymentStatus === 'scheduled' ? false : Boolean(linkedTransaction || legacyEntry?.paid
-      || (schedule.scheduleDisposition === 'ended' && occurrence.legacyPaid))
+    occurrence.scheduled = linkedTransaction?.debtPaymentStatus === 'scheduled'
+    occurrence.paid = Boolean(
+      (linkedTransaction && !occurrence.scheduled)
+      || (!linkedTransaction && legacyEntry?.paid)
+      || (schedule.scheduleDisposition === 'ended' && occurrence.legacyPaid)
+    )
     occurrence.skipped = !occurrence.paid && skipEntry?.skipped === true
     occurrence.cleared = Boolean(linkedTransaction?.cleared)
   }

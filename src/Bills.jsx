@@ -116,7 +116,7 @@ function formatDueDate(date) {
 
 function isOccurrenceCompleted(flow, occurrence) {
   return flow === 'out'
-    ? occurrence.paid === true || occurrence.skipped === true
+    ? occurrence.paid === true || occurrence.scheduled === true || occurrence.skipped === true
     : occurrence.status === 'received'
 }
 
@@ -709,7 +709,7 @@ export default function Bills({ statementExtractor, indexedSession = null } = {}
   function handleOccurrenceAction(occurrence) {
     const isRecorded = flow === 'in'
       ? occurrence.status === 'received'
-      : occurrence.paid
+      : occurrence.paid || occurrence.scheduled
     if (isRecorded) undoOccurrencePayment(occurrence)
     else openPaymentConfirmation(occurrence)
   }
@@ -720,6 +720,7 @@ export default function Bills({ statementExtractor, indexedSession = null } = {}
       !bill
       || bill.debtId == null
       || occurrence.paid
+      || occurrence.scheduled
       || occurrence.status === 'paused'
       || occurrence.status === 'archived'
     ) return
@@ -1824,10 +1825,10 @@ function renderOccurrenceRow(
   const isInactive = occurrence.status === 'paused' || occurrence.status === 'archived'
   const isRecorded = isIncome
     ? occurrence.status === 'received'
-    : occurrence.paid === true
+    : occurrence.paid === true || occurrence.scheduled === true
   const isSkipped = flow === 'out' && occurrence.skipped === true
   const actionLabel = isIncome ? 'Receive' : 'Pay'
-  const recordedLabel = isIncome ? 'Received' : 'Paid'
+  const recordedLabel = isIncome ? 'Received' : occurrence.scheduled ? 'Scheduled' : 'Paid'
   const openRow = () => onOpen(occurrence)
 
   return (

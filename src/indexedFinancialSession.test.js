@@ -3,7 +3,13 @@ import test from 'node:test'
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb'
 import { ACCOUNT_STORAGE_KEY, loadSavedAccountData, saveAccountData, setOccurrenceTransactionCleared } from './accountStorage.js'
 import { createBackupSnapshot, parseBackup, restoreBackup } from './backupData.js'
-import { loadPaySchedule, savePaySchedule } from './billData.js'
+import {
+  getBillOccurrencesInRange,
+  groupBillOccurrencesByUrgency,
+  loadPaySchedule,
+  saveBillData,
+  savePaySchedule
+} from './billData.js'
 import { loadBudgetSettings, loadBudgets, saveBudgetSettings, saveBudgets } from './budgetData.js'
 import { DEBT_STORAGE_KEY, calculateOverallDebtSummary, loadDebts, saveDebts, setDebtPaymentLinkForTransaction } from './debtData.js'
 import { createPaymentPlan, getDebtInstallmentProgress } from './debtSchedule.js'
@@ -100,6 +106,58 @@ test('a session initializes asynchronously, commits a linked payment, and preser
   await reopened.transaction(draft => setOccurrenceTransactionCleared(1, false, draft))
   assert.equal(loadDebts(reopened.storage)[0].currentBalance, 60)
   assert.deepEqual(createBackupSnapshot(legacy).data, original)
+  reopened.close()
+})
+
+test('scheduled linked bill status and visibility survive IndexedDB reopen', async () => {
+  const legacy = memoryStorage()
+  const date = '2098-01-06'
+  saveAccountData([{ id: 1, name: 'Checking', openingBalance: 100 }], [{
+    id: 90,
+    accountId: 1,
+    name: 'Columbia',
+    amount: -39.73,
+    date,
+    cleared: false,
+    debtPaymentStatus: 'scheduled',
+    linkedOccurrenceType: 'bill',
+    linkedOccurrenceId: `bill:39:${date}`,
+    linkedBillOccurrenceId: `bill:39:${date}`
+  }], legacy)
+  saveBillData({ bills: [{
+    id: 39,
+    name: 'Columbia',
+    amount: 39.73,
+    dueDate: date,
+    frequency: 'one-time',
+    accountId: 1,
+    paymentHistory: [{ dueDate: date, transactionId: 90, paid: true }]
+  }], incomes: [] }, legacy)
+  const options = { name: 'scheduled-linked-bill', indexedDB: new IDBFactory(), legacyStorage: legacy }
+  const session = await initializeIndexedFinancialSession(options)
+
+  const assertScheduledOccurrence = storage => {
+    const occurrence = getBillOccurrencesInRange(
+      JSON.parse(storage.getItem('money-honey-bills')).bills,
+      date,
+      date,
+      loadSavedAccountData(storage).transactions
+    )[0]
+    assert.equal(occurrence.paid, false)
+    assert.equal(occurrence.scheduled, true)
+    assert.equal(occurrence.cleared, false)
+    assert.equal(groupBillOccurrencesByUrgency([occurrence], { today: '2098-01-01' })
+      .flatMap(group => group.visibleOccurrences).length, 0)
+    assert.equal(groupBillOccurrencesByUrgency([occurrence], {
+      today: '2098-01-01',
+      showCompleted: true
+    }).flatMap(group => group.visibleOccurrences)[0].scheduled, true)
+  }
+
+  assertScheduledOccurrence(session.storage)
+  session.close()
+  const reopened = await initializeIndexedFinancialSession(options)
+  assertScheduledOccurrence(reopened.storage)
   reopened.close()
 })
 
