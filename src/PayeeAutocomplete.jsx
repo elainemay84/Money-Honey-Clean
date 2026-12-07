@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { loadPayees, payeeMatchKey, savePayees } from './payeeData.js'
 
-export default function PayeeAutocomplete({ value, onChange, onSelect, style }) {
-  const [payees, setPayees] = useState(loadPayees)
+export default function PayeeAutocomplete({ value, onChange, onSelect, style, storage = localStorage, indexedSession = null }) {
+  const [payees, setPayees] = useState(() => loadPayees(storage))
   const [isOpen, setIsOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
   const [error, setError] = useState('')
@@ -75,16 +75,16 @@ export default function PayeeAutocomplete({ value, onChange, onSelect, style }) 
     setError('')
   }
 
-  function save() {
+  async function save() {
     try {
-      const current = loadPayees()
-      if (current.some(name => payeeMatchKey(name) === key)) {
-        setPayees(current)
-        setError('This payee is already saved.')
-        return
-      }
       const name = value.trim()
-      setPayees(savePayees([...current, name]))
+      const update = draft => {
+        const current = loadPayees(draft)
+        if (current.some(item => payeeMatchKey(item) === key)) throw new Error('This payee is already saved.')
+        return savePayees([...current, name], draft)
+      }
+      const saved = indexedSession ? await indexedSession.transaction(update) : update(storage)
+      setPayees(saved)
       choose(name)
     } catch (saveError) {
       setError(saveError.message)
@@ -113,7 +113,7 @@ export default function PayeeAutocomplete({ value, onChange, onSelect, style }) 
         aria-activedescendant={showMenu && activeIndex >= 0 ? `transaction-payee-option-${activeIndex}` : undefined}
         autoComplete="off"
         value={value}
-        onFocus={() => { setPayees(loadPayees()); setIsOpen(true) }}
+        onFocus={() => { setPayees(loadPayees(storage)); setIsOpen(true) }}
         onChange={event => {
           onChange(event)
           setIsOpen(true)

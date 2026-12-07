@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import FinancialInput from './FinancialInput'
 import { parseFinancialAmount } from './financialAmounts.js'
 import { getCategories, getHistoricalCategories, getReportingTransactions, loadCategoryConfig } from './categoryData.js'
@@ -35,19 +35,26 @@ const button = {
   cursor: 'pointer'
 }
 
-export default function Budgets({ transactions, today }) {
+export default function Budgets({ transactions, today, indexedSession = null }) {
+  const storage = indexedSession?.storage ?? localStorage
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
-  const [budgetSettings, setBudgetSettings] = useState(() => loadBudgetSettings())
+  const [budgetSettings, setBudgetSettings] = useState(() => loadBudgetSettings(storage))
   const [draftBudgetSettings, setDraftBudgetSettings] = useState(null)
   const [showOtherCategories, setShowOtherCategories] = useState(false)
   const [notice, setNotice] = useState('')
   const [editingBudget, setEditingBudget] = useState(null)
   const [budgetAmount, setBudgetAmount] = useState('')
   const [showSuggestions, setShowSuggestions] = useState(false)
-  const categoryConfig = loadCategoryConfig()
+  useEffect(() => {
+    if (!indexedSession) return undefined
+    const refresh = () => setBudgetSettings(loadBudgetSettings(storage))
+    window.addEventListener('money-honey-budget-settings-updated', refresh)
+    return () => window.removeEventListener('money-honey-budget-settings-updated', refresh)
+  }, [indexedSession, storage])
+  const categoryConfig = loadCategoryConfig(storage)
   const { customCategories, builtInNames, disabledBuiltIns } = categoryConfig
   const mode = budgetSettings.mode
-  const budgets = loadBudgets(mode)
+  const budgets = loadBudgets(mode, storage)
   const activeCategories = getCategories(customCategories, 'expense', builtInNames, disabledBuiltIns)
   const historicalCategories = getHistoricalCategories(categoryConfig)
   const categorizedTransactions = getReportingTransactions(transactions, categoryConfig)
@@ -58,7 +65,7 @@ export default function Budgets({ transactions, today }) {
     ? analyzeSmartBudgets({ transactions: categorizedTransactions, today, categories: historicalCategories, historyMonths: budgetSettings.historyMonths })
     : null
   const smartDetails = new Map(smartAnalysis?.categories.map(item => [item.category, item]) ?? [])
-  const dismissedSuggestions = mode === 'smart' ? loadDismissedSmartSuggestions() : {}
+  const dismissedSuggestions = mode === 'smart' ? loadDismissedSmartSuggestions(storage) : {}
   const spendingEntries = getBudgetSpendingEntries({ transactions: categorizedTransactions, categories: historicalCategories })
   const spending = categories.map(category => {
     const expenses = spendingEntries.filter(entry => entry.category === category)
@@ -108,11 +115,17 @@ export default function Budgets({ transactions, today }) {
     setIsSettingsOpen(false)
   }
 
-  function saveSettings() {
-    const saved = saveBudgetSettings(draftBudgetSettings)
-    setBudgetSettings(saved)
-    setDraftBudgetSettings(null)
-    setIsSettingsOpen(false)
+  async function saveSettings() {
+    try {
+      const saved = indexedSession
+        ? await indexedSession.transaction(draft => saveBudgetSettings(draftBudgetSettings, draft))
+        : saveBudgetSettings(draftBudgetSettings, storage)
+      setBudgetSettings(saved)
+      setDraftBudgetSettings(null)
+      setIsSettingsOpen(false)
+    } catch (error) {
+      setNotice(error.message)
+    }
   }
 
   function openBudgetEditor(item) {
@@ -123,30 +136,51 @@ export default function Budgets({ transactions, today }) {
     setNotice('')
   }
 
-  function saveBudget() {
+  async function saveBudget() {
     let amount
     try { amount = parseFinancialAmount(budgetAmount, 'Budget') }
     catch (error) { setNotice(error.message); return }
-    saveBudgets({ ...budgets, [editingBudget]: amount }, mode)
-    setEditingBudget(null)
-    setNotice('')
+    try {
+      if (indexedSession) await indexedSession.transaction(draft => saveBudgets({ ...budgets, [editingBudget]: amount }, mode, draft))
+      else saveBudgets({ ...budgets, [editingBudget]: amount }, mode, storage)
+      setEditingBudget(null)
+      setNotice('')
+    } catch (error) {
+      setNotice(error.message)
+    }
   }
 
-  function deleteBudget() {
+  async function deleteBudget() {
     const nextBudgets = { ...budgets }
     delete nextBudgets[editingBudget]
-    saveBudgets(nextBudgets, mode)
-    setEditingBudget(null)
+    try {
+      if (indexedSession) await indexedSession.transaction(draft => saveBudgets(nextBudgets, mode, draft))
+      else saveBudgets(nextBudgets, mode, storage)
+      setEditingBudget(null)
+      setNotice('')
+    } catch (error) {
+      setNotice(error.message)
+    }
   }
 
-  function acceptSuggestion(item) {
-    saveBudgets({ ...budgets, [item.category]: item.suggestedBudget }, 'smart')
-    setNotice(`${item.category} Smart Budget approved.`)
+  async function acceptSuggestion(item) {
+    try {
+      if (indexedSession) await indexedSession.transaction(draft => saveBudgets({ ...budgets, [item.category]: item.suggestedBudget }, 'smart', draft))
+      else saveBudgets({ ...budgets, [item.category]: item.suggestedBudget }, 'smart', storage)
+      setNotice(`${item.category} Smart Budget approved.`)
+    } catch (error) {
+      setNotice(error.message)
+    }
   }
 
-  function dismissSuggestion(item) {
-    saveDismissedSmartSuggestion(item.category, item.suggestionSignature)
-    setNotice(`${item.category} suggestion dismissed.`)
+  async function dismissSuggestion(item) {
+    try {
+      if (indexedSession) await indexedSession.transaction(draft => saveDismissedSmartSuggestion(item.category, item.suggestionSignature, draft))
+      else saveDismissedSmartSuggestion(item.category, item.suggestionSignature, storage)
+      setNotice(`${item.category} suggestion dismissed.`)
+    } catch (error) {
+      setNotice(error.message)
+    }
   }
 
   function renderRow(item) {
@@ -205,7 +239,8 @@ export default function Budgets({ transactions, today }) {
 
   if (isSettingsOpen) {
     return (
-      <main style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
+      <main data-financial-draft style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
+        {indexedSession && notice && <p role="alert">{notice}</p>}
         <PageHeader backLabel="Budgets" onBack={closeBudgetSettings}>Budget Settings</PageHeader>
         <section style={{ ...card, padding: '12px 14px' }}>
           <h2 style={{ margin: '0 0 8px', fontSize: 17 }}>Budget Mode</h2>

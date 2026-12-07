@@ -28,6 +28,10 @@ substitute for testing Photos/camera uploads on a physical iPhone in Safari.
 
 ## Backup diagnostic
 
+JSON backups include payoff plans. Older backups without that key leave the
+current payoff plan untouched when restored. Profile reset and deletion
+behavior is unchanged; neither removes the payoff plan.
+
 `node scripts/diagnose-backup.mjs <backup.json>` simulates importing a backup
 (file → validated import → saved storage → app reload) and lists every changed,
 missing, added, duplicated, sign-flipped, or reclassified record plus account
@@ -35,6 +39,81 @@ balance changes. Pass a second file, such as an export taken right after
 importing, to compare two backups instead. Add `--target 1379.76` to look for
 money-in transactions that add up to a specific amount. The tool runs locally,
 only reads the files, and never writes to them or to app data.
+
+## Financial storage upgrade
+
+The app offers a one-time, user-confirmed upgrade from localStorage to IndexedDB.
+Before starting, close every other Money Honey tab, window, and installed app
+instance, download the recovery backup, and confirm both steps on the upgrade
+screen. The app does not begin copying records until the backup download has
+started and both confirmations are checked. Do not proceed if another app
+instance may still be open.
+
+Migration validates every supported backup key and account, transfer,
+debt-payment, and bill/income transaction relationship before writing. It copies
+the original values byte-for-byte in one IndexedDB transaction, retains the
+original localStorage snapshot, and verifies the copy before opening the app in
+IndexedDB mode. Therefore the stored record counts, IDs, financial values, dates,
+and relationships remain unchanged. The app never removes or rewrites the
+localStorage recovery snapshot. The upgrade is not repeated on normal reopen.
+
+If migration or startup verification fails, the app does not silently merge,
+reset, or discard records. It provides separate downloads for the current
+localStorage data, original migration snapshot, and staged IndexedDB data where
+available. If a legacy write is detected after migration, IndexedDB writes are
+locked and those copies remain separately exportable. Resolve conflicts from
+backups; the app does not choose a winning copy automatically.
+
+**Residual risk:** this static offline app cannot verify that every older,
+uncooperative tab is closed or prevent one from writing localStorage. The
+confirmation step is a user-declared safeguard, not a browser-enforced lock. A
+late legacy write is detected when an active new app tab receives the storage
+event, on a later refresh, or at the next startup. A write racing with an
+IndexedDB operation may be detected only afterward. If this happens, the app
+stops further staged writes and retains separate recovery copies, but the
+conflicting copies require user review. The one-time upgrade does not make old
+app instances safe to continue using.
+
+The session requests persistent browser storage when supported; the browser can
+deny the request, so this is not a guarantee against browser data eviction.
+Offline reopening of the app shell is not guaranteed because the app has no
+service worker. Synthetic browser tests cover the explicit confirmation gate,
+exact migrated values and retained snapshot, reopening, failed validation, and a
+legacy-tab conflict with separate recovery copies.
+
+The full app uses the session after the confirmed upgrade; isolated
+synthetic-data harnesses also initialize one before rendering the real app and
+components. The test harness reads dashboard data through the session; budget
+edits and backup export/restore use it, as do the separately tested payoff
+planner and Accounts account and transaction operations. Accounts uses
+revision-checked transactions for edits, linked payments, paired transfers and
+payee changes. Transfer creation, amount/date edits and deletion update both
+sides together; inconsistent or financially linked pairs are refused for review.
+Account deletion is refused when it would leave linked financial records.
+Bills and income schedule operations, linked receipts and payments use the
+session. Schedule edits preserve linked transactions and
+recorded bill occurrences; conflicting links and stale edits are refused.
+Debt forms, installment plans, debt-bill synchronization, deletion, assignee
+management, and the payoff planner reached from Debt also use the session.
+Linked pending debt transactions are removed on deletion only when their links
+and scheduled status can be verified; uncertain links require review. Cleared
+transactions remain. In test mode, appearance size, Categories & Payees, and
+profile reset/delete, and themes and custom themes use the session. Custom-theme
+list and active-theme changes commit together. Reset and delete retain their existing
+confirmation, backup, and deletion scope, including preserving payoff plans.
+
+Financial screens refresh verified changes from other tabs when visible, using
+notifications and foreground checks. Refresh is deferred while forms, dialogs,
+account management, budget settings, or other Settings editors are open, so
+their drafts and confirmations retain their original revision. A stale save is
+rejected; after closing the editor the screen refreshes. The app has static icon
+assets and no configurable app-icon setting.
+Offline reopening of the app shell is not guaranteed because the app has no
+service worker.
+
+Run the isolated browser test with
+`npx playwright test --config playwright.storage.config.js` after installing
+Playwright Chromium.
 
 ## Home financial calculations
 
@@ -313,6 +392,14 @@ conflicting links until they are reviewed.
 Account, transaction, bill and income records with invalid or duplicate IDs are
 rejected rather than overwritten. Invalid saved income data is retained for review;
 it is not replaced with an empty schedule list.
+Financial amounts and dates are checked when the corresponding records load and
+save, and backups are checked again before restoration. Linked debt, transaction
+and bill edits are staged before writing; if a write fails, Money Honey attempts
+to restore the previous values and reports if restoration cannot be verified.
+Editing a stale transaction, debt, or bill schedule requires reopening it before
+saving. Browser storage does not provide an atomic transaction across separate
+keys, so an interruption or a storage failure that also prevents rollback can
+still require restoring a backup.
 
 **Accounting rule (unchanged):** spending, budgets, and reports count recorded
 purchase transactions, not debt records or scheduled bills. Purchase Category is

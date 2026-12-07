@@ -41,7 +41,7 @@ export function loadBudgets(modeOrStorage = 'manual', maybeStorage = localStorag
   // budgets so changing modes never loses values.
   if (mode !== 'manual') return {}
   const legacyBudgets = readBudgets(BUDGET_STORAGE_KEY, storage)
-  if (storage.getItem(MANUAL_BUDGET_STORAGE_KEY) === null) {
+  if (!storage.readOnly && storage.getItem(MANUAL_BUDGET_STORAGE_KEY) === null) {
     storage.setItem(MANUAL_BUDGET_STORAGE_KEY, JSON.stringify({ budgets: legacyBudgets }))
   }
   return legacyBudgets

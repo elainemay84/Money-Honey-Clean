@@ -21,6 +21,7 @@ import { DEBT_STORAGE_KEY, loadDebtData, loadDebts } from './debtData.js'
 import { APPEARANCE_SIZE_STORAGE_KEY } from './appearanceData.js'
 import { PAYEE_STORAGE_KEY, loadPayees } from './payeeData.js'
 import { CATEGORY_MEMORY_STORAGE_KEY, loadCategoryMemory } from './categoryMemoryData.js'
+import { PAYOFF_PLAN_STORAGE_KEY, loadPayoffPlan } from './payoffPlannerData.js'
 import { CUSTOM_THEME_STORAGE_KEY, THEME_STORAGE_KEY } from './themeData.js'
 import {
   BackupImportError,
@@ -38,6 +39,7 @@ export const BACKUP_STORAGE_KEYS = [
   BILL_STORAGE_KEY,
   PAY_SCHEDULE_STORAGE_KEY,
   DEBT_STORAGE_KEY,
+  PAYOFF_PLAN_STORAGE_KEY,
   BUDGET_STORAGE_KEY,
   MANUAL_BUDGET_STORAGE_KEY,
   SMART_BUDGET_STORAGE_KEY,
@@ -113,6 +115,7 @@ const LOADER_CHECKS = {
   [BILL_STORAGE_KEY]: storage => { loadBillData([], storage) },
   [PAY_SCHEDULE_STORAGE_KEY]: storage => { loadPaySchedule(storage) },
   [DEBT_STORAGE_KEY]: storage => { loadDebts(storage) },
+  [PAYOFF_PLAN_STORAGE_KEY]: storage => { loadPayoffPlan(storage) },
   [MANUAL_BUDGET_STORAGE_KEY]: storage => { loadBudgets('manual', storage) },
   [SMART_BUDGET_STORAGE_KEY]: storage => { loadBudgets('smart', storage) },
   [SMART_DISMISSED_STORAGE_KEY]: storage => { loadDismissedSmartSuggestions(storage) },
@@ -158,6 +161,7 @@ export const BACKUP_CATEGORIES = [
       return `${plural(debts.length, 'debt')}, ${plural(assignees.length, 'assignee')}`
     }
   },
+  { id: 'payoff-plan', label: 'Payoff plan', group: 'data', keys: [PAYOFF_PLAN_STORAGE_KEY], detail: () => 'Saved payoff plan' },
   {
     id: 'budgets',
     label: 'Budgets',
@@ -289,9 +293,17 @@ export function parseBackup(text, storage = globalThis.localStorage) {
   }
   rejectCredentials(file)
 
+  let currentData
+  try {
+    currentData = createBackupSnapshot(storage).data
+  } catch (error) {
+    throw new BackupImportError('Money Honey could not read your current data, so nothing was changed.', { cause: error })
+  }
+
   const supported = new Set(BACKUP_STORAGE_KEYS)
   const ignoredKeys = Object.keys(file.data).filter(key => !supported.has(key))
   const data = {}
+  const preservePayoffPlan = !Object.hasOwn(file.data, PAYOFF_PLAN_STORAGE_KEY)
   for (const key of BACKUP_STORAGE_KEYS) {
     const value = Object.hasOwn(file.data, key) ? file.data[key] : null
     if (value !== null && typeof value !== 'string') {
@@ -302,16 +314,10 @@ export function parseBackup(text, storage = globalThis.localStorage) {
   if (Object.values(data).every(value => value === null)) {
     throw new BackupImportError('This backup does not contain any Money Honey data.')
   }
-
-  let currentData
-  try {
-    currentData = createBackupSnapshot(storage).data
-  } catch (error) {
-    throw new BackupImportError('Money Honey could not read your current data, so nothing was changed.', { cause: error })
-  }
+  if (preservePayoffPlan) data[PAYOFF_PLAN_STORAGE_KEY] = currentData[PAYOFF_PLAN_STORAGE_KEY]
 
   return {
-    backup: { formatVersion: file.formatVersion, exportedAt: file.exportedAt ?? null, data, ignoredKeys },
+    backup: { formatVersion: file.formatVersion, exportedAt: file.exportedAt ?? null, data, ignoredKeys, preservePayoffPlan },
     preview: {
       exportedAt: file.exportedAt ?? null,
       ignoredKeys,
@@ -370,14 +376,26 @@ export function restoreBackup(backup, storage = globalThis.localStorage, { expec
     )
   }
 
+  if (!isPlainObject(backup?.data)) throw new BackupImportError('This backup has invalid data; nothing was changed.')
+  const data = { ...backup.data }
+  if (backup.preservePayoffPlan === true) data[PAYOFF_PLAN_STORAGE_KEY] = previous[PAYOFF_PLAN_STORAGE_KEY]
+  const writeKeys = BACKUP_STORAGE_KEYS.filter(key => !(backup.preservePayoffPlan === true && key === PAYOFF_PLAN_STORAGE_KEY))
+  for (const key of BACKUP_STORAGE_KEYS) {
+    const value = data[key]
+    if (value !== null && typeof value !== 'string') {
+      throw new BackupImportError(`Backup data for ${key} is invalid; nothing was changed.`)
+    }
+    if (value !== null && writeKeys.includes(key)) sanitizeValue(key, value)
+  }
+
   try {
-    for (const key of BACKUP_STORAGE_KEYS) writeValue(storage, key, backup.data[key])
-    for (const key of BACKUP_STORAGE_KEYS) {
-      if (storage.getItem(key) !== backup.data[key]) throw new Error(`Could not verify restored data for ${key}.`)
+    for (const key of writeKeys) writeValue(storage, key, data[key])
+    for (const key of writeKeys) {
+      if (storage.getItem(key) !== data[key]) throw new Error(`Could not verify restored data for ${key}.`)
     }
   } catch (error) {
     let rollbackFailed = false
-    for (const key of BACKUP_STORAGE_KEYS) {
+    for (const key of writeKeys) {
       try {
         writeValue(storage, key, previous[key])
       } catch {
@@ -385,7 +403,7 @@ export function restoreBackup(backup, storage = globalThis.localStorage, { expec
       }
     }
     try {
-      if (BACKUP_STORAGE_KEYS.some(key => storage.getItem(key) !== previous[key])) rollbackFailed = true
+      if (writeKeys.some(key => storage.getItem(key) !== previous[key])) rollbackFailed = true
     } catch {
       rollbackFailed = true
     }
@@ -396,7 +414,7 @@ export function restoreBackup(backup, storage = globalThis.localStorage, { expec
       { cause: error, rollbackFailed }
     )
   }
-  return { restoredKeys: BACKUP_STORAGE_KEYS.filter(key => backup.data[key] !== null) }
+  return { restoredKeys: BACKUP_STORAGE_KEYS.filter(key => data[key] !== null) }
 }
 
 export function importBackup(text, storage = globalThis.localStorage) {

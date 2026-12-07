@@ -10,7 +10,8 @@ import { defaultSchedule, generatePaymentPlan, getDebtInstallmentProgress, getDe
 import { parseFinancialAmount } from './financialAmounts.js'
 import { resolveScannedMonthlyDates, resolveScannedPaymentYear } from './statementData.js'
 import { loadSavedAccountData } from './accountStorage.js'
-import { getTodayDate, loadBillData } from './billData.js'
+import { BILL_STORAGE_KEY, getTodayDate, loadBillData } from './billData.js'
+import { withFinancialTransaction } from './financialTransaction.js'
 import {
   applyPrincipalOnlyToReviewPayments,
   addDebtAssignee,
@@ -34,7 +35,7 @@ import {
   loadDebts,
   renameDebtAssignee,
   saveDebts,
-  synchronizeDebtBills,
+  saveAndSynchronizeDebts,
   validateDebt
 } from './debtData.js'
 
@@ -122,12 +123,13 @@ function installmentSignature(schedule) {
     [row.dueDate, Math.round(row.amount * 100)]))
 }
 
-export default function Debt({ statementExtractor, initialSelectedDebtId = null, onReviewConsumed } = {}) {
-  const [initialDebtData] = useState(() => loadDebtData())
+export default function Debt({ statementExtractor, initialSelectedDebtId = null, onReviewConsumed, indexedSession = null } = {}) {
+  const readStorage = indexedSession?.storage ?? localStorage
+  const [initialDebtData] = useState(() => loadDebtData(readStorage))
   const [debts, setDebts] = useState(initialDebtData.debts)
   const [assignees, setAssignees] = useState(initialDebtData.assignees)
-  const [accountData, setAccountData] = useState(() => loadSavedAccountData())
-  const [bills, setBills] = useState(() => loadBillData([]).bills)
+  const [accountData, setAccountData] = useState(() => loadSavedAccountData(readStorage))
+  const [bills, setBills] = useState(() => readStorage.getItem(BILL_STORAGE_KEY) === null ? [] : loadBillData([], readStorage).bills)
   const [showArchived, setShowArchived] = useState(false)
   const [showPaidOff, setShowPaidOff] = useState(false)
   const [showPayoffPlanner, setShowPayoffPlanner] = useState(false)
@@ -142,6 +144,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
   const addMenuRef = useRef(null)
   const displayedNextDueRef = useRef('')
   const editedDebtSnapshot = useRef(null)
+  const saving = useRef(false)
   const statementDialogRef = useRef(null)
   const [statementReview, setStatementReview] = useState(null)
   const [planReviewConfirmed, setPlanReviewConfirmed] = useState(false)
@@ -149,7 +152,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
   const [formValues, setFormValues] = useState(blankDebt)
   const [paymentMethodWasSelected, setPaymentMethodWasSelected] = useState(false)
   const [formError, setFormError] = useState('')
-  const [categoryConfig, setCategoryConfig] = useState(() => loadCategoryConfig())
+  const [categoryConfig, setCategoryConfig] = useState(() => loadCategoryConfig(readStorage))
   const expenseCategories = getCategories(categoryConfig.customCategories, 'expense', categoryConfig.builtInNames, categoryConfig.disabledBuiltIns)
   const [isAssigneeManagerOpen, setIsAssigneeManagerOpen] = useState(false)
   const [editingAssignee, setEditingAssignee] = useState(null)
@@ -242,6 +245,18 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
     } catch (error) { creditPreview = error.message }
   }
 
+  async function runFinancialOperation(operation) {
+    if (saving.current) throw new Error('A financial update is already in progress.')
+    saving.current = true
+    try {
+      return indexedSession
+        ? await indexedSession.transaction(operation)
+        : withFinancialTransaction(localStorage, operation)
+    } finally {
+      saving.current = false
+    }
+  }
+
   useEffect(() => {
     if (!['menu', 'plan-choice'].includes(addMode)) return
     const closeOutside = event => {
@@ -286,13 +301,13 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
 
   useEffect(() => {
     const refresh = () => {
-      const data = loadDebtData()
+      const data = loadDebtData(readStorage)
       setDebts(data.debts)
       setAssignees(data.assignees)
     }
-    const refreshAccounts = () => setAccountData(loadSavedAccountData())
-    const refreshBills = () => setBills(loadBillData([]).bills)
-    const refreshCategories = () => setCategoryConfig(loadCategoryConfig())
+    const refreshAccounts = () => setAccountData(loadSavedAccountData(readStorage))
+    const refreshBills = () => setBills(readStorage.getItem(BILL_STORAGE_KEY) === null ? [] : loadBillData([], readStorage).bills)
+    const refreshCategories = () => setCategoryConfig(loadCategoryConfig(readStorage))
     window.addEventListener('money-honey-debts-updated', refresh)
     window.addEventListener('money-honey-bills-updated', refreshBills)
     window.addEventListener('money-honey-accounts-updated', refreshAccounts)
@@ -308,7 +323,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
       window.removeEventListener('storage', refreshBills)
       window.removeEventListener('money-honey-categories-updated', refreshCategories)
     }
-  }, [])
+  }, [readStorage])
 
   function openNewDebt() {
     setAddMode(null)
@@ -360,12 +375,13 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
     setIsFormOpen(true)
   }
 
-  function persistDebt(debt) {
-    const savedDebts = loadDebts()
+  function persistDebt(debt, storage) {
+    const savedDebts = loadDebts(storage)
     const previousDebt = savedDebts.find(item => item.id === debt.id)
     if (editingDebtId !== null && (!previousDebt || JSON.stringify(previousDebt) !== editedDebtSnapshot.current)) {
       throw new Error('This debt changed while you were editing it. Reopen it to review the latest values before saving.')
     }
+    if (editingDebtId === null && previousDebt) throw new Error('This debt identifier is already in use. Try again.')
     const signature = installmentSignature(debt.paymentSchedule)
     if (signature && signature !== installmentSignature(previousDebt?.paymentSchedule)) {
       const matchingDebt = debt.paymentSchedule.installments.length < 2 ? null : savedDebts.find(item => item.id !== debt.id
@@ -398,7 +414,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
     const nextDebts = editingDebtId === null
       ? [...savedDebts, debtToSave]
       : savedDebts.map(item => item.id === editingDebtId ? debtToSave : item)
-    const billData = loadBillData([])
+    const billData = loadBillData([], storage)
     const savedBill = billData.bills.find(bill => bill.id === debtToSave.billId)
     if (savedBill?.debtId != null && savedBill.debtId !== debtToSave.id) {
       throw new Error('This debt references a bill linked to another debt. Review the links before saving.')
@@ -411,13 +427,10 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
         `A monthly bill named "${match.name}" for ${money(match.amount)} already exists. Link that bill to this debt instead of creating another?`
       ) ? match.id : false
     }
-    saveDebts(nextDebts)
-    const synchronized = synchronizeDebtBills(localStorage, choices, [debtToSave.id])
-    setDebts(synchronized.debts)
-    setIsFormOpen(false)
+    return saveAndSynchronizeDebts(nextDebts, choices, [debtToSave.id], storage, savedDebts)
   }
 
-  function saveDebt(event) {
+  async function saveDebt(event) {
     event.preventDefault()
     const numeric = (value, label) => parseFinancialAmount(value, label, { optional: true })
     try {
@@ -436,7 +449,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
       }
       const debt = validateDebt({
         ...values,
-        id: editingDebtId ?? createDebtId(loadDebts()),
+        id: editingDebtId ?? createDebtId(loadDebts(readStorage)),
         startingBalance: isPlanForm
           ? editingDebt?.startingBalance ?? parseFinancialAmount(formValues.startingBalance === '' ? formBalance : formValues.startingBalance, 'Starting balance')
           : formValues.type === 'Credit Card' || formSchedule?.kind === 'pay-in-4'
@@ -453,7 +466,12 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
         nextPaymentDue: editingDebt && formValues.nextPaymentDue === displayedNextDueRef.current
           ? editingDebt.nextPaymentDue ?? null : formValues.nextPaymentDue || null
       })
-      persistDebt(debt)
+      if (!Number.isSafeInteger(debt.id)) throw new Error('No safe debt identifier is available.')
+      const synchronized = await runFinancialOperation(draft => persistDebt(debt, draft))
+      if (synchronized) {
+        setDebts(synchronized.debts)
+        setIsFormOpen(false)
+      }
     } catch (error) {
       setFormError(error.message)
     }
@@ -508,13 +526,16 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
     setIsAssigneeManagerOpen(true)
   }
 
-  function saveAssignee(event) {
+  async function saveAssignee(event) {
     event.preventDefault()
     try {
-      const before = editingDebtId == null ? null : loadDebts().find(item => item.id === editingDebtId)
-      const data = editingAssignee === null
-        ? addDebtAssignee(assigneeName)
-        : renameDebtAssignee(editingAssignee, assigneeName)
+      const { before, data } = await runFinancialOperation(draft => {
+        const before = editingDebtId == null ? null : loadDebts(draft).find(item => item.id === editingDebtId)
+        const data = editingAssignee === null
+          ? addDebtAssignee(assigneeName, draft)
+          : renameDebtAssignee(editingAssignee, assigneeName, draft)
+        return { before, data }
+      })
       if (before && JSON.stringify(before) === editedDebtSnapshot.current) {
         editedDebtSnapshot.current = JSON.stringify(data.debts.find(item => item.id === editingDebtId))
       }
@@ -534,15 +555,20 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
     }
   }
 
-  function removeAssignee(name) {
+  async function removeAssignee(name) {
     try {
-      const current = loadDebtData()
+      const current = loadDebtData(readStorage)
       const before = current.debts.find(item => item.id === editingDebtId)
       const count = current.debts.filter(debt => getDebtAssignee(debt, current.assignees) === name).length
       if (!window.confirm(
         `Delete "${name}"? ${count} ${count === 1 ? 'debt' : 'debts'} will be set to Unassigned. No debts, balances, or payment histories will be deleted or otherwise changed.`
       )) return
-      const data = deleteDebtAssignee(name)
+      const data = await runFinancialOperation(draft => {
+        if (JSON.stringify(loadDebtData(draft)) !== JSON.stringify(current)) {
+          throw new Error('Debt assignments changed. Review them before deleting this assignee.')
+        }
+        return deleteDebtAssignee(name, draft)
+      })
       if (before && JSON.stringify(before) === editedDebtSnapshot.current) {
         editedDebtSnapshot.current = JSON.stringify(data.debts.find(item => item.id === editingDebtId))
       }
@@ -559,29 +585,48 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
     }
   }
 
-  function setArchived(archived) {
+  async function setArchived(archived) {
     if (!editingDebt) return
     if (archived && !isDebtPaidOff(editingDebt)) return
     if (archived && !window.confirm(`Archive ${editingDebt.name}? Its bill schedule and payment history will be preserved.`)) {
       return
     }
-    const nextDebts = debts.map(debt =>
-      debt.id === editingDebt.id ? { ...debt, archived } : debt
-    )
-    saveDebts(nextDebts)
-    setDebts(nextDebts)
-    setIsFormOpen(false)
+    try {
+      const nextDebts = await runFinancialOperation(draft => {
+        const saved = loadDebts(draft)
+        const current = saved.find(debt => debt.id === editingDebt.id)
+        if (!current || JSON.stringify(current) !== editedDebtSnapshot.current) {
+          throw new Error('This debt changed. Reopen it before updating it.')
+        }
+        const next = saved.map(debt => debt.id === current.id ? { ...debt, archived } : debt)
+        saveDebts(next, draft)
+        return next
+      })
+      setDebts(nextDebts)
+      setIsFormOpen(false)
+    } catch (error) {
+      setFormError(error.message)
+    }
   }
 
-  function removeDebt() {
+  async function removeDebt() {
     if (!editingDebt) return
     const message = [
       `Delete "${editingDebt.name}"?`,
-      'This permanently removes the debt, its payment history, and its future unpaid debt payment schedule. Recorded account transactions will remain with their financial details unchanged; only their link to this debt will be removed.'
+      indexedSession
+        ? 'This removes the debt and its schedule. Correctly linked uncleared transactions will be deleted; cleared transactions will be kept and unlinked. Other financial records are preserved.'
+        : 'This permanently removes the debt, its payment history, and its future unpaid debt payment schedule. Recorded account transactions will remain with their financial details unchanged; only their link to this debt will be removed.'
     ].join('\n\n')
     if (!window.confirm(message)) return
     try {
-      setDebts(deleteDebt(editingDebt.id))
+      const remaining = await runFinancialOperation(draft => {
+        const current = loadDebts(draft).find(debt => debt.id === editingDebt.id)
+        if (!current || JSON.stringify(current) !== editedDebtSnapshot.current) {
+          throw new Error('This debt changed. Reopen it before deleting it.')
+        }
+        return deleteDebt(editingDebt.id, draft, { removeUnclearedTransactions: Boolean(indexedSession) })
+      })
+      setDebts(remaining)
       setIsFormOpen(false)
       setEditingDebtId(null)
       setSelectedDebtId(null)
@@ -819,7 +864,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
         </div>}
       </div>
 
-      {showPayoffPlanner && <PayoffPlanner debts={debts} onClose={() => setShowPayoffPlanner(false)} />}
+      {showPayoffPlanner && <PayoffPlanner debts={debts} indexedSession={indexedSession} onClose={() => setShowPayoffPlanner(false)} />}
 
       {selectedDebt && (
         <div style={overlay} onMouseDown={event => {

@@ -20,11 +20,11 @@ import PageHeader from './PageHeader'
 import ResponsiveText from './ResponsiveText'
 import {
   BILL_STORAGE_KEY,
+  PAY_SCHEDULE_STORAGE_KEY,
   createDemoBills,
   getTodayDate,
   loadBillData,
-  loadBills,
-  loadIncomeSchedules
+  loadPaySchedule
 } from './billData.js'
 import { ACCOUNT_STORAGE_KEY, getMainAccountId, loadAccountData, loadSavedAccountData, saveAccountData } from './accountStorage.js'
 import { calculateOverallDebtSummary, getDebtForecastBills, inspectDebtStorage, loadDebts } from './debtData.js'
@@ -33,6 +33,8 @@ import { calculateBudgetSnapshot, loadBudgetSettings, loadBudgets } from './budg
 import { getHistoricalCategories, getReportingTransactions, loadCategoryConfig } from './categoryData.js'
 import { calculateDailySpending } from './dailySpending.js'
 import { loadAppearanceSize, saveAppearanceSize } from './appearanceData.js'
+import { downloadBackup } from './backupData.js'
+import { isUserEditing } from './appUpdate.js'
 import UpdateNotice from './UpdateNotice.jsx'
 import {
   FONT_STYLES,
@@ -54,26 +56,37 @@ const formatForecastDate = date => new Date(`${date}T00:00:00Z`).toLocaleDateStr
   timeZone: 'UTC'
 })
 
-function MainApp() {
+function readBillSchedules(storage, indexedSession) {
+  return indexedSession && storage.getItem(BILL_STORAGE_KEY) === null
+    ? { bills: [], incomes: [] }
+    : loadBillData(createDemoBills(), storage)
+}
+
+function MainApp({ indexedSession = null }) {
+  const readStorage = indexedSession?.storage ?? localStorage
   const [today, setToday] = useState(getTodayDate)
-  const [bills, setBills] = useState(() => loadBills(createDemoBills()))
-  const [incomeSchedules, setIncomeSchedules] = useState(() => loadIncomeSchedules())
+  const [bills, setBills] = useState(() => readBillSchedules(readStorage, indexedSession).bills)
+  const [incomeSchedules, setIncomeSchedules] = useState(() => readBillSchedules(readStorage, indexedSession).incomes)
   const [accountData, setAccountData] = useState(() =>
-    loadAccountData(startingAccounts, startingTransactions)
+    indexedSession
+      ? loadSavedAccountData(readStorage) ?? { accounts: [], transactions: [] }
+      : loadAccountData(startingAccounts, startingTransactions, readStorage)
   )
-  const [debts, setDebts] = useState(() => loadDebts())
+  const [debts, setDebts] = useState(() => loadDebts(readStorage))
   const [isDailyAllowanceOpen, setIsDailyAllowanceOpen] = useState(false)
   const [activePage, setActivePage] = useState(() => hasRestoreNotice() || getProfileActionNotice() ? 'Settings' : 'Home')
   const [editRequest, setEditRequest] = useState(null)
   const [editReturnPage, setEditReturnPage] = useState('Reports')
   const [debtReviewId, setDebtReviewId] = useState(null)
   const [accountRequest, setAccountRequest] = useState(null)
-  const [budgetSettings, setBudgetSettings] = useState(() => loadBudgetSettings())
+  const [budgetSettings, setBudgetSettings] = useState(() => loadBudgetSettings(readStorage))
   const [, setBudgetRevision] = useState(0)
   const [settingsView, setSettingsView] = useState(() => hasRestoreNotice() ? 'backup' : getProfileActionNotice() ?? 'menu')
-  const [appearanceSize, setAppearanceSize] = useState(() => loadAppearanceSize())
-  const [themeSettings, setThemeSettings] = useState(() => loadThemeSettings())
+  const [appearanceSize, setAppearanceSize] = useState(() => loadAppearanceSize(readStorage))
+  const [themeSettings, setThemeSettings] = useState(() => loadThemeSettings(readStorage))
   const [themePreview, setThemePreview] = useState(null)
+  const [integrationNotice, setIntegrationNotice] = useState('')
+  const [syncError, setSyncError] = useState('')
   const activeTheme = themePreview ?? themeSettings
   const themeStyle = getThemeStyle(activeTheme.themeId)
   const isCustomTheme = activeTheme.themeId.startsWith('custom-')
@@ -92,6 +105,40 @@ function MainApp() {
   const themeColor = activeTheme.backgroundStyle?.type === 'gradient'
     ? activeTheme.backgroundStyle.color1 ?? activeTheme.colors.background
     : activeTheme.colors.background
+
+  useEffect(() => {
+    if (!indexedSession) return undefined
+    let active = true
+    let checking = false
+    const canApply = () => active && document.visibilityState !== 'hidden'
+      && !(activePage === 'Settings' && !['menu', 'debt-audit'].includes(settingsView))
+      && !document.querySelector('[data-financial-draft]')
+      && !isUserEditing(document)
+    async function check() {
+      if (!canApply() || checking) return
+      checking = true
+      try {
+        await indexedSession.refresh({ canApply })
+        if (active) setSyncError('')
+      } catch (error) {
+        if (active && error.message !== 'A financial update is in progress. Try refreshing again.') setSyncError(error.message)
+      } finally {
+        checking = false
+      }
+    }
+    const unsubscribe = indexedSession.subscribe(check)
+    window.addEventListener('focus', check)
+    document.addEventListener('visibilitychange', check)
+    const timer = window.setInterval(check, 2000)
+    check()
+    return () => {
+      active = false
+      unsubscribe()
+      window.removeEventListener('focus', check)
+      document.removeEventListener('visibilitychange', check)
+      window.clearInterval(timer)
+    }
+  }, [indexedSession, activePage, settingsView])
   const themeStatusColor = themeStyle.statusBar ?? themeColor
   const isDarkTheme = previewTextColor(themeColor) === '#fffaf2'
   const transactions = accountData?.transactions ?? []
@@ -107,7 +154,7 @@ function MainApp() {
   const debtSummary = calculateOverallDebtSummary(activeDebts)
   const totalStartingDebt = debtSummary.totalStarting
   const debtProgress = debtSummary.progressPercent
-  const categoryConfig = loadCategoryConfig()
+  const categoryConfig = loadCategoryConfig(readStorage)
   const budgetCategories = getHistoricalCategories(categoryConfig)
   const categorizedTransactions = getReportingTransactions(transactions, categoryConfig)
   const budgetSnapshot = calculateBudgetSnapshot({
@@ -115,7 +162,7 @@ function MainApp() {
     today,
     categories: budgetCategories,
     mode: budgetSettings.mode,
-    budgets: loadBudgets(budgetSettings.mode)
+    budgets: loadBudgets(budgetSettings.mode, readStorage)
   })
   const rollingForecastEnd = new Date(`${today}T00:00:00Z`)
   rollingForecastEnd.setUTCDate(rollingForecastEnd.getUTCDate() + 29)
@@ -132,7 +179,7 @@ function MainApp() {
     today,
     forecast: rollingCashFlowForecast,
     categories: budgetCategories,
-    budgets: loadBudgets(budgetSettings.mode)
+    budgets: loadBudgets(budgetSettings.mode, readStorage)
   })
   const dailyValue = value => value == null ? 'Not enough information' : money(value)
   const remainingDailyValue = dailySpending.remainingToday == null
@@ -155,8 +202,9 @@ function MainApp() {
 
   useEffect(() => {
     const refreshData = () => {
-      setBills(loadBills(createDemoBills()))
-      setIncomeSchedules(loadIncomeSchedules())
+      const data = readBillSchedules(readStorage, indexedSession)
+      setBills(data.bills)
+      setIncomeSchedules(data.incomes)
     }
     window.addEventListener('money-honey-bills-updated', refreshData)
     window.addEventListener('storage', refreshData)
@@ -164,7 +212,7 @@ function MainApp() {
       window.removeEventListener('money-honey-bills-updated', refreshData)
       window.removeEventListener('storage', refreshData)
     }
-  }, [])
+  }, [readStorage, indexedSession])
 
   useEffect(() => {
     const refreshToday = () => setToday(getTodayDate())
@@ -179,27 +227,41 @@ function MainApp() {
   }, [])
 
   useEffect(() => {
-    const refreshDebts = () => setDebts(loadDebts())
+    const refreshDebts = () => setDebts(loadDebts(readStorage))
     window.addEventListener('money-honey-debts-updated', refreshDebts)
     window.addEventListener('storage', refreshDebts)
     return () => {
       window.removeEventListener('money-honey-debts-updated', refreshDebts)
       window.removeEventListener('storage', refreshDebts)
     }
-  }, [])
+  }, [readStorage])
+
+  useEffect(() => {
+    if (!indexedSession) return undefined
+    const refreshAppearance = () => setAppearanceSize(loadAppearanceSize(readStorage))
+    const refreshTheme = () => setThemeSettings(loadThemeSettings(readStorage))
+    window.addEventListener('money-honey-appearance-updated', refreshAppearance)
+    window.addEventListener('money-honey-theme-updated', refreshTheme)
+    return () => {
+      window.removeEventListener('money-honey-appearance-updated', refreshAppearance)
+      window.removeEventListener('money-honey-theme-updated', refreshTheme)
+    }
+  }, [indexedSession, readStorage])
 
   useEffect(() => {
     const refreshBudgets = () => setBudgetRevision(value => value + 1)
-    const refreshBudgetSettings = () => setBudgetSettings(loadBudgetSettings())
+    const refreshBudgetSettings = () => setBudgetSettings(loadBudgetSettings(readStorage))
     window.addEventListener('money-honey-budgets-updated', refreshBudgets)
+    window.addEventListener('money-honey-categories-updated', refreshBudgets)
     window.addEventListener('money-honey-budget-settings-updated', refreshBudgetSettings)
     window.addEventListener('storage', refreshBudgetSettings)
     return () => {
       window.removeEventListener('money-honey-budgets-updated', refreshBudgets)
+      window.removeEventListener('money-honey-categories-updated', refreshBudgets)
       window.removeEventListener('money-honey-budget-settings-updated', refreshBudgetSettings)
       window.removeEventListener('storage', refreshBudgetSettings)
     }
-  }, [])
+  }, [readStorage])
 
   const isBackupOpen = activePage === 'Settings' && settingsView === 'backup'
   useEffect(() => {
@@ -225,18 +287,44 @@ function MainApp() {
   }, [activePage, settingsView])
 
   useEffect(() => {
-    const refreshAccountData = () => setAccountData(loadSavedAccountData())
+    const refreshAccountData = () => setAccountData(loadSavedAccountData(readStorage))
     window.addEventListener('money-honey-accounts-updated', refreshAccountData)
     window.addEventListener('storage', refreshAccountData)
     return () => {
       window.removeEventListener('money-honey-accounts-updated', refreshAccountData)
       window.removeEventListener('storage', refreshAccountData)
     }
-  }, [])
+  }, [readStorage])
 
   function updateSettingsTransactions(nextTransactions) {
     setAccountData(current => ({ ...current, transactions: nextTransactions }))
     saveAccountData(accountData.accounts, nextTransactions)
+  }
+
+  async function changeAppearanceSize(size) {
+    try {
+      const saved = indexedSession
+        ? await indexedSession.transaction(draft => saveAppearanceSize(size, draft))
+        : saveAppearanceSize(size)
+      setAppearanceSize(saved)
+      setIntegrationNotice('')
+    } catch (error) {
+      setIntegrationNotice(error.message)
+    }
+  }
+
+  async function exportConflictCopy(copy) {
+    try {
+      if (copy === 'current') {
+        downloadBackup(localStorage)
+        return
+      }
+      const copies = await indexedSession.recoveryCopies()
+      if (!copies[copy]) throw new Error('No IndexedDB snapshot is available to export.')
+      downloadBackup({ getItem: key => copies[copy][key] ?? null })
+    } catch (error) {
+      setSyncError(`Recovery export failed: ${error.message}`)
+    }
   }
 
   const settingsMenuItems = [
@@ -319,6 +407,17 @@ function MainApp() {
     }}
     >
       <PendingOperationNotice />
+      {indexedSession && syncError && (
+        <section role="alert" aria-label="Financial storage recovery">
+          <p>Financial data could not be refreshed: {syncError}</p>
+          {syncError.includes('Legacy financial data changed') && <>
+            <p>Writes are paused because local data differs from the verified IndexedDB snapshot. Export each copy before reviewing; Money Honey will not merge or replace either copy.</p>
+            <button type="button" onClick={() => exportConflictCopy('current')}>Export current local data</button>
+            <button type="button" onClick={() => exportConflictCopy('original')}>Export original snapshot</button>
+            <button type="button" onClick={() => exportConflictCopy('staged')}>Export IndexedDB data</button>
+          </>}
+        </section>
+      )}
 {activePage === 'Home' ? (
       <main style={{ maxWidth: 460, margin: 'auto' }}>
         <ResponsiveText style={{
@@ -676,6 +775,7 @@ function MainApp() {
 
 ) : activePage === 'Accounts' ? (
 <Accounts
+  indexedSession={indexedSession}
   entryRequest={accountRequest}
   onQuickAddFinished={() => {
     setAccountRequest(null)
@@ -685,18 +785,26 @@ function MainApp() {
   onEditConsumed={() => setEditRequest(null)}
   onEditFinished={() => {
     setEditRequest(null)
-    setAccountData(loadAccountData(startingAccounts, startingTransactions))
+    setAccountData(indexedSession
+      ? loadSavedAccountData(readStorage) ?? { accounts: [], transactions: [] }
+      : loadAccountData(startingAccounts, startingTransactions, readStorage))
     setActivePage(editReturnPage)
     setEditReturnPage('Reports')
   }}
 />
 ) : activePage === 'Bills' ? (
-  <Bills />
+  <Bills indexedSession={indexedSession} />
 ) : activePage === 'Debt' ? (
-  <Debt initialSelectedDebtId={debtReviewId} onReviewConsumed={() => setDebtReviewId(null)} />
+  <Debt indexedSession={indexedSession} initialSelectedDebtId={debtReviewId} onReviewConsumed={() => setDebtReviewId(null)} />
 ) : activePage === 'Settings' ? (
-  settingsView === 'categories' ? (
+  indexedSession && !['menu', 'backup', 'debt-audit', 'reset', 'delete', 'categories', 'themes', 'manual-theme'].includes(settingsView) ? (
+    <main>
+      <p role="alert">This settings action is not available in the IndexedDB integration test.</p>
+      <button type="button" onClick={() => setSettingsView('menu')}>Back</button>
+    </main>
+  ) : settingsView === 'categories' ? (
     <Settings
+      indexedSession={indexedSession}
       transactions={transactions}
       onTransactionsChange={updateSettingsTransactions}
       onBack={() => {
@@ -705,6 +813,11 @@ function MainApp() {
     />
   ) : settingsView === 'themes' ? (
     <Themes
+      indexedSession={indexedSession}
+      onIndexedSave={(saved, preview) => {
+        setThemeSettings(saved)
+        setThemePreview(current => current === preview ? null : current)
+      }}
       settings={themePreview ?? themeSettings}
       onPreview={setThemePreview}
       onManualTheme={() => setSettingsView('manual-theme')}
@@ -720,6 +833,11 @@ function MainApp() {
     />
   ) : settingsView === 'manual-theme' ? (
     <Themes
+      indexedSession={indexedSession}
+      onIndexedSave={(saved, preview) => {
+        setThemeSettings(saved)
+        setThemePreview(current => current === preview ? null : current)
+      }}
       settings={themePreview ?? themeSettings}
       onPreview={setThemePreview}
       manualMode
@@ -749,6 +867,7 @@ function MainApp() {
     />
   ) :   settingsView === 'backup' ? (
     <Backup
+      indexedSession={indexedSession}
       onBack={() => setSettingsView('menu')}
       onHome={() => {
         setSettingsView('menu')
@@ -759,6 +878,7 @@ function MainApp() {
     <DeleteConfirmation
       key={settingsView}
       kind={settingsView}
+      indexedSession={indexedSession}
       onBack={() => setSettingsView('menu')}
     />
   ) : settingsView !== 'menu' ? (
@@ -782,6 +902,7 @@ function MainApp() {
   ) : (
     <main style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
       <ResponsiveText style={{ color: '#B87522', fontFamily: 'Georgia, serif', fontStyle: 'italic' }}>Settings</ResponsiveText>
+      {indexedSession && integrationNotice && <p role="alert">{integrationNotice}</p>}
       <section style={{
         marginBottom: 12,
         padding: 14,
@@ -819,7 +940,7 @@ function MainApp() {
               key={value}
               type="button"
               aria-pressed={appearanceSize === value}
-              onClick={() => setAppearanceSize(saveAppearanceSize(value))}
+              onClick={() => changeAppearanceSize(value)}
               style={{
                 minHeight: 44,
                 padding: '9px 8px',
@@ -843,7 +964,12 @@ function MainApp() {
             key={item.key}
             type="button"
             onClick={() => {
-              if (item.key === 'debt-audit') setAccountData(loadSavedAccountData() ?? { accounts: [], transactions: [] })
+              if (indexedSession && !['backup', 'debt-audit', 'reset', 'delete', 'categories', 'themes'].includes(item.key)) {
+                setIntegrationNotice('This settings action is not available in the IndexedDB integration test.')
+                return
+              }
+              setIntegrationNotice('')
+              if (item.key === 'debt-audit') setAccountData(loadSavedAccountData(readStorage) ?? { accounts: [], transactions: [] })
               setSettingsView(item.key)
             }}
             style={{
@@ -888,11 +1014,13 @@ function MainApp() {
   )
 ) : activePage === 'Budgets' ? (
   <Budgets
+    indexedSession={indexedSession}
     transactions={transactions}
     today={today}
   />
 ) : activePage === 'Reports' ? (
   <Reports
+    storage={readStorage}
     transactions={transactions}
     accounts={accountData?.accounts ?? []}
     today={today}
@@ -1041,7 +1169,8 @@ function inspectFinancialStorage(storage = localStorage) {
   if (debtReport) return debtReport
   for (const [key, label, load] of [
     [ACCOUNT_STORAGE_KEY, 'Account', () => loadSavedAccountData(storage)],
-    [BILL_STORAGE_KEY, 'Bill and income', () => loadBillData([], storage)]
+    [BILL_STORAGE_KEY, 'Bill and income', () => loadBillData([], storage)],
+    [PAY_SCHEDULE_STORAGE_KEY, 'Pay schedule', () => loadPaySchedule(storage)]
   ]) {
     const raw = storage.getItem(key)
     if (raw === null) continue
@@ -1054,20 +1183,25 @@ function inspectFinancialStorage(storage = localStorage) {
   return null
 }
 
-export default function App() {
-  const [report, setReport] = useState(() => inspectFinancialStorage())
+export default function App({ indexedSession = null } = {}) {
+  const readStorage = indexedSession?.storage ?? localStorage
+  const [report, setReport] = useState(() => inspectFinancialStorage(readStorage))
   useEffect(() => {
-    const refresh = () => setReport(inspectFinancialStorage())
+    const refresh = () => setReport(inspectFinancialStorage(readStorage))
     window.addEventListener('storage', refresh)
     window.addEventListener('money-honey-debts-updated', refresh)
     window.addEventListener('money-honey-accounts-updated', refresh)
     window.addEventListener('money-honey-bills-updated', refresh)
+    window.addEventListener('money-honey-pay-schedule-updated', refresh)
     return () => {
       window.removeEventListener('storage', refresh)
       window.removeEventListener('money-honey-debts-updated', refresh)
       window.removeEventListener('money-honey-accounts-updated', refresh)
       window.removeEventListener('money-honey-bills-updated', refresh)
+      window.removeEventListener('money-honey-pay-schedule-updated', refresh)
     }
-  }, [])
-  return report ? <DebtStorageReview report={report} onRetry={() => setReport(inspectFinancialStorage())} /> : <MainApp />
+  }, [readStorage])
+  return report
+    ? <DebtStorageReview report={report} storage={readStorage} onRetry={() => setReport(inspectFinancialStorage(readStorage))} />
+    : <MainApp indexedSession={indexedSession} />
 }

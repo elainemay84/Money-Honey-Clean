@@ -19,6 +19,7 @@ import { DEBT_STORAGE_KEY, DEBT_STORAGE_VERSION, validateDebtAssignees, validate
 import { APPEARANCE_SIZES, APPEARANCE_SIZE_STORAGE_KEY } from './appearanceData.js'
 import { PAYEE_STORAGE_KEY, loadPayees } from './payeeData.js'
 import { CATEGORY_MEMORY_STORAGE_KEY, CATEGORY_MEMORY_VERSION, loadCategoryMemory } from './categoryMemoryData.js'
+import { PAYOFF_PLAN_STORAGE_KEY } from './payoffPlannerData.js'
 import { CUSTOM_THEME_STORAGE_KEY, THEME_STORAGE_KEY } from './themeData.js'
 
 export const TRANSACTION_SORT_STORAGE_KEY = 'money-honey-transaction-sort'
@@ -259,6 +260,11 @@ export const SANITIZERS = {
       debts,
       ...(data.assignees === undefined ? {} : { assignees: cleanJson(data.assignees, 'Debt assignees') })
     })
+  },
+  [PAYOFF_PLAN_STORAGE_KEY]: raw => {
+    const plan = cleanJson(parseObject(raw, 'Payoff plan'), 'Payoff plan')
+    if (plan.version !== 1) fail('Payoff plan uses an unsupported version.')
+    return JSON.stringify(plan)
   },
   [BUDGET_STORAGE_KEY]: sanitizeBudgets,
   [MANUAL_BUDGET_STORAGE_KEY]: sanitizeBudgets,

@@ -99,8 +99,10 @@ export default function Backup({
   reload = () => window.location.reload(),
   storage = globalThis.localStorage,
   onHome,
-  session
+  session,
+  indexedSession = null
 }) {
+  if (indexedSession) storage = indexedSession.storage
   const fileInput = useRef(null)
   const [pending, setPending] = useState(null)
   const [confirming, setConfirming] = useState(false)
@@ -132,12 +134,17 @@ export default function Backup({
     }
   }
 
-  function confirmImport() {
+  async function confirmImport() {
     if (!pending || status !== 'idle') return
     setStatus('importing')
     try {
       // Restoring is refused if the current data changed after the file was validated.
-      restoreBackup(pending.backup, storage, { expectedFingerprint: pending.preview.currentFingerprint })
+      if (indexedSession) {
+        await indexedSession.transaction(draft =>
+          restoreBackup(pending.backup, draft, { expectedFingerprint: pending.preview.currentFingerprint }))
+      } else {
+        restoreBackup(pending.backup, storage, { expectedFingerprint: pending.preview.currentFingerprint })
+      }
     } catch (caught) {
       const known = caught?.name === 'BackupImportError'
       setStatus('idle')
@@ -188,7 +195,7 @@ export default function Backup({
         <p style={{ margin: '0 0 12px', color: '#79502A', fontSize: 12 }}>
           This file contains financial information. Store it securely and do not share it publicly.
         </p>
-        <button type="button" onClick={() => downloadBackup()} style={button}>
+        <button type="button" onClick={() => downloadBackup(storage)} style={button}>
           Download Backup
         </button>
       </section>

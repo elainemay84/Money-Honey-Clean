@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { downloadBackup } from './backupData.js'
 
-export default function DebtStorageReview({ report, onRetry }) {
+export default function DebtStorageReview({ report, onRetry, storage = localStorage }) {
   const [error, setError] = useState('')
   const label = report.label ?? 'Debt'
   return (
@@ -19,7 +19,7 @@ export default function DebtStorageReview({ report, onRetry }) {
       <details><summary>View original {label.toLowerCase()} data</summary><pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{report.raw}</pre></details>
       <button type="button" onClick={() => {
         try {
-          downloadBackup()
+          downloadBackup(storage)
           setError('')
         } catch (failure) {
           setError(`Backup export failed: ${failure.message}`)

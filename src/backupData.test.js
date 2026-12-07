@@ -11,6 +11,7 @@ import {
 import { APPEARANCE_SIZE_STORAGE_KEY } from './appearanceData.js'
 import { PAYEE_STORAGE_KEY, loadPayees, savePayees } from './payeeData.js'
 import { CATEGORY_MEMORY_STORAGE_KEY, loadCategoryMemory, rememberPayeeCategory } from './categoryMemoryData.js'
+import { PAYOFF_PLAN_STORAGE_KEY } from './payoffPlannerData.js'
 import { getIncomeVsExpenses } from './reportData.js'
 import {
   BACKUP_STORAGE_KEYS,
@@ -33,6 +34,7 @@ const PERSISTENT_STORAGE_KEY_CONTRACT = [
   BILL_STORAGE_KEY,
   PAY_SCHEDULE_STORAGE_KEY,
   DEBT_STORAGE_KEY,
+  PAYOFF_PLAN_STORAGE_KEY,
   BUDGET_STORAGE_KEY,
   MANUAL_BUDGET_STORAGE_KEY,
   SMART_BUDGET_STORAGE_KEY,
@@ -520,6 +522,28 @@ test('payee category memory round-trips through JSON backup import', () => {
   }])
 })
 
+test('payoff plans round-trip and older backups do not write the existing plan', () => {
+  const plan = JSON.stringify({ version: 1, method: 'custom', extraMonthlyPayment: 25, debtChoices: [{ id: 7, included: true }], customOrder: [7] })
+  const source = withStorage({ [PAYOFF_PLAN_STORAGE_KEY]: plan }).storage
+  const snapshot = createBackupSnapshot(source)
+  const target = withStorage().storage
+  restoreBackup(parseBackup(JSON.stringify(snapshot), target).backup, target)
+  assert.equal(target.getItem(PAYOFF_PLAN_STORAGE_KEY), plan)
+
+  delete snapshot.data[PAYOFF_PLAN_STORAGE_KEY]
+  snapshot.data[ACCOUNT_STORAGE_KEY] = JSON.stringify({ version: 1, accounts: [], transactions: [] })
+  const oldBackup = parseBackup(JSON.stringify(snapshot), target).backup
+  const laterPlan = JSON.stringify({ version: 1, method: 'snowball', extraMonthlyPayment: 10, debtChoices: [], customOrder: [] })
+  target.setItem(PAYOFF_PLAN_STORAGE_KEY, laterPlan)
+  const setItem = target.setItem
+  target.setItem = (key, value) => {
+    assert.notEqual(key, PAYOFF_PLAN_STORAGE_KEY)
+    setItem(key, value)
+  }
+  restoreBackup(oldBackup, target)
+  assert.equal(target.getItem(PAYOFF_PLAN_STORAGE_KEY), laterPlan)
+})
+
 test('backup sanitization preserves financial record fields used for restoration', () => {
   const { storage } = withStorage({
     [ACCOUNT_STORAGE_KEY]: JSON.stringify({
@@ -680,6 +704,18 @@ test('a write failure part-way through rolls every key back', () => {
 
   assert.throws(() => restoreBackup(backup, failing), /existing data was kept unchanged/)
   assert.deepEqual(Object.fromEntries(values), Object.fromEntries(before))
+})
+
+test('restore revalidates the backup immediately before writing', () => {
+  const { storage, values } = withStorage(existingData)
+  const { backup } = parseBackup(backupText(), storage)
+  const before = Object.fromEntries(values)
+  backup.data[ACCOUNT_STORAGE_KEY] = JSON.stringify({
+    version: 1, accounts: [{ id: 1, name: 'Checking' }],
+    transactions: [{ id: 1, name: 'Expense', amount: -10, date: '2026-02-30' }]
+  })
+  assert.throws(() => restoreBackup(backup, storage), BackupImportError)
+  assert.deepEqual(Object.fromEntries(values), before)
 })
 
 test('a write that does not verify rolls back', () => {
