@@ -5,8 +5,8 @@ import { ACCOUNT_STORAGE_KEY, loadSavedAccountData, saveAccountData, setOccurren
 import { createBackupSnapshot, parseBackup, restoreBackup } from './backupData.js'
 import { loadPaySchedule, savePaySchedule } from './billData.js'
 import { loadBudgetSettings, loadBudgets, saveBudgetSettings, saveBudgets } from './budgetData.js'
-import { DEBT_STORAGE_KEY, loadDebts, saveDebts, setDebtPaymentLinkForTransaction } from './debtData.js'
-import { createPaymentPlan } from './debtSchedule.js'
+import { DEBT_STORAGE_KEY, calculateOverallDebtSummary, loadDebts, saveDebts, setDebtPaymentLinkForTransaction } from './debtData.js'
+import { createPaymentPlan, getDebtInstallmentProgress } from './debtSchedule.js'
 import { initializeIndexedFinancialSession } from './indexedFinancialSession.js'
 import { loadPayoffPlan, savePayoffPlan } from './payoffPlannerData.js'
 import { openStagedFinancialStore } from './stagedFinancialStore.js'
@@ -31,6 +31,53 @@ function fixture() {
   setDebtPaymentLinkForTransaction(1, 1, { installmentNumber: 1 }, storage)
   return storage
 }
+
+test('linked payment commit keeps returned transaction, stored balance, progress and reopened data consistent', async () => {
+  const legacy = memoryStorage()
+  const schedule = createPaymentPlan([
+    { dueDate: '2098-01-01', amount: 25 }, { dueDate: '2098-02-01', amount: 35 }
+  ])
+  saveAccountData([{ id: 1, name: 'Synthetic account', openingBalance: 200 }], [
+    { id: 1, accountId: 1, name: 'Synthetic payment', amount: -25, date: '2098-01-01',
+      cleared: false, linkedDebtId: 1, linkedDebtPaymentId: '1:1',
+      transactionType: 'debt-payment', debtPaymentStatus: 'scheduled' }
+  ], legacy)
+  saveDebts([
+    { id: 1, name: 'Synthetic debt', type: 'Other', startingBalance: 60, currentBalance: 60,
+      interestRate: 0, accountId: 1, paymentSchedule: schedule, paymentHistory: [
+        { id: '1:1', transactionId: 1, date: '2098-01-01', total: 25, principal: 25,
+          status: 'scheduled', installmentNumber: 1, scheduledDueDate: '2098-01-01' }
+      ] },
+    { id: 2, name: 'Unrelated debt', type: 'Other', startingBalance: 50, currentBalance: 50,
+      interestRate: 0, paymentHistory: [] }
+  ], legacy)
+  const original = createBackupSnapshot(legacy).data
+  const options = { name: 'commit-return-regression', indexedDB: new IDBFactory(), legacyStorage: legacy }
+  const session = await initializeIndexedFinancialSession(options)
+  const returned = await session.transaction(draft => setOccurrenceTransactionCleared(1, true, draft))
+  let debt = loadDebts(session.storage)[0]
+  assert.equal(returned.cleared, true)
+  assert.equal(returned.debtPaymentStatus, 'completed')
+  assert.equal(loadSavedAccountData(session.storage).transactions[0].cleared, true)
+  assert.equal(debt.currentBalance, 35)
+  assert.equal(debt.paymentHistory[0].status, 'completed')
+  assert.deepEqual(getDebtInstallmentProgress(debt), { completed: 1, total: 2, remaining: 1 })
+  assert.equal(calculateOverallDebtSummary([debt]).totalRemaining, 35)
+  assert.deepEqual(loadDebts(session.storage)[1], JSON.parse(original[DEBT_STORAGE_KEY]).debts[1])
+  await session.transaction(draft => setOccurrenceTransactionCleared(1, true, draft))
+  assert.equal(loadDebts(session.storage)[0].currentBalance, 35)
+  session.close()
+  const reopened = await initializeIndexedFinancialSession(options)
+  debt = loadDebts(reopened.storage)[0]
+  assert.equal(debt.currentBalance, 35)
+  assert.equal(debt.paymentHistory[0].total, 25)
+  assert.equal(loadSavedAccountData(reopened.storage).transactions[0].date, '2098-01-01')
+  await reopened.transaction(draft => setOccurrenceTransactionCleared(1, false, draft))
+  assert.equal(loadDebts(reopened.storage)[0].currentBalance, 60)
+  assert.equal(loadDebts(reopened.storage)[0].paymentHistory[0].status, 'scheduled')
+  assert.deepEqual(createBackupSnapshot(legacy).data, original)
+  reopened.close()
+})
 
 test('a session initializes asynchronously, commits a linked payment, and preserves legacy and other fields', async () => {
   const legacy = fixture()

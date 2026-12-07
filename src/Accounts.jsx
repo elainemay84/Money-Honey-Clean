@@ -44,7 +44,9 @@ const money = amount =>
 export default function Accounts({ editRequest = null, onEditConsumed, onEditFinished, entryRequest = null, onQuickAddFinished, indexedSession = null }) {
   const readStorage = indexedSession?.storage ?? localStorage
   const [initialAccountData] = useState(() =>
-    loadAccountData(startingAccounts, startingTransactions, readStorage)
+    indexedSession
+      ? loadSavedAccountData(readStorage) ?? { accounts: [], transactions: [] }
+      : loadAccountData(startingAccounts, startingTransactions, readStorage)
   )
   const [startEdit] = useState(() => {
     if (!editRequest) return null
@@ -58,6 +60,12 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
   const [entryAccountId] = useState(() => initialAccountData.accounts.find(item =>
     !item.archived && item.id === entryRequest?.accountId)?.id ?? null)
   const [accounts, setAccounts] = useState(initialAccountData.accounts)
+  const optimisticAccounts = useRef(initialAccountData.accounts)
+  const accountWrites = useRef(Promise.resolve())
+  const pendingAccountWrites = useRef(0)
+  const accountWriteGeneration = useRef(0)
+  const accountCreating = useRef(false)
+  const transactionSaving = useRef(false)
   const [transactions, setTransactions] = useState(initialAccountData.transactions)
   const [debts, setDebts] = useState(() => loadDebts(readStorage))
   const nextAccountId = useRef(
@@ -109,9 +117,12 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     const refreshAccountData = () => {
       const current = loadSavedAccountData(readStorage)
       if (!current) return
-      setAccounts(current.accounts)
+      if (!pendingAccountWrites.current) {
+        optimisticAccounts.current = current.accounts
+        setAccounts(current.accounts)
+        nextAccountId.current = current.accounts.reduce((maxId, item) => Math.max(maxId, item.id), 0) + 1
+      }
       setTransactions(current.transactions)
-      nextAccountId.current = current.accounts.reduce((maxId, item) => Math.max(maxId, item.id), 0) + 1
     }
     window.addEventListener('money-honey-accounts-updated', refreshAccountData)
     window.addEventListener('storage', refreshAccountData)
@@ -189,14 +200,43 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     ? existingPayment.installmentNumber != null ? String(existingPayment.installmentNumber) : existingPayment.extraPayment ? 'extra' : ''
     : ''
 
-  function allowLegacyWrite() {
-    if (!indexedSession) return true
-    setInputError('This action is not available in the IndexedDB integration test.')
-    return false
-  }
-
   function updateAccounts(updater) {
-    if (!allowLegacyWrite()) return
+    if (indexedSession) {
+      const expected = optimisticAccounts.current
+      const next = updater(expected)
+      const generation = accountWriteGeneration.current
+      optimisticAccounts.current = next
+      setAccounts(next)
+      pendingAccountWrites.current += 1
+      const write = accountWrites.current.then(async () => {
+        if (generation !== accountWriteGeneration.current) return false
+        try {
+          await indexedSession.transaction(draft => {
+            const current = loadSavedAccountData(draft) ?? { accounts: [], transactions: [] }
+            if (JSON.stringify(current.accounts) !== JSON.stringify(expected)) {
+              throw new Error('Accounts changed. Reopen them before editing.')
+            }
+            saveAccountData(next, current.transactions, draft)
+          })
+          setInputError('')
+          return true
+        } catch (error) {
+          accountWriteGeneration.current += 1
+          const current = loadSavedAccountData(readStorage) ?? { accounts: [], transactions: [] }
+          optimisticAccounts.current = current.accounts
+          setAccounts(current.accounts)
+          setInputError(error.message)
+          return false
+        }
+      }).finally(() => {
+        pendingAccountWrites.current -= 1
+        if (!pendingAccountWrites.current) {
+          nextAccountId.current = optimisticAccounts.current.reduce((maxId, item) => Math.max(maxId, item.id), 0) + 1
+        }
+      })
+      accountWrites.current = write
+      return write
+    }
     try {
       const current = loadSavedAccountData()
       if (!current || JSON.stringify(current.accounts) !== JSON.stringify(accounts)) {
@@ -204,8 +244,10 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
       }
       saveAccountData(updater(current.accounts), current.transactions)
       setInputError('')
+      return Promise.resolve(true)
     } catch (error) {
       setInputError(error.message)
+      return Promise.resolve(false)
     }
   }
 
@@ -234,9 +276,11 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     })
   }
 
-  function addAccount(event) {
+  async function addAccount(event) {
     event.preventDefault()
-    if (!allowLegacyWrite()) return
+    if (accountCreating.current) return
+    accountCreating.current = true
+    try {
     let openingBalance
     try {
       openingBalance = parseFinancialAmount(newAccountOpeningBalance || '0', 'Opening balance', { signed: true })
@@ -245,7 +289,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     setInputError('')
 
     const id = nextAccountId.current++
-    updateAccounts(current => {
+    const saved = await updateAccounts(current => {
       const next = [...current, {
         id,
         name: newAccountName.trim(),
@@ -258,14 +302,48 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
       }]
       return newAccountIsMain ? setMainAccount(next, id) : next
     })
+    if (!saved) return
     setNewAccountIsMain(false)
     setNewAccountName('')
     setNewAccountOpeningBalance('')
     setShowAddAccount(false)
+    } finally {
+      accountCreating.current = false
+    }
   }
 
-  function deleteAccount(id) {
-    if (!allowLegacyWrite()) return
+  async function deleteAccount(id) {
+    if (indexedSession) {
+      try {
+        await accountWrites.current
+        await indexedSession.transaction(draft => {
+          const current = loadSavedAccountData(draft)
+          if (!current || JSON.stringify(current.accounts) !== JSON.stringify(optimisticAccounts.current)
+            || JSON.stringify(current.transactions) !== JSON.stringify(transactions)) {
+            throw new Error('Accounts or transactions changed. Reopen them before deleting.')
+          }
+          const accountTransactions = current.transactions.filter(item => item.accountId === id)
+          const bills = draft.getItem(BILL_STORAGE_KEY) === null ? { bills: [], incomes: [] } : loadBillData([], draft)
+          const debts = loadDebts(draft)
+          if (accountTransactions.some(item => item.transferId || item.isTransfer || item.type === 'transfer' || item.linkedDebtId != null
+            || item.linkedDebtPaymentId != null || item.linkedOccurrenceId || item.linkedBillOccurrenceId
+            || item.linkedIncomeOccurrenceId
+            || debts.some(debt => debt.paymentHistory.some(payment => payment.transactionId === item.id))
+            || [...bills.bills, ...bills.incomes].some(schedule =>
+              schedule.paymentHistory?.some(payment => payment.transactionId === item.id)))
+            || debts.some(debt => debt.accountId === id)
+            || [...bills.bills, ...bills.incomes].some(schedule => schedule.accountId === id)) {
+            throw new Error('This account has linked financial records. Resolve those links before deleting it.')
+          }
+          saveAccountData(current.accounts.filter(item => item.id !== id),
+            current.transactions.filter(item => item.accountId !== id), draft)
+        })
+        setInputError('')
+      } catch (error) {
+        setInputError(error.message)
+      }
+      return
+    }
     const nextAccounts = accounts.filter(item => item.id !== id)
     const nextTransactions = transactions.filter(item => item.accountId !== id)
     setAccounts(nextAccounts)
@@ -273,10 +351,15 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     saveAccountData(nextAccounts, nextTransactions)
   }
 
-  function updateTransactionSort(sort) {
-    if (!allowLegacyWrite()) return
-    setTransactionSort(sort)
-    localStorage.setItem('money-honey-transaction-sort', sort)
+  async function updateTransactionSort(sort) {
+    try {
+      if (indexedSession) await indexedSession.transaction(draft => draft.setItem('money-honey-transaction-sort', sort))
+      else localStorage.setItem('money-honey-transaction-sort', sort)
+      setTransactionSort(sort)
+      setInputError('')
+    } catch (error) {
+      setInputError(error.message)
+    }
   }
 
   async function toggleCleared(id) {
@@ -310,6 +393,9 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
         const saved = current?.transactions.find(item => item.id === id)
         if (!saved || JSON.stringify(saved) !== JSON.stringify(transaction)) {
           throw new Error('This transaction changed. Reopen it before editing.')
+        }
+        if (indexedSession && saved.transferId && current.transactions.some(item => item.id !== id && item.transferId === saved.transferId)) {
+          throw new Error('Linked transfers cannot be rescheduled until both sides can be updated together.')
         }
         const updated = moveTransactionToDate(current.transactions, id, date, getNextTransactionSequence(current.transactions))
         saveAccountData(current.accounts, updated, draft)
@@ -377,11 +463,11 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
   }, [editRequest])
 
 
-  function getTransactionAssociations(transaction) {
-    const billData = readStorage.getItem(BILL_STORAGE_KEY) === null
+  function getTransactionAssociations(transaction, storage = readStorage) {
+    const billData = storage.getItem(BILL_STORAGE_KEY) === null
       ? { bills: [], incomes: [] }
-      : loadBillData([], readStorage)
-    const debts = loadDebts(readStorage)
+      : loadBillData([], storage)
+    const debts = loadDebts(storage)
     return {
       bill: transaction.linkedOccurrenceType === 'bill'
         || transaction.linkedOccurrenceId?.startsWith('bill:')
@@ -419,8 +505,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     })
   }
 
-  function deleteTransaction() {
-    if (!allowLegacyWrite()) return
+  async function deleteTransaction() {
     if (!deleteConfirmation) return
     const { transaction, associations } = deleteConfirmation
     if (!transactions.some(item => item.id === transaction.id)) {
@@ -430,9 +515,28 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     }
 
     try {
-      deleteTransactionWithDebtAccounting(transaction.id, {
-        returnBill: associations.scheduledDebtPayment && !transaction.cleared
-      })
+      const remove = draft => {
+        const saved = loadSavedAccountData(draft)?.transactions.find(item => item.id === transaction.id)
+        if (!saved || JSON.stringify(saved) !== JSON.stringify(transaction)) {
+          throw new Error('This transaction changed. Reopen it before deleting.')
+        }
+        if (JSON.stringify(getTransactionAssociations(saved, draft)) !== JSON.stringify(associations)) {
+          throw new Error("This transaction's financial links changed. Reopen it before deleting.")
+        }
+        const current = loadSavedAccountData(draft)
+        if (indexedSession && saved.transferId && current.transactions.some(item => item.id !== saved.id && item.transferId === saved.transferId)) {
+          throw new Error('Linked transfers cannot be deleted until both sides can be updated together.')
+        }
+        if (indexedSession && !associations.bill && !associations.income && !associations.debt) {
+          saveAccountData(current.accounts, current.transactions.filter(item => item.id !== transaction.id), draft)
+        } else {
+          deleteTransactionWithDebtAccounting(transaction.id, {
+            returnBill: associations.scheduledDebtPayment && !transaction.cleared
+          }, draft)
+        }
+      }
+      if (indexedSession) await indexedSession.transaction(remove)
+      else withFinancialTransaction(localStorage, remove)
     } catch (error) {
       setInputError(error.message)
       setDeleteConfirmation(null)
@@ -444,9 +548,11 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     setEditingTransactionId(null)
   }
 
-  function addTransaction(event) {
+  async function addTransaction(event) {
     event.preventDefault()
-    if (!allowLegacyWrite()) return
+    if (transactionSaving.current) return
+    transactionSaving.current = true
+    try {
 
     let amount
     try {
@@ -493,11 +599,15 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
         amount: normalizeTransactionAmount(amount, kind)
       }
       try {
-        withFinancialTransaction(localStorage, draft => {
+        const edit = draft => {
           const current = loadSavedAccountData(draft)
           const saved = current?.transactions.find(item => item.id === editingTransactionId)
           if (!saved || JSON.stringify(saved) !== editedTransactionSnapshot.current) {
             throw new Error('This transaction changed while you were editing it. Reopen it before saving.')
+          }
+          if (indexedSession && saved.transferId && current.transactions.some(item => item.id !== saved.id && item.transferId === saved.transferId)
+            && (saved.amount !== normalizeTransactionAmount(amount, kind) || saved.date !== newDate || currentDebtId !== nextDebtId)) {
+            throw new Error('Linked transfers cannot be changed until both sides can be updated together.')
           }
           const sequence = saved.date === newDate ? saved.sequence : getNextTransactionSequence(current.transactions)
           const updated = current.transactions.map(item => item.id === editingTransactionId
@@ -514,14 +624,16 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
               draft
             )
           }
-        })
+        }
+        if (indexedSession) await indexedSession.transaction(edit)
+        else withFinancialTransaction(localStorage, edit)
       } catch (error) {
         setInputError(error.message)
         return
       }
     } else {
       try {
-        savedTransaction = withFinancialTransaction(localStorage, draft => {
+        const create = draft => {
           const current = loadSavedAccountData(draft)
           const targetAccountId = isDuplicating || isQuickAdd ? transactionAccountId : selectedAccount
           const targetAccount = current?.accounts.find(item => item.id === targetAccountId && !item.archived)
@@ -543,7 +655,10 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
             setDebtPaymentLinkForTransaction(transaction.id, Number(linkedDebtId), paymentChoice ?? { extraPayment: true }, draft)
           }
           return transaction
-        })
+        }
+        savedTransaction = indexedSession
+          ? await indexedSession.transaction(create)
+          : withFinancialTransaction(localStorage, create)
       } catch (error) {
         setInputError(error.message)
         return
@@ -559,12 +674,11 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
       && (savedTransaction.categoryType !== 'expense' || savedTransaction.category !== 'Debt Payments'
         || kind === 'expense')) {
       try {
-        rememberPayeeCategory(
-          savedTransaction.name,
-          kind,
-          savedTransaction.category,
-          savedTransaction.categoryType
+        const remember = draft => rememberPayeeCategory(
+          savedTransaction.name, kind, savedTransaction.category, savedTransaction.categoryType, draft
         )
+        if (indexedSession) await indexedSession.transaction(remember)
+        else remember(localStorage)
       } catch (error) {
         setCategoryMemoryError(`Transaction saved, but its payee category could not be remembered: ${error.message}`)
       }
@@ -575,6 +689,9 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     setEditingTransactionId(null)
     setIsDuplicating(false)
     setIsAddTransactionOpen(false)
+    } finally {
+      transactionSaving.current = false
+    }
   }
 
   const card = {
@@ -1271,6 +1388,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
               </select>
               <PayeeAutocomplete
                 storage={readStorage}
+                indexedSession={indexedSession}
                 value={newName}
                 onSelect={name => {
                   setNewName(name)

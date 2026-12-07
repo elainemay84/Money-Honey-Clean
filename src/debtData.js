@@ -991,24 +991,24 @@ function commitLinkedTransactionData({ accountData, debts, bills }, storage) {
   if (!isFinancialDraft(storage)) {
     return withFinancialTransaction(storage, draft => commitLinkedTransactionData({ accountData, debts, bills }, draft))
   }
-  const debtData = loadDebtData(storage)
-  const nextDebts = debts
-  assertDebts(nextDebts)
   assertAccountData(accountData)
   if (bills) assertBillData({ version: BILL_STORAGE_VERSION, ...bills })
-  const nextDebtData = {
-    version: DEBT_STORAGE_VERSION,
-    debts: nextDebts,
-    assignees: includeDebtAssignees(debtData.assignees, nextDebts)
-  }
   const changes = [
     [ACCOUNT_STORAGE_KEY, JSON.stringify({
       version: ACCOUNT_STORAGE_VERSION,
       accounts: accountData.accounts,
       transactions: accountData.transactions
-    })],
-    [DEBT_STORAGE_KEY, JSON.stringify(nextDebtData)]
+    })]
   ]
+  if (debts) {
+    const debtData = loadDebtData(storage)
+    assertDebts(debts)
+    changes.push([DEBT_STORAGE_KEY, JSON.stringify({
+      version: DEBT_STORAGE_VERSION,
+      debts,
+      assignees: includeDebtAssignees(debtData.assignees, debts)
+    })])
+  }
   if (bills) {
     changes.push([BILL_STORAGE_KEY, JSON.stringify({
       version: BILL_STORAGE_VERSION,
@@ -1047,7 +1047,7 @@ function commitLinkedTransactionData({ accountData, debts, bills }, storage) {
     window.dispatchEvent(new Event('money-honey-debts-updated'))
     if (bills) window.dispatchEvent(new Event('money-honey-bills-updated'))
   }
-  return nextDebts
+  return debts
 }
 
 export function applyPrincipalOnlyToReviewPayments(debt) {
@@ -1453,7 +1453,9 @@ export function deleteTransactionWithDebtAccounting(
     || !Number.isFinite(payment.principal) || payment.principal < 0)) {
     throw new Error('The debt payment links or principal are invalid. Review them before deleting the transaction.')
   }
-  const billData = loadBillData([], storage)
+  const billData = storage.getItem(BILL_STORAGE_KEY) === null
+    ? { bills: [], incomes: [] }
+    : loadBillData([], storage)
   const hasBillLink = transaction.linkedBillOccurrenceId != null
     || transaction.linkedOccurrenceType === 'bill'
     || billData.bills.some(bill =>
@@ -1492,20 +1494,16 @@ export function deleteTransactionWithDebtAccounting(
   const preserveClearedDebtBill = Boolean(transaction.cleared && hasDebtLink && hasBillLink)
   if ((hasBillLink || hasIncomeLink || returnBill) && !preserveClearedDebtBill) {
     bills = {
-      bills: billData.bills.map(bill => ({
-        ...bill,
-        paymentHistory: (bill.paymentHistory ?? [])
-          .filter(entry => entry.transactionId !== transactionId)
-      })),
-      incomes: billData.incomes.map(income => ({
-        ...income,
-        paymentHistory: (income.paymentHistory ?? [])
-          .filter(entry => entry.transactionId !== transactionId)
-      }))
+      bills: billData.bills.map(bill => bill.paymentHistory?.some(entry => entry.transactionId === transactionId)
+        ? { ...bill, paymentHistory: bill.paymentHistory.filter(entry => entry.transactionId !== transactionId) }
+        : bill),
+      incomes: billData.incomes.map(income => income.paymentHistory?.some(entry => entry.transactionId === transactionId)
+        ? { ...income, paymentHistory: income.paymentHistory.filter(entry => entry.transactionId !== transactionId) }
+        : income)
     }
   }
   accountData.transactions = accountData.transactions.filter(item => item.id !== transactionId)
-  commitLinkedTransactionData({ accountData, debts, bills }, storage)
+  commitLinkedTransactionData({ accountData, debts: linkedPayments.length ? debts : null, bills }, storage)
   return { transaction, returnedBill: Boolean(returnBill && hasBillLink) }
 }
 

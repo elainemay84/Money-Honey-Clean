@@ -62,7 +62,9 @@ function MainApp({ indexedSession = null }) {
   const [bills, setBills] = useState(() => loadBills(createDemoBills(), readStorage))
   const [incomeSchedules, setIncomeSchedules] = useState(() => loadIncomeSchedules(readStorage))
   const [accountData, setAccountData] = useState(() =>
-    loadAccountData(startingAccounts, startingTransactions, readStorage)
+    indexedSession
+      ? loadSavedAccountData(readStorage) ?? { accounts: [], transactions: [] }
+      : loadAccountData(startingAccounts, startingTransactions, readStorage)
   )
   const [debts, setDebts] = useState(() => loadDebts(readStorage))
   const [isDailyAllowanceOpen, setIsDailyAllowanceOpen] = useState(false)
@@ -690,7 +692,9 @@ function MainApp({ indexedSession = null }) {
   onEditConsumed={() => setEditRequest(null)}
   onEditFinished={() => {
     setEditRequest(null)
-    setAccountData(loadAccountData(startingAccounts, startingTransactions, readStorage))
+    setAccountData(indexedSession
+      ? loadSavedAccountData(readStorage) ?? { accounts: [], transactions: [] }
+      : loadAccountData(startingAccounts, startingTransactions, readStorage))
     setActivePage(editReturnPage)
     setEditReturnPage('Reports')
   }}

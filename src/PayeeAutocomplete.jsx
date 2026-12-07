@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { loadPayees, payeeMatchKey, savePayees } from './payeeData.js'
 
-export default function PayeeAutocomplete({ value, onChange, onSelect, style, storage = localStorage }) {
+export default function PayeeAutocomplete({ value, onChange, onSelect, style, storage = localStorage, indexedSession = null }) {
   const [payees, setPayees] = useState(() => loadPayees(storage))
   const [isOpen, setIsOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
@@ -75,16 +75,16 @@ export default function PayeeAutocomplete({ value, onChange, onSelect, style, st
     setError('')
   }
 
-  function save() {
+  async function save() {
     try {
-      const current = loadPayees(storage)
-      if (current.some(name => payeeMatchKey(name) === key)) {
-        setPayees(current)
-        setError('This payee is already saved.')
-        return
-      }
       const name = value.trim()
-      setPayees(savePayees([...current, name], storage))
+      const update = draft => {
+        const current = loadPayees(draft)
+        if (current.some(item => payeeMatchKey(item) === key)) throw new Error('This payee is already saved.')
+        return savePayees([...current, name], draft)
+      }
+      const saved = indexedSession ? await indexedSession.transaction(update) : update(storage)
+      setPayees(saved)
       choose(name)
     } catch (saveError) {
       setError(saveError.message)
