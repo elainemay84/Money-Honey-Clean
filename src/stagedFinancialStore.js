@@ -82,7 +82,10 @@ export async function openStagedFinancialStore({ name, legacyStorage, indexedDB 
     close: () => db.close(),
     read,
     verifyLegacy,
-    async migrate() {
+    async migrate(validate) {
+      if (validate !== undefined && typeof validate !== 'function') {
+        throw new Error('Financial validation must be a synchronous function.')
+      }
       const legacy = readLegacy(legacyStorage)
       if (!validValues(legacy)) throw new Error('Legacy financial data could not be read; nothing was changed.')
       await runTransaction(db, 'readwrite', (existing, store) => {
@@ -93,7 +96,18 @@ export async function openStagedFinancialStore({ name, legacyStorage, indexedDB 
           if (!sameValues(checkState(existing).legacy, legacy)) {
             throw new Error('Legacy financial data changed; the staged snapshot cannot be used.')
           }
+          if (validate) {
+            const result = validate(Object.freeze({ getItem: key => Object.hasOwn(existing.data, key) ? existing.data[key] : null }))
+            if (result && typeof result.then === 'function') throw new Error('Financial validation must be synchronous.')
+          }
           return
+        }
+        if (validate) {
+          const result = validate(Object.freeze({ getItem: key => Object.hasOwn(legacy, key) ? legacy[key] : null }))
+          if (result && typeof result.then === 'function') throw new Error('Financial validation must be synchronous.')
+          if (!sameValues(legacy, readLegacy(legacyStorage))) {
+            throw new Error('Legacy financial data changed during migration.')
+          }
         }
         store.add({ schemaVersion: SCHEMA_VERSION, revision: 0, legacy, data: legacy }, STATE_KEY)
       })

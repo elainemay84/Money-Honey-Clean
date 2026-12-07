@@ -153,6 +153,23 @@ test('migration failures are retryable and never write legacy storage', async ()
   store.close()
 })
 
+test('migration validates before committing and aborts on asynchronous validation or legacy conflicts', async () => {
+  const { legacy, store } = await setup()
+  const before = createBackupSnapshot(legacy).data
+  await assert.rejects(store.migrate(() => { throw new Error('invalid financial record') }), /invalid financial record/)
+  assert.equal(await store.read(), null)
+  await assert.rejects(store.migrate(() => Promise.resolve()), /must be synchronous/)
+  assert.equal(await store.read(), null)
+  await assert.rejects(store.migrate(() => legacy.setItem(DEBT_STORAGE_KEY, '{"external":"change"}')), /changed during migration/)
+  assert.equal(await store.read(), null)
+  assert.equal(legacy.getItem(DEBT_STORAGE_KEY), '{"external":"change"}')
+  legacy.setItem(DEBT_STORAGE_KEY, before[DEBT_STORAGE_KEY])
+  const result = await store.migrate(validate)
+  assert.deepEqual(result.legacy, before)
+  assert.deepEqual(result.data, before)
+  store.close()
+})
+
 test('a legacy change during snapshot creation prevents migration', async () => {
   const original = fixture()
   let debtReads = 0

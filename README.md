@@ -47,6 +47,13 @@ app's active storage. They copy supported backup keys byte-for-byte, keep a lega
 snapshot, validate saved financial data, and use IndexedDB transactions and
 revision checks for staged changes. They never write or delete localStorage.
 Tests use synthetic records only.
+Test-mode initialization validates the financial snapshot before its first
+IndexedDB write, and checks byte-for-byte equality with the source after copying.
+The session requests persistent browser storage when supported and exposes the
+result; denial or unavailability does not imply the data is persistent.
+On initialization failure, the full-app test harness can export the current
+local data, the original staged snapshot, or the latest staged data separately.
+It never merges or restores a conflicting copy automatically.
 
 Isolated synthetic-data harnesses initialize a session before rendering the real
 app and components. The test-only app reads dashboard data through the session;
@@ -71,8 +78,10 @@ IndexedDB-atomic. A legacy tab can write between a conflict check and an Indexed
 commit; conflict checks alone cannot make cutover safe. Do not enable this store
 for existing users until initialization, all writers and backup operations are
 integrated, legacy-tab conflicts are safely resolved, and browser failure and
-recovery behavior is verified. The app does not yet request persistent storage
-or provide an IndexedDB initialization/recovery UI.
+recovery behavior is verified. Persistent-storage requests and the recovery
+screen currently exist only in the isolated test-mode initialization path.
+An explicit session refresh primitive exists, but is not wired to automatic
+cross-tab updates: open editors must first gain safe revision-aware handling.
 Offline reopening of the app shell is not guaranteed because the app has no
 service worker.
 

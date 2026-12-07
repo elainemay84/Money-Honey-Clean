@@ -124,16 +124,59 @@ test('validation failure and stale sessions cannot partially save linked records
   reopened.close()
 })
 
-test('invalid initialization and legacy conflicts preserve both copies', async () => {
+test('invalid initialization leaves legacy untouched and allows retry after explicit correction', async () => {
   const legacy = fixture()
+  const valid = legacy.getItem(DEBT_STORAGE_KEY)
   legacy.setItem(DEBT_STORAGE_KEY, '{"invalid":true}')
   const options = { name: 'session', indexedDB: new IDBFactory(), legacyStorage: legacy }
   const original = createBackupSnapshot(legacy).data
   await assert.rejects(initializeIndexedFinancialSession(options))
   assert.deepEqual(createBackupSnapshot(legacy).data, original)
   const staged = await openStagedFinancialStore(options)
-  assert.deepEqual((await staged.read()).data, original)
+  assert.equal(await staged.read(), null)
   staged.close()
+  legacy.setItem(DEBT_STORAGE_KEY, valid)
+  const session = await initializeIndexedFinancialSession(options)
+  assert.equal(session.storage.getItem(DEBT_STORAGE_KEY), valid)
+  session.close()
+})
+
+test('explicit refresh reads verified committed data and never overwrites legacy conflicts', async () => {
+  const legacy = fixture()
+  const options = { name: 'refresh', indexedDB: new IDBFactory(), legacyStorage: legacy }
+  const first = await initializeIndexedFinancialSession(options)
+  const second = await initializeIndexedFinancialSession(options)
+  await first.transaction(draft => setOccurrenceTransactionCleared(1, true, draft))
+  assert.equal(loadDebts(second.storage)[0].currentBalance, 60)
+  assert.equal(await second.refresh(), 1)
+  assert.equal(loadDebts(second.storage)[0].currentBalance, 35)
+  assert.equal(loadSavedAccountData(second.storage).transactions[0].cleared, true)
+  const before = createBackupSnapshot(second.storage).data
+  legacy.setItem(DEBT_STORAGE_KEY, '{"changed":"elsewhere"}')
+  await assert.rejects(second.refresh(), /Legacy financial data changed/)
+  assert.deepEqual(createBackupSnapshot(second.storage).data, before)
+  first.close()
+  second.close()
+})
+
+test('persistent storage request reports grant, denial, unavailability, and errors without changing data', async () => {
+  for (const [storageManager, expected] of [
+    [{ persist: async () => true }, 'granted'],
+    [{ persist: async () => false }, 'denied'],
+    [{}, 'unavailable'],
+    [{ persist: async () => { throw new Error('Permission unavailable') } }, 'error']
+  ]) {
+    const legacy = fixture()
+    const before = createBackupSnapshot(legacy).data
+    const session = await initializeIndexedFinancialSession({
+      name: 'persistence', indexedDB: new IDBFactory(), legacyStorage: legacy, storageManager
+    })
+    assert.equal(session.persistence.status, expected)
+    if (expected === 'error') assert.equal(session.persistence.message, 'Permission unavailable')
+    assert.deepEqual(createBackupSnapshot(session.storage).data, before)
+    assert.deepEqual(createBackupSnapshot(legacy).data, before)
+    session.close()
+  }
 })
 
 test('a legacy write blocks the linked payment without changing the session snapshot', async () => {

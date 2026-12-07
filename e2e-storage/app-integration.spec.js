@@ -100,6 +100,50 @@ test('full-app test mode opens Bills and Debt without changing localStorage', as
   expect(await legacySnapshot(page)).toEqual(legacy)
 })
 
+test('initialization conflict offers separate recovery exports and never overwrites either copy', async ({ page }) => {
+  const legacy = await seed(page)
+  await page.goto('/e2e-storage/app.html')
+  await navigate(page, 'Budgets')
+  await page.getByRole('button', { name: /Groceries/ }).click()
+  await page.getByLabel('Monthly budget amount').fill('250')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  const staged = await snapshot(page)
+  await page.evaluate(() => localStorage.setItem('money-honey-debts', '{"legacy":"external edit"}'))
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Financial data could not be opened' })).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('Legacy financial data changed')
+  for (const [label, expected] of [
+    ['Export original snapshot', legacy],
+    ['Export staged data', staged],
+    ['Export current local data', { ...legacy, 'money-honey-debts': '{"legacy":"external edit"}' }]
+  ]) {
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: label }).click()
+    const backup = JSON.parse(await readFile(await (await download).path(), 'utf8'))
+    expect(backup.data).toEqual(expected)
+  }
+  await page.evaluate(value => localStorage.setItem('money-honey-debts', value), legacy['money-honey-debts'])
+  await page.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.getByText('Bills Before Payday')).toBeVisible()
+  expect(await snapshot(page)).toEqual(staged)
+  expect(await legacySnapshot(page)).toEqual(legacy)
+})
+
+test('invalid legacy data can be exported without creating a staged snapshot', async ({ page }) => {
+  const legacy = await seed(page)
+  await page.evaluate(() => localStorage.setItem('money-honey-debts', '{"invalid":true}'))
+  await page.goto('/e2e-storage/app.html')
+  await expect(page.getByRole('heading', { name: 'Financial data could not be opened' })).toBeVisible()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export current local data' }).click()
+  const backup = JSON.parse(await readFile(await (await download).path(), 'utf8'))
+  expect(backup.data).toEqual({ ...legacy, 'money-honey-debts': '{"invalid":true}' })
+  await page.getByRole('button', { name: 'Export staged data' }).click()
+  await expect(page.getByRole('alert').last()).toContainText('No staged snapshot is available')
+  expect(await legacySnapshot(page)).toEqual(backup.data)
+})
+
 test('a linked account payment updates the full-app debt dashboard only after commit', async ({ page }) => {
   await seed(page)
   await page.evaluate(async () => {

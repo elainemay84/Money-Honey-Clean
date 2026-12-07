@@ -22,18 +22,38 @@ function validate(storage) {
   if (storage.getItem(PAYOFF_PLAN_STORAGE_KEY) !== null) loadPayoffPlan(storage)
 }
 
+async function requestPersistence(storageManager) {
+  if (typeof storageManager?.persist !== 'function') return { status: 'unavailable' }
+  try {
+    return { status: await storageManager.persist() ? 'granted' : 'denied' }
+  } catch (error) {
+    return { status: 'error', message: error.message }
+  }
+}
+
+export async function readIndexedFinancialRecovery(options) {
+  const store = await openStagedFinancialStore(options)
+  try {
+    return await store.read()
+  } finally {
+    store.close()
+  }
+}
+
 // Not used by app startup until all writers and legacy-tab cutover are safe.
 export async function initializeIndexedFinancialSession(options) {
   const store = await openStagedFinancialStore(options)
   let state
   try {
-    state = await store.migrate()
+    state = await store.migrate(validate)
     validate(storageFor(state.data))
   } catch (error) {
     store.close()
     throw error
   }
+  const persistence = await requestPersistence(options.storageManager ?? globalThis.navigator?.storage)
   let closed = false
+  let activeTransactions = 0
   const storage = Object.freeze({
     readOnly: true,
     getItem(key) {
@@ -46,6 +66,7 @@ export async function initializeIndexedFinancialSession(options) {
 
   return {
     storage,
+    persistence,
     close() {
       closed = true
       store.close()
@@ -53,30 +74,50 @@ export async function initializeIndexedFinancialSession(options) {
     async transaction(operation) {
       if (closed) throw new Error('The financial storage session is closed.')
       if (typeof operation !== 'function') throw new Error('A financial operation is required.')
-      const before = state
-      const values = { ...before.data }
-      const draftStorage = {
-        getItem: key => Object.hasOwn(values, key) ? values[key] : null,
-        setItem: (key, value) => { values[key] = String(value) },
-        removeItem: key => { values[key] = null }
-      }
-      const result = withFinancialTransaction(draftStorage, draft => {
-        const value = operation(draft)
-        if (value && typeof value.then === 'function') {
-          throw new Error('Financial operations must be synchronous.')
+      activeTransactions += 1
+      try {
+        const before = state
+        const values = { ...before.data }
+        const draftStorage = {
+          getItem: key => Object.hasOwn(values, key) ? values[key] : null,
+          setItem: (key, value) => { values[key] = String(value) },
+          removeItem: key => { values[key] = null }
         }
-        return value
-      }, { notify: false, keys: BACKUP_STORAGE_KEYS })
-      const changes = Object.fromEntries(BACKUP_STORAGE_KEYS
-        .filter(key => values[key] !== before.data[key])
-        .map(key => [key, values[key]]))
-      for (const [key, value] of Object.entries(changes)) {
-        if (value !== null) SANITIZERS[key](value)
+        const result = withFinancialTransaction(draftStorage, draft => {
+          const value = operation(draft)
+          if (value && typeof value.then === 'function') {
+            throw new Error('Financial operations must be synchronous.')
+          }
+          return value
+        }, { notify: false, keys: BACKUP_STORAGE_KEYS })
+        const changes = Object.fromEntries(BACKUP_STORAGE_KEYS
+          .filter(key => values[key] !== before.data[key])
+          .map(key => [key, values[key]]))
+        for (const [key, value] of Object.entries(changes)) {
+          if (value !== null) SANITIZERS[key](value)
+        }
+        const committed = await store.commit(before.revision, changes, validate)
+        state = committed
+        notifyFinancialStorageChanges(before.data, committed.data)
+        return result
+      } finally {
+        activeTransactions -= 1
       }
-      const committed = await store.commit(before.revision, changes, validate)
-      state = committed
-      notifyFinancialStorageChanges(before.data, committed.data)
-      return result
+    },
+    // Call only after closing editors that might contain values from the previous revision.
+    async refresh() {
+      if (closed) throw new Error('The financial storage session is closed.')
+      if (activeTransactions) throw new Error('A financial update is in progress. Try refreshing again.')
+      const current = await store.verifyLegacy()
+      validate(storageFor(current.data))
+      if (closed) throw new Error('The financial storage session is closed.')
+      if (activeTransactions) throw new Error('A financial update is in progress. Try refreshing again.')
+      if (current.revision > state.revision) {
+        const before = state
+        state = current
+        notifyFinancialStorageChanges(before.data, current.data)
+      }
+      return state.revision
     }
   }
 }
