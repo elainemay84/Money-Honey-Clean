@@ -12,6 +12,7 @@ import {
   BILL_STORAGE_VERSION,
   assertBillData,
   getBillOccurrencesInRange,
+  getTodayDate,
   loadBillData,
   saveBillData,
   updateScheduleOccurrence
@@ -309,11 +310,11 @@ export function getDebtDeletionLinks(debt, transactions = []) {
   }
 }
 
-// Deletes one debt. Linked account transactions are kept and only unlinked, so a later debt that reuses
-// the id cannot inherit them. Debt-managed schedules are removed; user-created bills are kept and unlinked.
-export function deleteDebt(debtId, storage = localStorage) {
+// Linked transactions are normally retained and unlinked. The opt-in removal
+// requires an unambiguous scheduled payment record for every pending transaction.
+export function deleteDebt(debtId, storage = localStorage, { removeUnclearedTransactions = false } = {}) {
   if (!isFinancialDraft(storage)) {
-    return withFinancialTransaction(storage, draft => deleteDebt(debtId, draft))
+    return withFinancialTransaction(storage, draft => deleteDebt(debtId, draft, { removeUnclearedTransactions }))
   }
   const debtData = loadDebtData(storage)
   const debts = debtData.debts
@@ -333,9 +334,59 @@ export function deleteDebt(debtId, storage = localStorage) {
   const { bills } = billData
   const isLinkedBill = bill => bill.debtId === debt.id
     || (bill.id === debt.billId && bill.debtId == null)
+  const removedTransactionIds = new Set()
+  if (removeUnclearedTransactions) {
+    if (bills.some(bill => bill.id === debt.billId && bill.debtId != null && bill.debtId !== debt.id)
+      || debts.some(item => item.id !== debt.id && bills.some(bill => isLinkedBill(bill) && bill.id === item.billId))) {
+      throw new Error('This debt has a bill linked to another debt. Review the links before deleting it.')
+    }
+    for (const transaction of linkedTransactions) {
+      if (transaction.cleared === true) continue
+      const activePayments = debt.paymentHistory.filter(payment =>
+        !payment.reversedAt && payment.transactionId === transaction.id)
+      const occurrenceId = transaction.linkedBillOccurrenceId
+        ?? transaction.linkedOccurrenceId
+      const billMatch = typeof occurrenceId === 'string' ? /^bill:(\d+):\d{4}-\d{2}-\d{2}$/.exec(occurrenceId) : null
+      const linkedBill = billMatch ? bills.find(bill => bill.id === Number(billMatch[1])) : null
+      if (transaction.cleared !== false || transaction.linkedDebtId !== debt.id
+        || transaction.transferId || transaction.isTransfer || transaction.type === 'transfer'
+        || transaction.linkedIncomeOccurrenceId || transaction.legacyLinkedIncomeOccurrenceId
+        || transaction.linkedOccurrenceType === 'income'
+        || (transaction.linkedBillOccurrenceId && transaction.linkedOccurrenceId
+          && transaction.linkedBillOccurrenceId !== transaction.linkedOccurrenceId)
+        || billData.incomes.some(income => income.paymentHistory?.some(entry => entry.transactionId === transaction.id))
+        || activePayments.length !== 1
+        || transaction.linkedDebtPaymentId !== activePayments[0]?.id
+        || activePayments[0]?.status !== 'scheduled'
+        || (occurrenceId && (!billMatch || !linkedBill || !isLinkedBill(linkedBill)))
+        || bills.some(bill => !isLinkedBill(bill)
+          && bill.paymentHistory?.some(entry => entry.transactionId === transaction.id))) {
+        throw new Error('An uncleared transaction has ambiguous financial links. Review them before deleting this debt.')
+      }
+      removedTransactionIds.add(transaction.id)
+    }
+  }
   const nextBills = bills.flatMap(bill => {
     if (!isLinkedBill(bill)) return [bill]
-    if (!bill.debtManaged) return [{ ...bill, debtId: null }]
+    if (!bill.debtManaged) return [{
+      ...bill,
+      debtId: null,
+      ...(bill.paymentHistory?.some(entry => removedTransactionIds.has(entry.transactionId))
+        ? { paymentHistory: bill.paymentHistory.filter(entry => !removedTransactionIds.has(entry.transactionId)) }
+        : {})
+    }]
+    if (removeUnclearedTransactions) {
+      const history = (bill.paymentHistory ?? []).filter(entry => !removedTransactionIds.has(entry.transactionId))
+      const prefix = `bill:${bill.id}:`
+      const hasTransactions = accountData?.transactions.some(transaction =>
+        !removedTransactionIds.has(transaction.id)
+        && (transaction.linkedBillOccurrenceId?.startsWith(prefix)
+          || transaction.linkedOccurrenceId?.startsWith(prefix)))
+      if (history.length || hasTransactions) {
+        return [{ ...bill, debtId: null, active: false, archived: true,
+          scheduleDisposition: 'deleted', endedOn: getTodayDate(), paymentHistory: history }]
+      }
+    }
     return []
   })
 
@@ -343,7 +394,7 @@ export function deleteDebt(debtId, storage = localStorage) {
   const updates = []
   if (linkedTransactions.length) {
     const linkedTransactionSet = new Set(linkedTransactions)
-    const transactions = accountData.transactions.map(transaction => {
+    const transactions = accountData.transactions.filter(transaction => !removedTransactionIds.has(transaction.id)).map(transaction => {
       if (!linkedTransactionSet.has(transaction)) return transaction
       const unlinked = { ...transaction }
       delete unlinked.linkedDebtId
@@ -799,12 +850,18 @@ export function synchronizeDebtBills(storage = localStorage, choices = {}, debtI
 
   debts = debts.map(debt => {
     if (debtIds && !debtIds.includes(debt.id)) return debt
+    if (bills.filter(bill => bill.debtId === debt.id).length > 1) {
+      throw new Error(`Multiple bills reference ${debt.name}. Review the links before synchronizing.`)
+    }
     const conflictingBill = bills.find(bill => bill.id === debt.billId && bill.debtId != null && bill.debtId !== debt.id)
     if (conflictingBill) throw new Error(`The bill linked to ${debt.name} belongs to another debt. Review the links before synchronizing.`)
     const linked = bills.find(bill =>
       bill.id === debt.billId && (bill.debtId == null || bill.debtId === debt.id)
     )
       ?? bills.find(bill => bill.debtId === debt.id)
+    if (linked && debts.some(item => item.id !== debt.id && item.billId === linked.id)) {
+      throw new Error(`The bill linked to ${debt.name} is also referenced by another debt. Review the links before synchronizing.`)
+    }
     if (linked?.scheduleDisposition) return debt
     if (!debtHasPaymentSchedule(debt)) {
       if (!linked) {
@@ -841,6 +898,9 @@ export function synchronizeDebtBills(storage = localStorage, choices = {}, debtI
     if (chosenBillId != null && chosenBillId !== false && !matching) {
       throw new Error('The selected bill is no longer available to link to this debt.')
     }
+    if (matching && debts.some(item => item.id !== debt.id && item.billId === matching.id)) {
+      throw new Error('The selected bill is referenced by another debt. Review the links before synchronizing.')
+    }
     if (matching) {
       bills = bills.map(bill => bill.id === matching.id
         ? { ...updateDebtSchedule(bill, debt, false), debtManaged: false }
@@ -852,6 +912,7 @@ export function synchronizeDebtBills(storage = localStorage, choices = {}, debtI
     }
 
     const id = createBillId(bills)
+    if (!Number.isSafeInteger(id)) throw new Error('No safe bill identifier is available for this debt.')
     bills = [...bills, updateDebtSchedule({
       id,
       name: debt.name,

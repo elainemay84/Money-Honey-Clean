@@ -59,9 +59,12 @@ Account deletion is refused when it would leave linked financial records.
 Bills and income schedule operations, linked receipts and payments use the
 session in the test-only app. Schedule edits preserve linked transactions and
 recorded bill occurrences; conflicting links and stale edits are refused.
-Debt and unconverted Settings actions remain blocked in the test-only app. The
-planner is not yet reachable from the blocked Debt screen. Do not enable the
-session for production users.
+Debt forms, installment plans, debt-bill synchronization, deletion, assignee
+management, and the payoff planner reached from Debt also use the test session.
+Linked pending debt transactions are removed on deletion only when their links
+and scheduled status can be verified; uncertain links require review. Cleared
+transactions remain. Unconverted Settings actions remain blocked in the
+test-only app. Do not enable the session for production users.
 
 The app still uses localStorage, and its linked saves and backup restores are not
 IndexedDB-atomic. A legacy tab can write between a conflict check and an IndexedDB

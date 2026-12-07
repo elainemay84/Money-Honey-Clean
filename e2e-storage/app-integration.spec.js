@@ -89,13 +89,13 @@ test('full app reads its dashboard and budgets from IndexedDB and exports and re
   expect(await legacySnapshot(page)).toEqual(legacy)
 })
 
-test('full-app test mode blocks unconverted debt screens instead of using localStorage', async ({ page }) => {
+test('full-app test mode opens Bills and Debt without changing localStorage', async ({ page }) => {
   const legacy = await seed(page)
   await page.goto('/e2e-storage/app.html')
   await navigate(page, 'Bills')
   await expect(page.getByRole('button', { name: 'Add bill' })).toBeVisible()
   await navigate(page, 'Debt')
-  await expect(page.getByRole('alert')).toContainText('not available')
+  await expect(page.getByRole('button', { name: 'Add debt', exact: true })).toBeVisible()
   expect(await snapshot(page)).toEqual(legacy)
   expect(await legacySnapshot(page)).toEqual(legacy)
 })

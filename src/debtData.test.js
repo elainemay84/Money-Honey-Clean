@@ -1898,3 +1898,48 @@ test('deleteDebt rolls back saved records if one part of the deletion cannot be 
   assert.throws(() => deleteDebt(1, failingStorage), /Storage write failed/)
   assert.deepEqual(before.map(([key]) => storage.getItem(key)), before.map(([, value]) => value))
 })
+
+test('removing pending debt transactions refuses uncertain links without changing any financial records', () => {
+  for (const scenario of ['missing payment', 'completed payment', 'shared bill', 'foreign occurrence']) {
+    const storage = createStorage()
+    const payment = { id: 'p', transactionId: 50, status: scenario === 'completed payment' ? 'completed' : 'scheduled' }
+    saveDebts([
+      installmentDebt({ id: 1, name: 'Delete', billId: 10, paymentHistory: scenario === 'missing payment' ? [] : [payment] }),
+      installmentDebt({ id: 2, name: 'Keep', billId: scenario === 'shared bill' ? 10 : 11, paymentHistory: [] })
+    ], storage)
+    saveAccountData([{ id: 1, name: 'Checking', openingBalance: 500 }], [{
+      id: 50, accountId: 1, amount: -20, date: '2027-01-15', cleared: false,
+      linkedDebtId: 1, linkedDebtPaymentId: 'p',
+      ...(scenario === 'foreign occurrence' ? { linkedBillOccurrenceId: 'bill:11:2027-01-15' } : {})
+    }], storage)
+    saveBillData({ bills: [
+      { id: 10, name: 'Delete', debtId: 1, debtManaged: true, paymentHistory: [] },
+      { id: 11, name: 'Keep', debtId: 2, debtManaged: true, paymentHistory: [] }
+    ] }, storage)
+    const keys = ['money-honey-account-data', 'money-honey-bills', DEBT_STORAGE_KEY]
+    const before = keys.map(key => storage.getItem(key))
+
+    assert.throws(() => deleteDebt(1, storage, { removeUnclearedTransactions: true }), /ambiguous|linked to another debt/, scenario)
+    assert.deepEqual(keys.map(key => storage.getItem(key)), before, scenario)
+  }
+})
+
+test('debt synchronization refuses shared or multiple bill links without overwriting either schedule', () => {
+  for (const scenario of ['shared', 'multiple']) {
+    const storage = createStorage()
+    saveDebts([
+      installmentDebt({ id: 1, name: 'First', billId: 10, paymentHistory: [] }),
+      installmentDebt({ id: 2, name: 'Second', billId: scenario === 'shared' ? 10 : 12, paymentHistory: [] })
+    ], storage)
+    saveBillData({ bills: [
+      { id: 10, name: 'First', debtId: 1, debtManaged: true, paymentHistory: [] },
+      { id: 11, name: 'Extra', debtId: scenario === 'multiple' ? 1 : null, paymentHistory: [] },
+      { id: 12, name: 'Second', debtId: 2, debtManaged: true, paymentHistory: [] }
+    ] }, storage)
+    const keys = ['money-honey-bills', DEBT_STORAGE_KEY]
+    const before = keys.map(key => storage.getItem(key))
+
+    assert.throws(() => synchronizeDebtBills(storage, {}, [1]), /Multiple bills|referenced by another debt/, scenario)
+    assert.deepEqual(keys.map(key => storage.getItem(key)), before, scenario)
+  }
+})

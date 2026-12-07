@@ -707,7 +707,7 @@ function MainApp({ indexedSession = null }) {
 ) : activePage === 'Bills' ? (
   <Bills indexedSession={indexedSession} />
 ) : activePage === 'Debt' ? (
-  indexedSession ? <p role="alert">Debt editing is not available in the IndexedDB integration test.</p> : <Debt initialSelectedDebtId={debtReviewId} onReviewConsumed={() => setDebtReviewId(null)} />
+  <Debt indexedSession={indexedSession} initialSelectedDebtId={debtReviewId} onReviewConsumed={() => setDebtReviewId(null)} />
 ) : activePage === 'Settings' ? (
   indexedSession && !['menu', 'backup', 'debt-audit'].includes(settingsView) ? (
     <main>
