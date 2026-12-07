@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { ACCOUNT_STORAGE_KEY, loadSavedAccountData, saveAccountData } from './accountStorage.js'
 import {
+  CATEGORY_STORAGE_KEY,
   getCategories,
   getCategoryId,
   getTransactionCategoryType,
@@ -7,9 +9,9 @@ import {
   renameCategory,
   saveCategoryConfig
 } from './categoryData.js'
-import { loadPayees, savePayees } from './payeeData.js'
-import { renameScheduleCategory } from './billData.js'
-import { renameDebtPurchaseCategory } from './debtData.js'
+import { PAYEE_STORAGE_KEY, loadPayees, savePayees } from './payeeData.js'
+import { BILL_STORAGE_KEY, renameScheduleCategory } from './billData.js'
+import { DEBT_STORAGE_KEY, renameDebtPurchaseCategory } from './debtData.js'
 import { isDebtPaymentTransaction } from './transactionRules.js'
 import PageHeader from './PageHeader'
 
@@ -29,9 +31,12 @@ const card = {
   boxShadow: '0 3px 14px #76552212'
 }
 
-export default function Settings({ onBack, transactions = [], onTransactionsChange }) {
-  const [categoryConfig, setCategoryConfig] = useState(() => loadCategoryConfig())
-  const [payees, setPayees] = useState(() => loadPayees())
+export default function Settings({ onBack, transactions = [], onTransactionsChange, indexedSession = null }) {
+  const storage = indexedSession?.storage ?? localStorage
+  const [categoryConfig, setCategoryConfig] = useState(() => loadCategoryConfig(storage))
+  const [payees, setPayees] = useState(() => loadPayees(storage))
+  const editingSnapshot = useRef(null)
+  const saving = useRef(false)
   const [newCategoryName, setNewCategoryName] = useState('')
   const [newCategoryType, setNewCategoryType] = useState('expense')
   const [newPayee, setNewPayee] = useState('')
@@ -47,10 +52,44 @@ export default function Settings({ onBack, transactions = [], onTransactionsChan
   const customCategories = categoryConfig.customCategories
   const builtInNames = categoryConfig.builtInNames
   const disabledBuiltIns = categoryConfig.disabledBuiltIns
+  const snapshot = source => [ACCOUNT_STORAGE_KEY, BILL_STORAGE_KEY, DEBT_STORAGE_KEY, CATEGORY_STORAGE_KEY, PAYEE_STORAGE_KEY]
+    .map(key => source.getItem(key))
+
+  async function runIndexed(operation, onSuccess) {
+    if (saving.current) {
+      setManagementError('A financial update is already in progress.')
+      return
+    }
+    saving.current = true
+    try {
+      const result = await indexedSession.transaction(operation)
+      onSuccess(result)
+    } catch (error) {
+      setManagementError(error.message)
+    } finally {
+      saving.current = false
+    }
+  }
+
+  function checkEditingSnapshot(draft) {
+    if (JSON.stringify(snapshot(draft)) !== JSON.stringify(editingSnapshot.current) ||
+      JSON.stringify(loadCategoryConfig(draft)) !== JSON.stringify(categoryConfig) ||
+      JSON.stringify(loadPayees(draft)) !== JSON.stringify(payees)) {
+      throw new Error('Financial data changed. Reopen this editor before saving.')
+    }
+  }
 
   function addCategory(event) {
     event.preventDefault()
     setManagementError('')
+    if (indexedSession) {
+      return runIndexed(draft => {
+        if (JSON.stringify(loadCategoryConfig(draft)) !== JSON.stringify(categoryConfig)) throw new Error('Categories changed. Reopen Settings before saving.')
+        return saveCategoryConfig({
+          ...categoryConfig, customCategories: [...customCategories, { name: newCategoryName, type: newCategoryType }]
+        }, draft)
+      }, result => { setCategoryConfig(result); setNewCategoryName('') })
+    }
     try {
       setCategoryConfig(saveCategoryConfig({
         ...categoryConfig,
@@ -64,6 +103,7 @@ export default function Settings({ onBack, transactions = [], onTransactionsChan
 
   function openCategory(name, type) {
     setManagementError('')
+    if (indexedSession) editingSnapshot.current = snapshot(storage)
     setSelectedCategory(name)
     setEditingCategory({
       name,
@@ -84,6 +124,31 @@ export default function Settings({ onBack, transactions = [], onTransactionsChan
     if (name === oldName) {
       setEditingCategory(null)
       return
+    }
+    if (indexedSession) {
+      return runIndexed(draft => {
+        checkEditingSnapshot(draft)
+        const id = getCategoryId(oldName, editingCategory.type, builtInNames, disabledBuiltIns)
+        const nextConfig = saveCategoryConfig({
+          ...categoryConfig,
+          customCategories: editingCategory.isCustom
+            ? renameCategory(customCategories, oldName, name, editingCategory.type) : customCategories,
+          builtInNames: editingCategory.isCustom ? builtInNames : { ...builtInNames, [id]: name },
+          deletedCategories: [...categoryConfig.deletedCategories, { name: oldName, type: editingCategory.type }]
+        }, draft)
+        const accounts = loadSavedAccountData(draft)
+        if (accounts) {
+          const updated = accounts.transactions.map(transaction =>
+            transaction.category === oldName && getTransactionCategoryType(transaction, categoryConfig) === editingCategory.type
+              ? { ...transaction, category: name, categoryType: editingCategory.type,
+                ...(isDebtPaymentTransaction(transaction) ? { transactionType: 'debt-payment' } : {}) }
+              : transaction)
+          if (JSON.stringify(updated) !== JSON.stringify(accounts.transactions)) saveAccountData(accounts.accounts, updated, draft)
+        }
+        renameScheduleCategory(oldName, name, editingCategory.type, draft)
+        if (editingCategory.type === 'expense') renameDebtPurchaseCategory(oldName, name, draft)
+        return nextConfig
+      }, result => { setCategoryConfig(result); setEditingCategory(null) })
     }
     try {
       const id = getCategoryId(oldName, editingCategory.type, builtInNames, disabledBuiltIns)
@@ -118,6 +183,17 @@ export default function Settings({ onBack, transactions = [], onTransactionsChan
     setManagementError('')
     const { name, type } = editingCategory
     const categoryId = editingCategory.isCustom ? null : getCategoryId(name, type, builtInNames, disabledBuiltIns)
+    if (indexedSession) {
+      return runIndexed(draft => {
+        checkEditingSnapshot(draft)
+        return saveCategoryConfig({
+          ...categoryConfig,
+          customCategories: customCategories.filter(item => item.name !== name || item.type !== type),
+          disabledBuiltIns: categoryId ? [...disabledBuiltIns, categoryId] : disabledBuiltIns,
+          deletedCategories: [...categoryConfig.deletedCategories, { name, type }]
+        }, draft)
+      }, result => { setCategoryConfig(result); setEditingCategory(null); setCategoryDeleteConfirmation(null) })
+    }
     try {
       setCategoryConfig(saveCategoryConfig({
         ...categoryConfig,
@@ -135,6 +211,12 @@ export default function Settings({ onBack, transactions = [], onTransactionsChan
   function addPayee(event) {
     event.preventDefault()
     setManagementError('')
+    if (indexedSession) {
+      return runIndexed(draft => {
+        if (JSON.stringify(loadPayees(draft)) !== JSON.stringify(payees)) throw new Error('Payees changed. Reopen Settings before saving.')
+        return savePayees([...payees, newPayee], draft)
+      }, result => { setPayees(result); setNewPayee('') })
+    }
     try {
       setPayees(savePayees([...payees, newPayee]))
       setNewPayee('')
@@ -146,6 +228,20 @@ export default function Settings({ onBack, transactions = [], onTransactionsChan
   function renamePayee(oldName, newName) {
     const name = newName.trim()
     setManagementError('')
+    if (indexedSession) {
+      return runIndexed(draft => {
+        checkEditingSnapshot(draft)
+        const saved = savePayees(payees.map(payee => payee === oldName ? name : payee), draft)
+        if (updatePayeeTransactions) {
+          const accounts = loadSavedAccountData(draft)
+          if (accounts) {
+            const updated = accounts.transactions.map(transaction => transaction.name === oldName ? { ...transaction, name } : transaction)
+            if (JSON.stringify(updated) !== JSON.stringify(accounts.transactions)) saveAccountData(accounts.accounts, updated, draft)
+          }
+        }
+        return saved
+      }, result => { setPayees(result); setEditingPayee(null) })
+    }
     try {
       setPayees(savePayees(payees.map(payee => payee === oldName ? name : payee)))
       if (updatePayeeTransactions) {
@@ -206,6 +302,7 @@ export default function Settings({ onBack, transactions = [], onTransactionsChan
           {payees.map(payee => (
             <button key={payee} type="button" onClick={() => {
               setManagementError('')
+              if (indexedSession) editingSnapshot.current = snapshot(storage)
               setEditingPayee(payee)
               setPayeeDraft(payee)
               setUpdatePayeeTransactions(false)
@@ -300,6 +397,12 @@ export default function Settings({ onBack, transactions = [], onTransactionsChan
               <button type="button" onClick={() => { setPayeeDeleteConfirmation(null); setManagementError('') }} style={field}>Cancel</button>
               <button type="button" onClick={() => {
                 setManagementError('')
+                if (indexedSession) {
+                  return runIndexed(draft => {
+                    checkEditingSnapshot(draft)
+                    return savePayees(payees.filter(item => item !== payeeDeleteConfirmation), draft)
+                  }, result => { setPayees(result); setPayeeDeleteConfirmation(null); setEditingPayee(null) })
+                }
                 try {
                   setPayees(savePayees(payees.filter(item => item !== payeeDeleteConfirmation)))
                   setPayeeDeleteConfirmation(null)

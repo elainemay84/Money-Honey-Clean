@@ -6,8 +6,8 @@ export function loadAppearanceSize(storage = localStorage) {
   return APPEARANCE_SIZES.includes(saved) ? saved : 'medium'
 }
 
-export function saveAppearanceSize(size) {
+export function saveAppearanceSize(size, storage = localStorage) {
   const value = APPEARANCE_SIZES.includes(size) ? size : 'medium'
-  localStorage.setItem(APPEARANCE_SIZE_STORAGE_KEY, value)
+  storage.setItem(APPEARANCE_SIZE_STORAGE_KEY, value)
   return value
 }

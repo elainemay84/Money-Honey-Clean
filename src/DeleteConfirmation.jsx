@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   CONFIRMATION_CODE_LENGTH,
   DELETE_ACTIONS,
@@ -6,14 +6,14 @@ import {
   nextConfirmationCode,
   sanitizeCodeInput
 } from './deleteCodeData.js'
-import { downloadSafetyBackup } from './backupData.js'
+import { createBackupSnapshot, downloadSafetyBackup } from './backupData.js'
 import PageHeader from './PageHeader'
 import {
   clearProfileActionNotice,
   getProfileActionNotice,
   markProfileActionComplete
 } from './profileActionNotice.js'
-import { performProfileAction } from './profileData.js'
+import { performProfileAction, planProfileAction } from './profileData.js'
 
 const card = {
   background: '#FFFFFF',
@@ -65,7 +65,8 @@ export default function DeleteConfirmation({
   onConfirm = performProfileAction,
   generateCode,
   reload = () => window.location.reload(),
-  downloadBackup = downloadSafetyBackup
+  downloadBackup = downloadSafetyBackup,
+  indexedSession = null
 }) {
   const action = DELETE_ACTIONS[kind]
   const [finished] = useState(() => getProfileActionNotice() === kind)
@@ -76,6 +77,8 @@ export default function DeleteConfirmation({
   const [backupError, setBackupError] = useState(false)
   const [failure, setFailure] = useState(null)
   const [needsReload, setNeedsReload] = useState(false)
+  const [initialSnapshot] = useState(() => indexedSession ? JSON.stringify(createBackupSnapshot(indexedSession.storage).data) : null)
+  const confirming = useRef(false)
 
   if (!action) return null
 
@@ -94,7 +97,7 @@ export default function DeleteConfirmation({
 
   function startBackupDownload() {
     try {
-      setBackup(downloadBackup())
+      setBackup(indexedSession ? downloadBackup(indexedSession.storage) : downloadBackup())
       setBackupError(false)
     } catch {
       setBackup(null)
@@ -108,23 +111,43 @@ export default function DeleteConfirmation({
   }
 
   function confirmFinal() {
-    if (stage !== 'final' || !isConfirmationMatch(typed, code)) return
-    try {
-      onConfirm(kind)
-    } catch (error) {
+    if (stage !== 'final' || !isConfirmationMatch(typed, code) || confirming.current) return
+    confirming.current = true
+    const fail = error => {
+      confirming.current = false
       setFailure({
-        message: error?.name === 'ProfileActionError'
+        message: error?.name === 'ProfileActionError' || indexedSession
           ? error.message
           : 'The change failed. Nothing was deleted and your data is unchanged.',
         rollbackFailed: error?.rollbackFailed === true
       })
       setStage('failed')
-      return
     }
-    // The change is written and verified, so reload to drop any stale on-screen data.
-    setStage('done')
-    if (markProfileActionComplete(kind)) reload()
-    else setNeedsReload(true)
+    const finish = () => {
+      confirming.current = false
+      setStage('done')
+      if (markProfileActionComplete(kind)) reload()
+      else setNeedsReload(true)
+    }
+    try {
+      if (indexedSession) {
+        indexedSession.transaction(draft => {
+          if (JSON.stringify(createBackupSnapshot(draft).data) !== initialSnapshot) {
+            throw new Error('Financial data changed. Reopen this action and review it before continuing.')
+          }
+          const plan = planProfileAction(kind, draft)
+          for (const [key, value] of Object.entries(plan)) {
+            if (value === null) draft.removeItem(key)
+            else draft.setItem(key, value)
+          }
+        }).then(finish, fail)
+      } else {
+        onConfirm(kind)
+        finish()
+      }
+    } catch (error) {
+      fail(error)
+    }
   }
 
   const backupBlock = (

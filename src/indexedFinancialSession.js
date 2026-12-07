@@ -54,6 +54,16 @@ export async function initializeIndexedFinancialSession(options) {
   const persistence = await requestPersistence(options.storageManager ?? globalThis.navigator?.storage)
   let closed = false
   let activeTransactions = 0
+  const listeners = new Set()
+  let channel = null
+  if (typeof window !== 'undefined' && typeof window.BroadcastChannel === 'function') {
+    try {
+      channel = new window.BroadcastChannel(`money-honey-indexed:${options.name}`)
+      channel.onmessage = () => { for (const listener of listeners) listener() }
+    } catch (error) {
+      console.warn('Financial update notifications unavailable; foreground checks remain active.', error)
+    }
+  }
   const storage = Object.freeze({
     readOnly: true,
     getItem(key) {
@@ -67,8 +77,16 @@ export async function initializeIndexedFinancialSession(options) {
   return {
     storage,
     persistence,
+    subscribe(listener) {
+      if (closed) throw new Error('The financial storage session is closed.')
+      if (typeof listener !== 'function') throw new Error('A financial update listener is required.')
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
     close() {
       closed = true
+      channel?.close()
+      listeners.clear()
       store.close()
     },
     async transaction(operation) {
@@ -99,20 +117,24 @@ export async function initializeIndexedFinancialSession(options) {
         const committed = await store.commit(before.revision, changes, validate)
         state = committed
         notifyFinancialStorageChanges(before.data, committed.data)
+        if (committed.revision !== before.revision && channel) {
+          try { channel.postMessage({ revision: committed.revision }) }
+          catch (error) { console.warn('Financial update notification failed; foreground checks remain active.', error) }
+        }
         return result
       } finally {
         activeTransactions -= 1
       }
     },
     // Call only after closing editors that might contain values from the previous revision.
-    async refresh() {
+    async refresh({ canApply = () => true } = {}) {
       if (closed) throw new Error('The financial storage session is closed.')
       if (activeTransactions) throw new Error('A financial update is in progress. Try refreshing again.')
       const current = await store.verifyLegacy()
       validate(storageFor(current.data))
       if (closed) throw new Error('The financial storage session is closed.')
       if (activeTransactions) throw new Error('A financial update is in progress. Try refreshing again.')
-      if (current.revision > state.revision) {
+      if (current.revision > state.revision && canApply()) {
         const before = state
         state = current
         notifyFinancialStorageChanges(before.data, current.data)

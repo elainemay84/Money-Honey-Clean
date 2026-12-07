@@ -9,6 +9,7 @@ import { DEBT_STORAGE_KEY, calculateOverallDebtSummary, loadDebts, saveDebts, se
 import { createPaymentPlan, getDebtInstallmentProgress } from './debtSchedule.js'
 import { initializeIndexedFinancialSession } from './indexedFinancialSession.js'
 import { loadPayoffPlan, savePayoffPlan } from './payoffPlannerData.js'
+import { performProfileAction, planProfileAction } from './profileData.js'
 import { openStagedFinancialStore } from './stagedFinancialStore.js'
 
 function memoryStorage() {
@@ -257,4 +258,76 @@ test('backup restoration stages all supported keys atomically and preserves a mi
   assert.equal(JSON.parse(after[ACCOUNT_STORAGE_KEY]).accounts[0].id, 9)
   assert.deepEqual(createBackupSnapshot(legacy).data, createBackupSnapshot(fixture()).data)
   session.close()
+})
+
+test('proposed transactional reset and deletion plans match production scope exactly', async () => {
+  for (const kind of ['reset', 'delete']) {
+    const legacy = fixture()
+    legacy.setItem('money-honey-bills', '{"version":1,"bills":[{"id":7,"name":"Synthetic","amount":25}],"incomes":[{"id":8,"name":"Income","amount":100}]}')
+    legacy.setItem('money-honey-manual-budgets', '{"budgets":{"Groceries":100}}')
+    legacy.setItem('money-honey-categories', '{"version":1,"customCategories":[{"name":"Synthetic","type":"expense"}],"builtInNames":{},"disabledBuiltIns":[]}')
+    legacy.setItem('money-honey-payees', '{"version":1,"payees":["Example"]}')
+    legacy.setItem('money-honey-theme-settings', '{"themeId":"midnight"}')
+    legacy.setItem('money-honey-appearance-size', 'large')
+    legacy.setItem('money-honey-payoff-plan', '{"version":1,"method":"snowball","extraMonthlyPayment":10,"debtChoices":[],"customOrder":[]}')
+    legacy.setItem('unrelated-key', 'keep')
+    const before = createBackupSnapshot(legacy).data
+    const production = memoryStorage()
+    for (const [key, value] of Object.entries(before)) if (value !== null) production.setItem(key, value)
+    production.setItem('unrelated-key', 'keep')
+    performProfileAction(kind, production)
+
+    const options = { name: `profile-${kind}`, indexedDB: new IDBFactory(), legacyStorage: legacy }
+    const session = await initializeIndexedFinancialSession(options)
+    await session.transaction(draft => {
+      const plan = planProfileAction(kind, draft)
+      for (const [key, value] of Object.entries(plan)) {
+        if (value === null) draft.removeItem(key)
+        else draft.setItem(key, value)
+      }
+    })
+    const expected = createBackupSnapshot(production).data
+    assert.deepEqual(createBackupSnapshot(session.storage).data, expected, kind)
+    assert.equal(expected['money-honey-payoff-plan'], before['money-honey-payoff-plan'], kind)
+    assert.equal(production.getItem('unrelated-key'), 'keep', kind)
+    assert.equal(legacy.getItem('unrelated-key'), 'keep', kind)
+    assert.deepEqual(createBackupSnapshot(legacy).data, before, kind)
+    session.close()
+    const reopened = await initializeIndexedFinancialSession(options)
+    assert.deepEqual(createBackupSnapshot(reopened.storage).data, expected, kind)
+    reopened.close()
+  }
+})
+
+test('proposed transactional profile actions do not partially delete on failure or stale revision', async () => {
+  for (const kind of ['reset', 'delete']) {
+    const legacy = fixture()
+    const original = createBackupSnapshot(legacy).data
+    const options = { name: 'profile-failure', indexedDB: new IDBFactory(), legacyStorage: legacy }
+    const session = await initializeIndexedFinancialSession(options)
+    const stale = await initializeIndexedFinancialSession(options)
+    const apply = draft => {
+      for (const [key, value] of Object.entries(planProfileAction(kind, draft))) {
+        if (value === null) draft.removeItem(key)
+        else draft.setItem(key, value)
+      }
+    }
+    const originalPut = IDBObjectStore.prototype.put
+    try {
+      IDBObjectStore.prototype.put = function () { throw new Error('injected profile save failure') }
+      await assert.rejects(session.transaction(apply), /injected profile save failure/)
+    } finally {
+      IDBObjectStore.prototype.put = originalPut
+    }
+    assert.deepEqual(createBackupSnapshot(session.storage).data, original)
+    await session.transaction(draft => setOccurrenceTransactionCleared(1, true, draft))
+    const committed = createBackupSnapshot(session.storage).data
+    await assert.rejects(stale.transaction(apply), /Financial data changed/)
+    assert.deepEqual(createBackupSnapshot(legacy).data, original)
+    session.close()
+    stale.close()
+    const reopened = await initializeIndexedFinancialSession(options)
+    assert.deepEqual(createBackupSnapshot(reopened.storage).data, committed)
+    reopened.close()
+  }
 })

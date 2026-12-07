@@ -20,7 +20,9 @@ const EVENTS = {
   'money-honey-smart-budgets': 'money-honey-budgets-updated',
   'money-honey-smart-dismissed': 'money-honey-budgets-updated',
   'money-honey-budget-mode': 'money-honey-budget-settings-updated',
-  'money-honey-budget-settings': 'money-honey-budget-settings-updated'
+  'money-honey-budget-settings': 'money-honey-budget-settings-updated',
+  'money-honey-categories': 'money-honey-categories-updated',
+  'money-honey-appearance-size': 'money-honey-appearance-updated'
 }
 
 export function isFinancialDraft(storage) {

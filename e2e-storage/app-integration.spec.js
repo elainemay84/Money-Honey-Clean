@@ -100,6 +100,234 @@ test('full-app test mode opens Bills and Debt without changing localStorage', as
   expect(await legacySnapshot(page)).toEqual(legacy)
 })
 
+test('a dashboard refreshes another tab’s committed financial data without touching legacy data', async ({ page, context }) => {
+  const legacy = await seed(page)
+  await page.goto('/e2e-storage/app.html')
+  const other = await context.newPage()
+  await other.goto('/e2e-storage/app.html')
+  await navigate(other, 'Budgets')
+  await other.getByRole('button', { name: /Groceries/ }).click()
+  await other.getByLabel('Monthly budget amount').fill('250')
+  await other.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(other.getByRole('dialog')).toBeHidden()
+  await page.bringToFront()
+  await expect(page.getByText('$250.00', { exact: true }).first()).toBeVisible()
+  expect(JSON.parse((await snapshot(page))['money-honey-manual-budgets']).budgets.Groceries).toBe(250)
+  expect(await legacySnapshot(page)).toEqual(legacy)
+})
+
+test('a dashboard defers cross-tab refresh while a dialog is open', async ({ page, context }) => {
+  const legacy = await seed(page)
+  await page.goto('/e2e-storage/app.html')
+  await page.getByRole('button', { name: 'Open daily spending allowance explanation' }).click()
+  const other = await context.newPage()
+  await other.goto('/e2e-storage/app.html')
+  await navigate(other, 'Budgets')
+  await other.getByRole('button', { name: /Groceries/ }).click()
+  await other.getByLabel('Monthly budget amount').fill('250')
+  await other.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(other.getByRole('dialog')).toBeHidden()
+  await page.bringToFront()
+  await expect(page.getByRole('dialog', { name: 'Your Daily Allowance' })).toBeVisible()
+  expect((await snapshot(page))['money-honey-manual-budgets']).toBe(legacy['money-honey-manual-budgets'])
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByText('$250.00', { exact: true }).first()).toBeVisible({ timeout: 10_000 })
+  expect(await legacySnapshot(page)).toEqual(legacy)
+})
+
+test('appearance size saves in IndexedDB and survives reopening without altering legacy preferences', async ({ page }) => {
+  const legacy = await seed(page)
+  await page.goto('/e2e-storage/app.html')
+  await navigate(page, 'More')
+  await page.getByRole('button', { name: /^Settings/ }).click()
+  await page.getByRole('button', { name: 'Large', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Large', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  const saved = await snapshot(page)
+  expect(saved['money-honey-appearance-size']).toBe('large')
+  expect(await legacySnapshot(page)).toEqual(legacy)
+  await page.reload()
+  await expect(page.locator('.app-shell')).toHaveClass(/appearance-large/)
+  expect(await snapshot(page)).toEqual(saved)
+})
+
+for (const [kind, title, confirm] of [
+  ['reset', 'Reset App Data', 'Yes, Reset App Data'],
+  ['delete', 'Delete Profile', 'Yes, Delete Profile']
+]) {
+  test(`${title} uses the existing confirmation and backup, then commits the production plan`, async ({ page }) => {
+    const legacy = await seed(page)
+    await page.goto('/e2e-storage/app.html')
+    await navigate(page, 'More')
+    await page.getByRole('button', { name: /^Settings/ }).click()
+    await page.getByRole('button', { name: new RegExp(title) }).click()
+    const expected = await page.evaluate(async ({ kind, legacy }) => {
+      const { planProfileAction } = await import('/src/profileData.js')
+      const plan = planProfileAction(kind, { getItem: key => legacy[key] ?? null })
+      return { ...legacy, ...plan }
+    }, { kind, legacy })
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download Backup' }).click()
+    const backup = JSON.parse(await readFile(await (await download).path(), 'utf8'))
+    expect(backup.data).toEqual(legacy)
+    const code = await page.getByLabel('Confirmation code').textContent()
+    await page.getByLabel('Type the code to continue').fill(code.trim())
+    await page.getByRole('button', { name: 'Continue', exact: true }).click()
+    await expect(page.getByLabel('Final confirmation')).toBeVisible()
+    await page.getByRole('button', { name: confirm }).click()
+    await expect(page.getByText(kind === 'reset' ? 'App Data Reset' : 'Profile Deleted', { exact: true })).toBeVisible()
+    expect(await snapshot(page)).toEqual(expected)
+    expect(await legacySnapshot(page)).toEqual(legacy)
+    await page.reload()
+    expect(await snapshot(page)).toEqual(expected)
+  })
+
+  test(`${title} leaves every staged and legacy record intact when its commit fails`, async ({ page }) => {
+    const legacy = await seed(page)
+    await page.goto('/e2e-storage/app.html')
+    await navigate(page, 'More')
+    await page.getByRole('button', { name: /^Settings/ }).click()
+    await page.getByRole('button', { name: new RegExp(title) }).click()
+    const code = await page.getByLabel('Confirmation code').textContent()
+    await page.getByLabel('Type the code to continue').fill(code.trim())
+    await page.getByRole('button', { name: 'Continue', exact: true }).click()
+    await page.evaluate(() => {
+      window.originalPut = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function () { throw new Error('Synthetic profile commit failure') }
+    })
+    await page.getByRole('button', { name: confirm }).click()
+    await expect(page.getByRole('alert')).toContainText('Synthetic profile commit failure')
+    expect(await snapshot(page)).toEqual(legacy)
+    expect(await legacySnapshot(page)).toEqual(legacy)
+    await page.evaluate(() => { IDBObjectStore.prototype.put = window.originalPut })
+    await page.reload()
+    expect(await snapshot(page)).toEqual(legacy)
+  })
+}
+
+test('category rename commits related transactions, bill schedules and debts together', async ({ page }) => {
+  await seed(page)
+  const legacy = await page.evaluate(async () => {
+    const { saveAccountData } = await import('/src/accountStorage.js')
+    const { saveBillData } = await import('/src/billData.js')
+    const { loadDebts, saveDebts } = await import('/src/debtData.js')
+    const { createBackupSnapshot } = await import('/src/backupData.js')
+    saveAccountData([{ id: 1, name: 'Synthetic account', openingBalance: 200 }], [
+      { id: 1, accountId: 1, name: 'Synthetic shop', date: '2098-01-01', amount: -12, category: 'Groceries', categoryType: 'expense' }
+    ])
+    saveBillData({ bills: [{ id: 1, name: 'Synthetic bill', amount: 12, category: 'Groceries', dueDate: '2098-01-10', frequency: 'monthly' }], incomes: [] })
+    saveDebts(loadDebts().map(debt => ({ ...debt, purchaseCategory: 'Groceries' })))
+    return createBackupSnapshot().data
+  })
+  await page.goto('/e2e-storage/app.html')
+  await navigate(page, 'More')
+  await page.getByRole('button', { name: /^Settings/ }).click()
+  await page.getByRole('button', { name: /Categories & Payees/ }).click()
+  await page.getByRole('button', { name: 'Groceries', exact: true }).click()
+  await page.getByLabel('Category name', { exact: true }).fill('Synthetic food')
+  const before = await snapshot(page)
+  await page.evaluate(() => {
+    window.originalPut = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function () { throw new Error('Synthetic category save failure') }
+  })
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Synthetic category save failure')
+  expect(await snapshot(page)).toEqual(before)
+  await page.evaluate(() => { IDBObjectStore.prototype.put = window.originalPut })
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  const saved = await snapshot(page)
+  expect(JSON.parse(saved['money-honey-account-data']).transactions[0]).toMatchObject({
+    category: 'Synthetic food', amount: -12, date: '2098-01-01'
+  })
+  expect(JSON.parse(saved['money-honey-bills']).bills[0]).toMatchObject({ category: 'Synthetic food', amount: 12, dueDate: '2098-01-10' })
+  expect(JSON.parse(saved['money-honey-debts']).debts[0]).toMatchObject({ purchaseCategory: 'Synthetic food', currentBalance: 100 })
+  expect(await legacySnapshot(page)).toEqual(legacy)
+  await page.reload()
+  expect(await snapshot(page)).toEqual(saved)
+})
+
+test('payee management updates only selected descriptions and preserves financial values', async ({ page }) => {
+  await seed(page)
+  const legacy = await page.evaluate(async () => {
+    const { saveAccountData } = await import('/src/accountStorage.js')
+    const { createBackupSnapshot } = await import('/src/backupData.js')
+    saveAccountData([{ id: 1, name: 'Synthetic account', openingBalance: 200 }], [
+      { id: 1, accountId: 1, name: 'Synthetic shop', date: '2098-01-01', amount: -12 },
+      { id: 2, accountId: 1, name: 'Other shop', date: '2098-01-02', amount: -9 }
+    ])
+    return createBackupSnapshot().data
+  })
+  await page.goto('/e2e-storage/app.html')
+  await navigate(page, 'More')
+  await page.getByRole('button', { name: /^Settings/ }).click()
+  await page.getByRole('button', { name: /Categories & Payees/ }).click()
+  await page.getByLabel('New payee name').fill('Synthetic shop')
+  await page.getByRole('button', { name: 'Add payee' }).click()
+  await page.getByRole('button', { name: 'Synthetic shop', exact: true }).click()
+  await page.getByLabel('Payee name', { exact: true }).fill('New shop')
+  await page.getByLabel('Update existing transaction descriptions').check()
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  const saved = await snapshot(page)
+  const tx = JSON.parse(saved['money-honey-account-data']).transactions
+  expect(tx[0]).toEqual({ ...JSON.parse(legacy['money-honey-account-data']).transactions[0], name: 'New shop' })
+  expect(tx[1]).toEqual(JSON.parse(legacy['money-honey-account-data']).transactions[1])
+  expect(saved['money-honey-debts']).toBe(legacy['money-honey-debts'])
+  expect(await legacySnapshot(page)).toEqual(legacy)
+  await page.getByRole('button', { name: 'New shop', exact: true }).click()
+  await page.getByRole('button', { name: 'Delete Payee' }).click()
+  await page.getByRole('dialog').last().getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect((await snapshot(page))['money-honey-account-data']).toBe(saved['money-honey-account-data'])
+})
+
+test('a stale category editor cannot overwrite another tab’s committed changes', async ({ page, context }) => {
+  const legacy = await seed(page)
+  await page.goto('/e2e-storage/app.html')
+  await navigate(page, 'More')
+  await page.getByRole('button', { name: /^Settings/ }).click()
+  await page.getByRole('button', { name: /Categories & Payees/ }).click()
+  await page.getByRole('button', { name: 'Groceries', exact: true }).click()
+  await page.getByLabel('Category name', { exact: true }).fill('Old draft')
+  const other = await context.newPage()
+  await other.goto('/e2e-storage/app.html')
+  await navigate(other, 'More')
+  await other.getByRole('button', { name: /^Settings/ }).click()
+  await other.getByRole('button', { name: /Categories & Payees/ }).click()
+  await other.getByLabel('New category name').fill('New category')
+  await other.getByRole('button', { name: 'Add category' }).click()
+  await expect(other.getByRole('button', { name: 'New category', exact: true })).toBeVisible()
+  const saved = await snapshot(other)
+  await page.bringToFront()
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible()
+  expect(await snapshot(other)).toEqual(saved)
+  expect(await legacySnapshot(page)).toEqual(legacy)
+  await page.reload()
+  expect(await snapshot(page)).toEqual(saved)
+})
+
+test('a category editor rejects outdated settings even when opened after a same-session update', async ({ page }) => {
+  await seed(page)
+  await page.goto('/e2e-storage/app.html')
+  await navigate(page, 'More')
+  await page.getByRole('button', { name: /^Settings/ }).click()
+  await page.getByRole('button', { name: /Categories & Payees/ }).click()
+  await page.evaluate(async () => {
+    const { loadCategoryConfig, saveCategoryConfig } = await import('/src/categoryData.js')
+    await window.indexedSession.transaction(draft => {
+      const current = loadCategoryConfig(draft)
+      saveCategoryConfig({ ...current, customCategories: [...current.customCategories, { name: 'Concurrent', type: 'expense' }] }, draft)
+    })
+  })
+  const saved = await snapshot(page)
+  await page.getByRole('button', { name: 'Groceries', exact: true }).click()
+  await page.getByLabel('Category name', { exact: true }).fill('Old draft')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Financial data changed')
+  expect(await snapshot(page)).toEqual(saved)
+})
+
 test('initialization conflict offers separate recovery exports and never overwrites either copy', async ({ page }) => {
   const legacy = await seed(page)
   await page.goto('/e2e-storage/app.html')

@@ -70,8 +70,11 @@ Debt forms, installment plans, debt-bill synchronization, deletion, assignee
 management, and the payoff planner reached from Debt also use the test session.
 Linked pending debt transactions are removed on deletion only when their links
 and scheduled status can be verified; uncertain links require review. Cleared
-transactions remain. Unconverted Settings actions remain blocked in the
-test-only app. Do not enable the session for production users.
+transactions remain. In test mode, appearance size, Categories & Payees, and
+profile reset/delete use the session. Reset and delete retain their existing
+confirmation, backup, and deletion scope, including preserving payoff plans.
+Theme Settings actions remain blocked in the test-only app. Do not enable the
+session for production users.
 
 The app still uses localStorage, and its linked saves and backup restores are not
 IndexedDB-atomic. A legacy tab can write between a conflict check and an IndexedDB
@@ -80,10 +83,22 @@ for existing users until initialization, all writers and backup operations are
 integrated, legacy-tab conflicts are safely resolved, and browser failure and
 recovery behavior is verified. Persistent-storage requests and the recovery
 screen currently exist only in the isolated test-mode initialization path.
-An explicit session refresh primitive exists, but is not wired to automatic
-cross-tab updates: open editors must first gain safe revision-aware handling.
+The Home dashboard refreshes verified changes from other tabs when visible and
+not editing, using notifications and foreground checks. Other screens do not
+automatically refresh; their editors must first gain safe revision-aware
+handling. Stale revision checks reject conflicting writes.
 Offline reopening of the app shell is not guaranteed because the app has no
 service worker.
+
+Production cutover requires a coordinated application update that establishes
+that every potential legacy writer is quiescent and cannot restart, before
+copying and verifying the snapshot and allowing IndexedDB writes. Existing old
+tabs do not honor such a protocol, and localStorage markers, notifications, or
+locks cannot prove they are gone or prevent their writes. Until a verifiable
+writer boundary and recovery procedure exist, remain in localStorage production
+mode. If a legacy conflict is detected in test mode, stop writes and keep the
+original, current legacy, and staged copies available for separate export;
+never automatically merge or discard them.
 
 Run the isolated browser test with
 `npx playwright test --config playwright.storage.config.js` after installing

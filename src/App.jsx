@@ -33,6 +33,7 @@ import { calculateBudgetSnapshot, loadBudgetSettings, loadBudgets } from './budg
 import { getHistoricalCategories, getReportingTransactions, loadCategoryConfig } from './categoryData.js'
 import { calculateDailySpending } from './dailySpending.js'
 import { loadAppearanceSize, saveAppearanceSize } from './appearanceData.js'
+import { isUserEditing } from './appUpdate.js'
 import UpdateNotice from './UpdateNotice.jsx'
 import {
   FONT_STYLES,
@@ -84,6 +85,7 @@ function MainApp({ indexedSession = null }) {
   const [themeSettings, setThemeSettings] = useState(() => loadThemeSettings(readStorage))
   const [themePreview, setThemePreview] = useState(null)
   const [integrationNotice, setIntegrationNotice] = useState('')
+  const [syncError, setSyncError] = useState('')
   const activeTheme = themePreview ?? themeSettings
   const themeStyle = getThemeStyle(activeTheme.themeId)
   const isCustomTheme = activeTheme.themeId.startsWith('custom-')
@@ -102,6 +104,37 @@ function MainApp({ indexedSession = null }) {
   const themeColor = activeTheme.backgroundStyle?.type === 'gradient'
     ? activeTheme.backgroundStyle.color1 ?? activeTheme.colors.background
     : activeTheme.colors.background
+
+  useEffect(() => {
+    if (!indexedSession || activePage !== 'Home') return undefined
+    let active = true
+    let checking = false
+    const canApply = () => active && document.visibilityState !== 'hidden' && !isUserEditing(document)
+    async function check() {
+      if (!canApply() || checking) return
+      checking = true
+      try {
+        await indexedSession.refresh({ canApply })
+        if (active) setSyncError('')
+      } catch (error) {
+        if (active && error.message !== 'A financial update is in progress. Try refreshing again.') setSyncError(error.message)
+      } finally {
+        checking = false
+      }
+    }
+    const unsubscribe = indexedSession.subscribe(check)
+    window.addEventListener('focus', check)
+    document.addEventListener('visibilitychange', check)
+    const timer = window.setInterval(check, 2000)
+    check()
+    return () => {
+      active = false
+      unsubscribe()
+      window.removeEventListener('focus', check)
+      document.removeEventListener('visibilitychange', check)
+      window.clearInterval(timer)
+    }
+  }, [indexedSession, activePage])
   const themeStatusColor = themeStyle.statusBar ?? themeColor
   const isDarkTheme = previewTextColor(themeColor) === '#fffaf2'
   const transactions = accountData?.transactions ?? []
@@ -200,13 +233,22 @@ function MainApp({ indexedSession = null }) {
   }, [readStorage])
 
   useEffect(() => {
+    if (!indexedSession) return undefined
+    const refreshAppearance = () => setAppearanceSize(loadAppearanceSize(readStorage))
+    window.addEventListener('money-honey-appearance-updated', refreshAppearance)
+    return () => window.removeEventListener('money-honey-appearance-updated', refreshAppearance)
+  }, [indexedSession, readStorage])
+
+  useEffect(() => {
     const refreshBudgets = () => setBudgetRevision(value => value + 1)
     const refreshBudgetSettings = () => setBudgetSettings(loadBudgetSettings(readStorage))
     window.addEventListener('money-honey-budgets-updated', refreshBudgets)
+    window.addEventListener('money-honey-categories-updated', refreshBudgets)
     window.addEventListener('money-honey-budget-settings-updated', refreshBudgetSettings)
     window.addEventListener('storage', refreshBudgetSettings)
     return () => {
       window.removeEventListener('money-honey-budgets-updated', refreshBudgets)
+      window.removeEventListener('money-honey-categories-updated', refreshBudgets)
       window.removeEventListener('money-honey-budget-settings-updated', refreshBudgetSettings)
       window.removeEventListener('storage', refreshBudgetSettings)
     }
@@ -248,6 +290,18 @@ function MainApp({ indexedSession = null }) {
   function updateSettingsTransactions(nextTransactions) {
     setAccountData(current => ({ ...current, transactions: nextTransactions }))
     saveAccountData(accountData.accounts, nextTransactions)
+  }
+
+  async function changeAppearanceSize(size) {
+    try {
+      const saved = indexedSession
+        ? await indexedSession.transaction(draft => saveAppearanceSize(size, draft))
+        : saveAppearanceSize(size)
+      setAppearanceSize(saved)
+      setIntegrationNotice('')
+    } catch (error) {
+      setIntegrationNotice(error.message)
+    }
   }
 
   const settingsMenuItems = [
@@ -330,6 +384,7 @@ function MainApp({ indexedSession = null }) {
     }}
     >
       <PendingOperationNotice />
+      {indexedSession && syncError && <p role="alert">Financial data could not be refreshed: {syncError}</p>}
 {activePage === 'Home' ? (
       <main style={{ maxWidth: 460, margin: 'auto' }}>
         <ResponsiveText style={{
@@ -709,13 +764,14 @@ function MainApp({ indexedSession = null }) {
 ) : activePage === 'Debt' ? (
   <Debt indexedSession={indexedSession} initialSelectedDebtId={debtReviewId} onReviewConsumed={() => setDebtReviewId(null)} />
 ) : activePage === 'Settings' ? (
-  indexedSession && !['menu', 'backup', 'debt-audit'].includes(settingsView) ? (
+  indexedSession && !['menu', 'backup', 'debt-audit', 'reset', 'delete', 'categories'].includes(settingsView) ? (
     <main>
       <p role="alert">This settings action is not available in the IndexedDB integration test.</p>
       <button type="button" onClick={() => setSettingsView('menu')}>Back</button>
     </main>
   ) : settingsView === 'categories' ? (
     <Settings
+      indexedSession={indexedSession}
       transactions={transactions}
       onTransactionsChange={updateSettingsTransactions}
       onBack={() => {
@@ -779,6 +835,7 @@ function MainApp({ indexedSession = null }) {
     <DeleteConfirmation
       key={settingsView}
       kind={settingsView}
+      indexedSession={indexedSession}
       onBack={() => setSettingsView('menu')}
     />
   ) : settingsView !== 'menu' ? (
@@ -839,9 +896,8 @@ function MainApp({ indexedSession = null }) {
             <button
               key={value}
               type="button"
-              disabled={Boolean(indexedSession)}
               aria-pressed={appearanceSize === value}
-              onClick={() => setAppearanceSize(saveAppearanceSize(value))}
+              onClick={() => changeAppearanceSize(value)}
               style={{
                 minHeight: 44,
                 padding: '9px 8px',
@@ -865,7 +921,7 @@ function MainApp({ indexedSession = null }) {
             key={item.key}
             type="button"
             onClick={() => {
-              if (indexedSession && !['backup', 'debt-audit'].includes(item.key)) {
+              if (indexedSession && !['backup', 'debt-audit', 'reset', 'delete', 'categories'].includes(item.key)) {
                 setIntegrationNotice('This settings action is not available in the IndexedDB integration test.')
                 return
               }
