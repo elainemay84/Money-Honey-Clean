@@ -1068,6 +1068,19 @@ export function getPostponableDebtPayments(debt, transactions = []) {
   })
 }
 
+export function getDebtPostponementLockedDates(debt, transactions = []) {
+  const rows = getDebtScheduleRowsForPostponement(debt)
+  const availableDates = new Set(getPostponableDebtPayments(debt, transactions).map(row => row.scheduledDate))
+  return new Map(rows.filter(row => !availableDates.has(row.scheduledDate)).map(row => {
+    const payments = getInstallmentPaymentRecords(debt, row)
+    const linked = getInstallmentTransactions(debt, row, payments, transactions)
+    const settledDate = linked.find(transaction => transaction.cleared)?.date
+      ?? payments.find(payment => payment.status !== 'scheduled')?.date
+      ?? row.dueDate
+    return [row.scheduledDate, settledDate]
+  }))
+}
+
 export function getRemainingDebtInstallments(debt, transactions = []) {
   const schedule = debt?.paymentSchedule
   if (!schedule || schedule.kind === 'payment-plan' || !Number.isInteger(schedule.totalInstallments)) return null
@@ -1094,51 +1107,55 @@ export function getRemainingDebtInstallments(debt, transactions = []) {
   return Math.max(0, schedule.totalInstallments - completedBaseline - confirmedInstallments.size)
 }
 
-export function getDebtPaymentScheduleConflicts(debt, changes, bills, transactions, debts = []) {
-  const dates = new Set(changes.map(change => change.dueDate))
-  const ownPaymentIds = new Set((debt.paymentHistory ?? [])
-    .filter(payment => !payment.reversedAt)
-    .map(payment => payment.id).filter(id => id != null))
-  const ownBill = bills.find(bill => bill.id === debt.billId || bill.debtId === debt.id)
-  const ownOccurrenceIds = new Set(changes.map(change =>
-    ownBill ? `bill:${ownBill.id}:${change.scheduledDate}` : null
-  ).filter(Boolean))
-  const otherBills = bills.filter(bill => bill.id !== ownBill?.id && bill.debtId !== debt.id)
+export function getDebtPaymentScheduleConflicts(debt, changes, bills, transactions) {
   const conflicts = []
-  const billOccurrences = new Map()
-
-  for (const date of dates) {
-    const occurrences = getBillOccurrencesInRange(otherBills, date, date, transactions)
-    for (const occurrence of occurrences) {
-      billOccurrences.set(occurrence.occurrenceId, occurrence)
-      conflicts.push({
-        date,
-        kind: 'bill',
-        name: occurrence.name,
-        amount: Math.abs(occurrence.amount),
-        occurrenceId: occurrence.occurrenceId
-      })
-    }
+  const linkedBills = bills.filter(bill =>
+    bill.debtId === debt.id || (debt.billId != null && bill.id === debt.billId)
+  )
+  if (linkedBills.length > 1) {
+    conflicts.push({
+      kind: 'duplicate-bill',
+      count: linkedBills.length,
+      names: linkedBills.map(bill => bill.name)
+    })
   }
 
-  for (const transaction of transactions) {
-    if (!dates.has(transaction.date)
-      || transaction.linkedDebtId === debt.id
-      || ownPaymentIds.has(transaction.linkedDebtPaymentId)) continue
-    const occurrenceId = transaction.linkedBillOccurrenceId
-      ?? (transaction.linkedOccurrenceType === 'bill' ? transaction.linkedOccurrenceId : null)
-    if (occurrenceId && ownOccurrenceIds.has(occurrenceId)) continue
-    if (occurrenceId && billOccurrences.has(occurrenceId)) continue
-    const linkedDebt = debts.find(item => item.id === transaction.linkedDebtId)
-    if (!occurrenceId && transaction.linkedDebtId == null && transaction.linkedDebtPaymentId == null) continue
-    conflicts.push({
-      date: transaction.date,
-      kind: 'transaction',
-      name: transaction.name,
-      amount: Math.abs(transaction.amount ?? 0),
-      debtName: linkedDebt?.name ?? '',
-      occurrenceId
-    })
+  for (const change of changes) {
+    const payments = (debt.paymentHistory ?? []).filter(payment =>
+      !payment.reversedAt && (
+        (change.installmentNumber != null && payment.installmentNumber === change.installmentNumber)
+        || payment.scheduledDueDate === change.scheduledDate
+      )
+    )
+    const paymentIds = new Set(payments.map(payment => payment.id).filter(id => id != null))
+    const paymentTransactionIds = new Set(payments.map(payment => payment.transactionId).filter(id => id != null))
+    const occurrenceIds = new Set(linkedBills.map(bill => `bill:${bill.id}:${change.scheduledDate}`))
+    const linkedTransactions = new Set(transactions.filter(transaction =>
+      paymentTransactionIds.has(transaction.id)
+      || (transaction.linkedDebtId === debt.id && paymentIds.has(transaction.linkedDebtPaymentId))
+      || occurrenceIds.has(transaction.linkedBillOccurrenceId)
+      || occurrenceIds.has(transaction.linkedOccurrenceId)
+    ).map(transaction => transaction.id))
+    const installment = change.installmentNumber == null ? 'this installment' : `Payment ${change.installmentNumber}`
+
+    if (payments.length > 1) {
+      conflicts.push({
+        kind: 'duplicate-payment',
+        date: change.dueDate,
+        installment,
+        count: payments.length
+      })
+    }
+    if (linkedTransactions.size > 1) {
+      conflicts.push({
+        kind: 'duplicate-transaction',
+        date: change.dueDate,
+        installment,
+        count: linkedTransactions.size,
+        names: transactions.filter(transaction => linkedTransactions.has(transaction.id))
+          .map(transaction => transaction.name).filter(Boolean)
+      })
+    }
   }
   return conflicts
 }
@@ -1177,15 +1194,7 @@ export function postponeDebtPayment(
       dueDate: debt.paymentSchedule.dateAdjustments?.find(item => item.scheduledDate === row.scheduledDate)?.dueDate ?? row.dueDate
     })).sort((a, b) => a.installmentNumber - b.installmentNumber)
     : getDebtScheduledPayments(debt)
-  const availableDates = new Set(availableRows.map(row => row.scheduledDate))
-  const lockedDates = new Map(allRows.filter(row => !availableDates.has(row.scheduledDate)).map(row => {
-    const payments = getInstallmentPaymentRecords(debt, row)
-    const linked = getInstallmentTransactions(debt, row, payments, transactions)
-    const settledDate = linked.find(transaction => transaction.cleared)?.date
-      ?? payments.find(payment => payment.status !== 'scheduled')?.date
-      ?? row.dueDate
-    return [row.scheduledDate, settledDate]
-  }))
+  const lockedDates = getDebtPostponementLockedDates(debt, transactions)
   const selectedIndex = allRows.findIndex(row => row.scheduledDate === scheduledDate)
   const selectedPayments = getInstallmentPaymentRecords(debt, allRows[selectedIndex])
   const selectedTransactions = getInstallmentTransactions(debt, allRows[selectedIndex], selectedPayments, transactions)

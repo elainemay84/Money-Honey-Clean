@@ -3947,6 +3947,48 @@ test('Edit Debt postpones a saved installment only after confirmation and previe
   ])
 })
 
+test('Edit Debt previews every custom-plan change and ignores unrelated Bills on those dates', async () => {
+  seedData()
+  const paymentSchedule = createPaymentPlan([
+    { dueDate: '2026-12-21', amount: 79.50 },
+    { dueDate: '2027-01-06', amount: 79.50 },
+    { dueDate: '2027-01-22', amount: 79.49 }
+  ])
+  saveDebts([{
+    id: 47, name: 'PayPal - Dyson', type: 'Other', startingBalance: 402.77, currentBalance: 238.49,
+    minimumPayment: 79.50, interestRate: 0, paymentHistory: [], paymentSchedule
+  }])
+  synchronizeDebtBills()
+  const savedBills = JSON.parse(localStorage.getItem('money-honey-bills'))
+  saveBillData({
+    ...savedBills,
+    bills: [...savedBills.bills, {
+      id: 99, name: 'Afterpay', amount: 97.50, dueDate: '2027-01-14',
+      frequency: 'one-time', paymentHistory: []
+    }]
+  })
+
+  const container = await render(Debt)
+  await click(container.querySelector('[aria-label="Debt row: PayPal - Dyson"]'))
+  await click(button(container.querySelector('[aria-label="PayPal - Dyson debt details"]'), 'Edit Debt'))
+  const form = container.querySelector('[aria-label="Edit debt form"] form')
+  const section = [...form.querySelectorAll('details')].find(item =>
+    item.querySelector('summary')?.textContent === 'Postpone Payment'
+  )
+  const preview = section.querySelector('[aria-label="Postponement preview"]')
+
+  assert.equal(section.querySelector('[aria-label="Generated schedule frequency"]'), null)
+  await changeValue(section.querySelector('[aria-label="New Payment Date"]'), '2027-01-14')
+  assert.match(preview.textContent, /Payment 1 · Dec 21, 2026 → Jan 14, 2027 · \$79\.50/)
+  assert.match(preview.textContent, /Payment 2 · Jan 6, 2027 → Jan 30, 2027 · \$79\.50/)
+  assert.match(preview.textContent, /Payment 3 · Jan 22, 2027 → Feb 15, 2027 · \$79\.49/)
+  assert.equal(section.querySelector('[role="status"]'), null)
+
+  await click(section.querySelector('[aria-label="Move Following Payments"]'))
+  assert.match(preview.textContent, /Payment 1 · Dec 21, 2026 → Jan 14, 2027 · \$79\.50/)
+  assert.doesNotMatch(preview.textContent, /Payment 2|Payment 3/)
+})
+
 test('Edit Debt saves a manually entered remaining count and previews only that many recurring payments', async () => {
   seedData()
   const firstDate = shiftDate(localDate(), 5)

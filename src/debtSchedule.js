@@ -338,7 +338,6 @@ export function previewDebtPaymentPostponement(
   }
   const rows = schedule.kind === 'payment-plan'
     ? schedule.installments
-      .filter(row => !row.paid)
       .map(row => ({
         ...row,
         dueDate: scheduleDateAdjustment(schedule, row, schedule.installments.indexOf(row))?.dueDate ?? row.dueDate
@@ -350,7 +349,10 @@ export function previewDebtPaymentPostponement(
   const lockedDates = lockedScheduledDates instanceof Map
     ? lockedScheduledDates
     : new Map(lockedScheduledDates.map(date => [date, date]))
-  const locked = new Set(lockedDates.keys())
+  const locked = new Set([
+    ...lockedDates.keys(),
+    ...(schedule.kind === 'payment-plan' ? rows.filter(row => row.paid).map(row => row.scheduledDate) : [])
+  ])
   if (locked.has(selectedScheduledDate)) throw new Error('Cleared or completed payments cannot be postponed.')
 
   const updated = rows.map(row => ({ ...row }))
@@ -358,26 +360,18 @@ export function previewDebtPaymentPostponement(
   updated[selectedIndex].dueDate = newDueDate
 
   if (moveFollowing && schedule.kind === 'payment-plan') {
+    const lockedFollowing = updated.slice(selectedIndex + 1).find(row => locked.has(row.scheduledDate))
+    if (lockedFollowing) {
+      const installment = lockedFollowing.installmentNumber == null
+        ? 'A completed installment'
+        : `Payment ${lockedFollowing.installmentNumber}`
+      throw new Error(`${installment} cannot be moved while preserving the saved installment intervals.`)
+    }
     const oldTarget = new Date(`${oldDate}T00:00:00Z`)
     const target = new Date(`${newDueDate}T00:00:00Z`)
     const offset = Math.round((target.getTime() - oldTarget.getTime()) / 86400000)
-    let cursor = newDueDate
-    let previousOriginalDate = oldDate
     for (let index = selectedIndex + 1; index < updated.length; index += 1) {
-      const originalDate = rows[index].dueDate
-      if (locked.has(updated[index].scheduledDate)) {
-        cursor = lockedDates.get(updated[index].scheduledDate) ?? originalDate
-      } else {
-        let nextDate = addDateOffset(originalDate, offset)
-        if (nextDate <= cursor) {
-          const gap = Math.round((new Date(`${originalDate}T00:00:00Z`).getTime()
-            - new Date(`${previousOriginalDate}T00:00:00Z`).getTime()) / 86400000)
-          if (gap > 0) nextDate = addDateOffset(cursor, gap)
-        }
-        updated[index].dueDate = nextDate
-        cursor = nextDate
-      }
-      previousOriginalDate = originalDate
+      updated[index].dueDate = addDateOffset(rows[index].dueDate, offset)
     }
   } else if (moveFollowing) {
     let cursor = newDueDate
@@ -399,6 +393,7 @@ export function previewDebtPaymentPostponement(
       scheduledDate: row.scheduledDate,
       oldDate: rows[index].dueDate,
       dueDate: row.dueDate,
+      amount: row.amount,
       ...(row.installmentNumber == null ? {} : { installmentNumber: row.installmentNumber }),
       ...(schedule.kind === 'payment-plan' ? {} : { scheduleIndex: index })
     }]
