@@ -87,6 +87,51 @@ test('custom plans preserve individual amounts and their saved intervals when fo
   ])
 })
 
+test('postponing the first custom-plan installment shifts every unpaid row by the same offset and preserves amounts', () => {
+  const debt = {
+    ...recurrence('biweekly', '2026-12-21'),
+    currentBalance: 238.49,
+    paymentSchedule: createPaymentPlan([
+      { dueDate: '2026-12-21', amount: 79.50 },
+      { dueDate: '2027-01-06', amount: 79.50 },
+      { dueDate: '2027-01-22', amount: 79.49 }
+    ])
+  }
+  const preview = previewDebtPaymentPostponement(debt, '2026-12-21', '2027-01-14', true)
+  assert.deepEqual(preview.rows.map(row => [row.dueDate, row.amount]), [
+    ['2027-01-14', 79.50],
+    ['2027-01-30', 79.50],
+    ['2027-02-15', 79.49]
+  ])
+  assert.deepEqual(preview.changes.map(change => [change.oldDate, change.dueDate, change.amount]), [
+    ['2026-12-21', '2027-01-14', 79.50],
+    ['2027-01-06', '2027-01-30', 79.50],
+    ['2027-01-22', '2027-02-15', 79.49]
+  ])
+
+  const selectedOnly = previewDebtPaymentPostponement(debt, '2026-12-21', '2027-01-14', false)
+  assert.deepEqual(selectedOnly.changes.map(change => [change.oldDate, change.dueDate, change.amount]), [
+    ['2026-12-21', '2027-01-14', 79.50]
+  ])
+  assert.deepEqual(selectedOnly.rows.map(row => row.dueDate), [
+    '2027-01-14', '2027-01-06', '2027-01-22'
+  ])
+})
+
+test('moving following custom-plan installments is blocked when it would move a completed payment', () => {
+  const debt = {
+    ...recurrence('biweekly', '2026-12-21'),
+    paymentSchedule: createPaymentPlan([
+      { dueDate: '2026-12-21', amount: 25 },
+      { dueDate: '2027-01-06', amount: 25, paid: true },
+      { dueDate: '2027-01-22', amount: 25 }
+    ])
+  }
+  assert.throws(() => previewDebtPaymentPostponement(
+    debt, '2026-12-21', '2027-01-14', true, new Map([['2027-01-06', '2027-01-06']])
+  ), /Payment 2 cannot be moved while preserving the saved installment intervals/)
+})
+
 test('one saved remaining installment previews exactly one payment and preserves its balance', () => {
   const store = storage()
   const formSchedule = {
@@ -290,7 +335,7 @@ test('cleared payments remain unchanged and cannot be postponed', () => {
   assert.deepEqual(loadSavedAccountData(store), beforeAccounts)
 })
 
-test('shifting later payments preserves a cleared installment and its linked transaction', () => {
+test('shifting following custom-plan payments is blocked when a cleared installment interrupts the saved intervals', () => {
   const store = planStore([
     { dueDate: '2027-01-01', amount: 25 },
     { dueDate: '2027-01-15', amount: 30 },
@@ -303,14 +348,14 @@ test('shifting later payments preserves a cleared installment and its linked tra
   saveAccountData(accountData.accounts, accountData.transactions, store)
   setDebtPaymentLinkForTransaction(12, 1, { installmentNumber: 2 }, store)
   setOccurrenceTransactionCleared(12, true, store)
+  const beforeDebt = loadDebts(store)
+  const beforeAccounts = loadSavedAccountData(store)
   const clearedBefore = loadSavedAccountData(store).transactions.find(transaction => transaction.id === 12)
-  postponeDebtPayment(1, '2027-01-01', '2027-01-14', true, store)
-  const transactions = loadSavedAccountData(store).transactions
-  assert.deepEqual(transactions.find(transaction => transaction.id === 12), clearedBefore)
-  assert.equal(transactions.find(transaction => transaction.id === 11).date, '2027-01-14')
-  assert.deepEqual(getDebtScheduledPayments(loadDebts(store)[0]).map(row => row.dueDate), [
-    '2027-01-14', '2027-01-15', '2027-02-14'
-  ])
+  assert.throws(() => postponeDebtPayment(1, '2027-01-01', '2027-01-14', true, store),
+    /Payment 2 cannot be moved while preserving the saved installment intervals/)
+  assert.deepEqual(loadDebts(store), beforeDebt)
+  assert.deepEqual(loadSavedAccountData(store), beforeAccounts)
+  assert.deepEqual(loadSavedAccountData(store).transactions.find(transaction => transaction.id === 12), clearedBefore)
 })
 
 test('a postponed installment cannot be moved ahead of a completed payment', () => {
@@ -362,9 +407,9 @@ test('frequency edits retain confirmed date adjustments and backup import preser
   assert.equal(getDebtScheduledPayments(loadDebts(restored)[0])[1].dueDate, '2027-01-14')
 })
 
-test('conflict checks exclude the debt payment own bill and transaction but report genuine linked conflicts', () => {
+test('conflict checks ignore unrelated same-date bills and transactions but report duplicate linked records', () => {
   const debt = { ...recurrence('monthly', '2027-01-01'), billId: 7 }
-  const changes = [{ scheduledDate: '2027-01-01', dueDate: '2027-01-14' }]
+  const changes = [{ scheduledDate: '2027-01-01', dueDate: '2027-01-14', installmentNumber: 1 }]
   const bills = [
     { id: 7, debtId: 1, name: 'Debt payment', amount: 25, dueDate: '2027-01-14', frequency: 'monthly', paymentHistory: [] },
     { id: 8, name: 'Utilities', amount: 70, dueDate: '2027-01-14', frequency: 'monthly', paymentHistory: [] }
@@ -374,11 +419,30 @@ test('conflict checks exclude the debt payment own bill and transaction but repo
     { id: 12, date: '2027-01-14', name: 'Other debt', amount: -20, linkedDebtId: 2, linkedDebtPaymentId: 'payment-2' },
     { id: 13, date: '2027-01-14', name: 'Unrelated purchase', amount: -10 }
   ]
-  const conflicts = getDebtPaymentScheduleConflicts(debt, changes, bills, transactions, [
-    { id: 2, name: 'Other debt' }
+  assert.deepEqual(getDebtPaymentScheduleConflicts(debt, changes, bills, transactions), [])
+
+  const linkedDebt = {
+    ...debt,
+    paymentHistory: [{
+      id: 'payment-1', installmentNumber: 1, scheduledDueDate: '2027-01-01', transactionId: 11
+    }]
+  }
+  const duplicateTransactions = [
+    ...transactions,
+    { id: 14, date: '2027-01-01', name: 'Duplicate debt payment', amount: -25,
+      linkedDebtId: 1, linkedDebtPaymentId: 'payment-1' }
+  ]
+  assert.deepEqual(getDebtPaymentScheduleConflicts(
+    linkedDebt, changes, bills, duplicateTransactions
+  ).map(conflict => [conflict.kind, conflict.count]), [
+    ['duplicate-transaction', 2]
   ])
-  assert.deepEqual(conflicts.map(conflict => [conflict.kind, conflict.name]), [
-    ['bill', 'Utilities'],
-    ['transaction', 'Other debt']
+  assert.deepEqual(getDebtPaymentScheduleConflicts(
+    linkedDebt,
+    changes,
+    [...bills, { ...bills[0], id: 9 }],
+    transactions
+  ).map(conflict => [conflict.kind, conflict.count]), [
+    ['duplicate-bill', 2]
   ])
 })

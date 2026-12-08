@@ -10,7 +10,7 @@ import { defaultSchedule, generatePaymentPlan, getDebtInstallmentProgress, getDe
 import { parseFinancialAmount } from './financialAmounts.js'
 import { resolveScannedMonthlyDates, resolveScannedPaymentYear } from './statementData.js'
 import { loadSavedAccountData } from './accountStorage.js'
-import { BILL_STORAGE_KEY, getBillOccurrencesInRange, getTodayDate, loadBillData } from './billData.js'
+import { BILL_STORAGE_KEY, getTodayDate, loadBillData } from './billData.js'
 import { withFinancialTransaction } from './financialTransaction.js'
 import {
   applyPrincipalOnlyToReviewPayments,
@@ -31,6 +31,7 @@ import {
   getDebtRemainingPercent,
   getDebtTypes,
   getDebtPaymentScheduleConflicts,
+  getDebtPostponementLockedDates,
   getDebtPostponementBlockReason,
   getRemainingDebtInstallments,
   getPostponableDebtPayments,
@@ -102,8 +103,6 @@ const overlay = {
   background: '#33231266'
 }
 const detailGrid = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '9px 14px' }
-const POSTPONEMENT_PREVIEW_LIMIT = 8
-
 function blankDebt() {
   return {
     name: '',
@@ -273,15 +272,19 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
   let postponePreviewError = ''
   if (editingDebt && postponeSelectedRow && postponeDate) {
     try {
-      postponePreview = previewDebtPaymentPostponement(editingDebt, postponeScheduledDate, postponeDate, postponeFollowing)
+      postponePreview = previewDebtPaymentPostponement(
+        editingDebt,
+        postponeScheduledDate,
+        postponeDate,
+        postponeFollowing,
+        getDebtPostponementLockedDates(editingDebt, accountData?.transactions ?? [])
+      )
     } catch (error) {
       postponePreviewError = error.message
     }
   }
   const postponeScheduleChanged = Boolean(editingDebt)
     && JSON.stringify(formValues.paymentSchedule) !== JSON.stringify(editingDebt.paymentSchedule)
-  const visiblePostponeChanges = postponePreview?.changes.slice(0, POSTPONEMENT_PREVIEW_LIMIT) ?? []
-  const additionalPostponeChanges = (postponePreview?.changes.length ?? 0) - visiblePostponeChanges.length
   const postponeConflictMessages = (postponePreview?.conflicts ?? []).map(date => {
     const conflictingRows = postponePreview.rows.filter(row => row.dueDate === date)
     const labels = conflictingRows.map((row, index) =>
@@ -290,31 +293,23 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
     return `${labels.join(' and ')} overlap on ${displayDate(date)}.`
   })
   if (editingDebt && postponePreview?.changes.length) {
-    const externalConflicts = getDebtPaymentScheduleConflicts(
+    const linkedRecordConflicts = getDebtPaymentScheduleConflicts(
       editingDebt,
       postponePreview.changes,
       bills,
-      accountData?.transactions ?? [],
-      debts
+      accountData?.transactions ?? []
     )
-    const conflictingBills = bills.filter(bill =>
-      bill.id !== editingDebt.billId && bill.debtId !== editingDebt.id
-    )
-    postponeConflictMessages.push(...externalConflicts.map(conflict => {
-      if (conflict.kind !== 'bill') {
-        return `Linked ${conflict.debtName ? `${conflict.debtName} ` : ''}transaction "${conflict.name}" (${money(conflict.amount)}) is dated ${displayDate(conflict.date)}.`
+    postponeConflictMessages.push(...linkedRecordConflicts.map(conflict => {
+      if (conflict.kind === 'duplicate-bill') {
+        return `Duplicate Bills schedules linked to this debt: ${conflict.names.map(name => `"${name}"`).join(', ')}.`
       }
-      const occurrence = getBillOccurrencesInRange(
-        conflictingBills,
-        conflict.date,
-        conflict.date,
-        accountData?.transactions ?? []
-      ).find(item => item.occurrenceId === conflict.occurrenceId)
-      return `Bills occurrence "${occurrence?.name ?? conflict.name}" (${money(Math.abs(occurrence?.amount ?? conflict.amount))}) is due ${displayDate(conflict.date)}.`
+      if (conflict.kind === 'duplicate-payment') {
+        return `${conflict.count} saved payment records refer to ${conflict.installment}.`
+      }
+      const names = conflict.names.length ? ` (${conflict.names.map(name => `"${name}"`).join(', ')})` : ''
+      return `${conflict.installment} has ${conflict.count} linked transactions${names}.`
     }))
   }
-  const visiblePostponeConflicts = postponeConflictMessages.slice(0, POSTPONEMENT_PREVIEW_LIMIT)
-  const additionalPostponeConflicts = postponeConflictMessages.length - visiblePostponeConflicts.length
 
   async function runFinancialOperation(operation) {
     if (saving.current) throw new Error('A financial update is already in progress.')
@@ -566,16 +561,13 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
       setPostponeMessage('Choose a different payment date to postpone this installment.')
       return
     }
-    const changeSummary = visiblePostponeChanges.map(change =>
-      `${displayDate(change.oldDate)} → ${displayDate(change.dueDate)}`
+    const changeSummary = postponePreview.changes.map((change, index) =>
+      `${change.installmentNumber != null ? `Payment ${change.installmentNumber}` : `Payment ${index + 1}`}: ${displayDate(change.oldDate)} → ${displayDate(change.dueDate)} · ${money(change.amount)}`
     ).join('\n')
-    const moreSummary = additionalPostponeChanges > 0
-      ? `\nPlus ${additionalPostponeChanges} more scheduled payments.`
-      : ''
     const conflictWarning = postponeConflictMessages.length
-      ? `\n\nConflicts to review:\n${visiblePostponeConflicts.join('\n')}${additionalPostponeConflicts ? `\nPlus ${additionalPostponeConflicts} more conflicts.` : ''}`
+      ? `\n\nConflicts to review:\n${postponeConflictMessages.join('\n')}`
       : ''
-    if (!window.confirm(`Confirm postponement?\n\n${changeSummary}${moreSummary}${conflictWarning}\n\nAmounts and payment history will not change.`)) return
+    if (!window.confirm(`Confirm postponement?\n\n${changeSummary}${conflictWarning}\n\nAmounts and payment history will not change.`)) return
     try {
       const result = await runFinancialOperation(draft => postponeDebtPayment(
         editingDebt.id,
@@ -1424,22 +1416,22 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
                         onChange={event => { setPostponeFollowing(event.target.checked); setPostponeMessage('') }} />
                       Move Following Payments
                     </label>
-                    <div style={{ display: 'grid', gap: 4, padding: 8, borderRadius: 10, background: '#FFF2DE', fontSize: 11 }}>
+                    <div aria-label="Postponement preview" style={{ display: 'grid', gap: 4, padding: 8, borderRadius: 10, background: '#FFF2DE', fontSize: 11 }}>
                       <strong>Preview Changes</strong>
                       {postponePreview?.changes.length
                         ? <>
-                          {visiblePostponeChanges.map(change => (
-                          <div key={change.scheduledDate}>{displayDate(change.oldDate)} → {displayDate(change.dueDate)}</div>
+                          {postponePreview.changes.map((change, index) => (
+                          <div key={change.scheduledDate}>
+                            {change.installmentNumber != null ? `Payment ${change.installmentNumber}` : `Payment ${index + 1}`} · {displayDate(change.oldDate)} → {displayDate(change.dueDate)} · {money(change.amount)}
+                          </div>
                           ))}
-                          {additionalPostponeChanges > 0 && <span>Plus {additionalPostponeChanges} more scheduled payments.</span>}
                         </>
                         : <span>{postponePreviewError || 'Choose a new date to preview the schedule.'}</span>}
                     </div>
                     {postponePreviewError && <p role="alert" style={{ margin: 0, color: '#9B463E', fontSize: 11 }}>{postponePreviewError}</p>}
                     {postponeConflictMessages.length > 0 && <div role="status" style={{ display: 'grid', gap: 3, margin: 0, color: '#9B463E', fontSize: 11 }}>
                       <strong>Conflicts to review; payments will remain separate:</strong>
-                      {visiblePostponeConflicts.map((message, index) => <span key={`${index}-${message}`}>{message}</span>)}
-                      {additionalPostponeConflicts > 0 && <span>Plus {additionalPostponeConflicts} more conflicts.</span>}
+                      {postponeConflictMessages.map((message, index) => <span key={`${index}-${message}`}>{message}</span>)}
                     </div>}
                     {postponeScheduleChanged && <p style={{ margin: 0, fontSize: 11 }}>
                       Save Payment Setup changes before postponing so the saved frequency is used.
