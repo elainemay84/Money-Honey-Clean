@@ -552,7 +552,18 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
   }
 
   async function confirmPostponement() {
-    if (!editingDebt || !postponeSelectedRow || !postponePreview) return
+    if (!editingDebt) {
+      setPostponeMessage('Unable to postpone payment: reopen the debt and try again.')
+      return
+    }
+    if (!postponeSelectedRow) {
+      setPostponeMessage('Unable to postpone payment: select an unpaid installment from the saved schedule.')
+      return
+    }
+    if (!postponePreview) {
+      setPostponeMessage(postponePreviewError || 'Unable to postpone payment: the updated schedule could not be calculated.')
+      return
+    }
     if (postponeScheduleChanged) {
       setPostponeMessage('Save your Payment Setup changes before postponing a payment.')
       return
@@ -582,7 +593,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
       setDebts(loadDebts(readStorage))
       setPostponeMessage('Payment date updated. Linked bills and uncleared transactions were synchronized.')
     } catch (error) {
-      setPostponeMessage(error.message)
+      setPostponeMessage(`Unable to postpone payment: ${error.message}`)
     }
   }
 
@@ -1436,7 +1447,8 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
                     {postponeScheduleChanged && <p style={{ margin: 0, fontSize: 11 }}>
                       Save Payment Setup changes before postponing so the saved frequency is used.
                     </p>}
-                    {postponeMessage && <p role="status" style={{ margin: 0, fontSize: 11 }}>{postponeMessage}</p>}
+                    {postponeMessage && <p role={postponeMessage.startsWith('Unable to postpone') ? 'alert' : 'status'}
+                      style={{ margin: 0, fontSize: 11 }}>{postponeMessage}</p>}
                     <button type="button" className="theme-secondary-action"
                       disabled={!postponePreview?.changes.length || postponeScheduleChanged}
                       onClick={confirmPostponement}
@@ -1450,6 +1462,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
                 </div>
               </details>}
               {isPlanForm && <>
+                {(!editingDebt || !preservePlanRows) && <>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
                   <label style={formLabel}>Number of payments
                     <input aria-label="Number of payments" type="number" min="1" max="600" value={planTerms.count} style={inputStyle}
@@ -1492,6 +1505,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
                     {PAYMENT_FREQUENCY_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </label>
+                </>}
                 <PaymentPlanFields rows={formSchedule?.installments ?? []} onChange={changeNewPlanRows}
                   paymentHistory={formValues.paymentHistory} hasBillHistory={Boolean(editingDebtBill?.paymentHistory?.length)}
                   fieldStyle={inputStyle} labelStyle={formLabel} balance={formBalance} allowGenerate={false}

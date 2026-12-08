@@ -1011,7 +1011,9 @@ function getDebtScheduleRowsForPostponement(debt) {
       dueDate: schedule.dateAdjustments?.find(item =>
         item.installmentNumber === row.installmentNumber || item.scheduledDate === row.scheduledDate
       )?.dueDate ?? row.dueDate
-    }))
+    })).sort((a, b) => a.dueDate.localeCompare(b.dueDate)
+      || a.scheduledDate.localeCompare(b.scheduledDate)
+      || a.installmentNumber - b.installmentNumber)
   }
   if (schedule.totalInstallments == null) return []
   return getDebtScheduledPayments(debt)
@@ -1191,8 +1193,13 @@ export function postponeDebtPayment(
   const allRows = debt.paymentSchedule.kind === 'payment-plan'
     ? debt.paymentSchedule.installments.map(row => ({
       ...row,
-      dueDate: debt.paymentSchedule.dateAdjustments?.find(item => item.scheduledDate === row.scheduledDate)?.dueDate ?? row.dueDate
-    })).sort((a, b) => a.installmentNumber - b.installmentNumber)
+      dueDate: debt.paymentSchedule.dateAdjustments?.find(item =>
+        (item.installmentNumber != null && item.installmentNumber === row.installmentNumber)
+        || item.scheduledDate === row.scheduledDate
+      )?.dueDate ?? row.dueDate
+    })).sort((a, b) => a.dueDate.localeCompare(b.dueDate)
+      || a.scheduledDate.localeCompare(b.scheduledDate)
+      || a.installmentNumber - b.installmentNumber)
     : getDebtScheduledPayments(debt)
   const lockedDates = getDebtPostponementLockedDates(debt, transactions)
   const selectedIndex = allRows.findIndex(row => row.scheduledDate === scheduledDate)
