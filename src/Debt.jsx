@@ -6,11 +6,11 @@ import DebtScheduleFields from './DebtScheduleFields'
 import PaymentPlanFields from './PaymentPlanFields'
 import PayoffPlanner from './PayoffPlanner'
 import { getCategories, loadCategoryConfig } from './categoryData.js'
-import { defaultSchedule, generatePaymentPlan, getDebtInstallmentProgress, getDebtScheduledPayments, getInstallmentStatus, getPaidInstallmentNumbers, inferPaymentFrequency, PAYMENT_FREQUENCY_OPTIONS, scheduleFromForm, sortPaymentPlanInstallments, validatePaymentSchedule } from './debtSchedule.js'
+import { defaultSchedule, generatePaymentPlan, getDebtInstallmentProgress, getDebtScheduledPayments, getInstallmentStatus, getPaidInstallmentNumbers, inferPaymentFrequency, PAYMENT_FREQUENCY_OPTIONS, previewDebtPaymentPostponement, scheduleFromForm, sortPaymentPlanInstallments, validatePaymentSchedule } from './debtSchedule.js'
 import { parseFinancialAmount } from './financialAmounts.js'
 import { resolveScannedMonthlyDates, resolveScannedPaymentYear } from './statementData.js'
 import { loadSavedAccountData } from './accountStorage.js'
-import { BILL_STORAGE_KEY, getTodayDate, loadBillData } from './billData.js'
+import { BILL_STORAGE_KEY, getBillOccurrencesInRange, getTodayDate, loadBillData } from './billData.js'
 import { withFinancialTransaction } from './financialTransaction.js'
 import {
   applyPrincipalOnlyToReviewPayments,
@@ -30,12 +30,14 @@ import {
   getDebtProgress,
   getDebtRemainingPercent,
   getDebtTypes,
+  getPostponableDebtPayments,
   isDebtPaidOff,
   loadDebtData,
   loadDebts,
   renameDebtAssignee,
   saveDebts,
   saveAndSynchronizeDebts,
+  postponeDebtPayment,
   validateDebt
 } from './debtData.js'
 
@@ -97,6 +99,7 @@ const overlay = {
   background: '#33231266'
 }
 const detailGrid = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '9px 14px' }
+const POSTPONEMENT_PREVIEW_LIMIT = 8
 
 function blankDebt() {
   return {
@@ -150,6 +153,10 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
   const [planReviewConfirmed, setPlanReviewConfirmed] = useState(false)
   const [editingDebtId, setEditingDebtId] = useState(null)
   const [formValues, setFormValues] = useState(blankDebt)
+  const [postponeScheduledDate, setPostponeScheduledDate] = useState('')
+  const [postponeDate, setPostponeDate] = useState('')
+  const [postponeFollowing, setPostponeFollowing] = useState(true)
+  const [postponeMessage, setPostponeMessage] = useState('')
   const [paymentMethodWasSelected, setPaymentMethodWasSelected] = useState(false)
   const [formError, setFormError] = useState('')
   const [categoryConfig, setCategoryConfig] = useState(() => loadCategoryConfig(readStorage))
@@ -244,6 +251,42 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
       creditPreview = `Available credit: ${money(parseFinancialAmount(formValues.creditLimit, 'Credit limit') - parseFinancialAmount(formValues.currentBalance, 'Current balance'))}.`
     } catch (error) { creditPreview = error.message }
   }
+  const postponableRows = editingDebt
+    ? getPostponableDebtPayments(editingDebt, accountData?.transactions ?? [])
+    : []
+  const postponeSelectedRow = postponableRows.find(row => row.scheduledDate === postponeScheduledDate)
+  let postponePreview = null
+  let postponePreviewError = ''
+  if (editingDebt && postponeSelectedRow && postponeDate) {
+    try {
+      postponePreview = previewDebtPaymentPostponement(editingDebt, postponeScheduledDate, postponeDate, postponeFollowing)
+    } catch (error) {
+      postponePreviewError = error.message
+    }
+  }
+  const postponeScheduleChanged = Boolean(editingDebt)
+    && JSON.stringify(formValues.paymentSchedule) !== JSON.stringify(editingDebt.paymentSchedule)
+  const visiblePostponeChanges = postponePreview?.changes.slice(0, POSTPONEMENT_PREVIEW_LIMIT) ?? []
+  const additionalPostponeChanges = (postponePreview?.changes.length ?? 0) - visiblePostponeChanges.length
+  const postponeConflictDates = new Set(postponePreview?.conflicts ?? [])
+  if (editingDebt && postponePreview?.changes.length) {
+    const changedDates = new Set(postponePreview.changes.map(change => change.dueDate))
+    const relatedDebtDates = debts.filter(debt => debt.id !== editingDebt.id)
+      .flatMap(debt => getDebtScheduledPayments(debt, 600))
+      .map(row => row.dueDate)
+    relatedDebtDates.filter(date => changedDates.has(date)).forEach(date => postponeConflictDates.add(date))
+    const transactionDates = (accountData?.transactions ?? [])
+      .filter(transaction => !transaction.cleared && transaction.linkedDebtId !== editingDebt.id)
+      .map(transaction => transaction.date)
+    transactionDates.filter(date => changedDates.has(date)).forEach(date => postponeConflictDates.add(date))
+    const unrelatedBills = bills.filter(bill => bill.debtId == null && bill.id !== editingDebt.billId)
+    for (const date of changedDates) {
+      const occurrences = getBillOccurrencesInRange(unrelatedBills, date, date, accountData?.transactions ?? [])
+      if (occurrences.length) postponeConflictDates.add(date)
+    }
+  }
+  const visiblePostponeConflicts = [...postponeConflictDates].slice(0, POSTPONEMENT_PREVIEW_LIMIT)
+  const additionalPostponeConflicts = postponeConflictDates.size - visiblePostponeConflicts.length
 
   async function runFinancialOperation(operation) {
     if (saving.current) throw new Error('A financial update is already in progress.')
@@ -334,6 +377,9 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
     setIsNewPaymentPlan(false)
     setPlanBalanceOverridden(false)
     setFormValues(blankDebt())
+    setPostponeScheduledDate('')
+    setPostponeDate('')
+    setPostponeMessage('')
     setPaymentMethodWasSelected(false)
     setFormError('')
     setIsFormOpen(true)
@@ -370,6 +416,11 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
       nextPaymentDue: displayedNextDueRef.current,
       paymentCalculationMethod: getDebtPaymentCalculationMethod(debt)
     })
+    const firstPostponable = getPostponableDebtPayments(debt, accountData?.transactions ?? [])[0]
+    setPostponeScheduledDate(firstPostponable?.scheduledDate ?? '')
+    setPostponeDate(firstPostponable?.dueDate ?? '')
+    setPostponeFollowing(true)
+    setPostponeMessage('')
     setPaymentMethodWasSelected(true)
     setFormError('')
     setIsFormOpen(true)
@@ -474,6 +525,44 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
       }
     } catch (error) {
       setFormError(error.message)
+    }
+  }
+
+  async function confirmPostponement() {
+    if (!editingDebt || !postponeSelectedRow || !postponePreview) return
+    if (postponeScheduleChanged) {
+      setPostponeMessage('Save your Payment Setup changes before postponing a payment.')
+      return
+    }
+    if (!postponePreview.changes.length) {
+      setPostponeMessage('Choose a different payment date to postpone this installment.')
+      return
+    }
+    const changeSummary = visiblePostponeChanges.map(change =>
+      `${displayDate(change.oldDate)} → ${displayDate(change.dueDate)}`
+    ).join('\n')
+    const moreSummary = additionalPostponeChanges > 0
+      ? `\nPlus ${additionalPostponeChanges} more scheduled payments.`
+      : ''
+    const conflictWarning = postponeConflictDates.size
+      ? `\n\nWarning: another scheduled payment may overlap on ${visiblePostponeConflicts.map(displayDate).join(', ')}${additionalPostponeConflicts ? `, and ${additionalPostponeConflicts} more dates` : ''}.`
+      : ''
+    if (!window.confirm(`Confirm postponement?\n\n${changeSummary}${moreSummary}${conflictWarning}\n\nAmounts and payment history will not change.`)) return
+    try {
+      const result = await runFinancialOperation(draft => postponeDebtPayment(
+        editingDebt.id,
+        postponeScheduledDate,
+        postponeDate,
+        postponeFollowing,
+        draft,
+        editingDebt
+      ))
+      setFormValues(current => ({ ...current, paymentSchedule: result.debt.paymentSchedule }))
+      editedDebtSnapshot.current = JSON.stringify(result.debt)
+      setDebts(loadDebts(readStorage))
+      setPostponeMessage('Payment date updated. Linked bills and uncleared transactions were synchronized.')
+    } catch (error) {
+      setPostponeMessage(error.message)
     }
   }
 
@@ -1279,6 +1368,62 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
                   <option value="plan">Payment Plan</option>
                 </select>
               </label>}
+              {editingDebt && <details style={{ borderTop: '1px solid #E9D6B7', paddingTop: 8, color: '#79502A' }}>
+                <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 'bold' }}>Postpone Payment</summary>
+                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                  {postponableRows.length ? <>
+                    <label style={formLabel}>Payment to Postpone
+                      <select aria-label="Payment to Postpone" value={postponeScheduledDate} style={inputStyle}
+                        onChange={event => {
+                          const row = postponableRows.find(item => item.scheduledDate === event.target.value)
+                          setPostponeScheduledDate(event.target.value)
+                          setPostponeDate(row?.dueDate ?? '')
+                          setPostponeMessage('')
+                        }}>
+                        {postponableRows.map((row, index) => (
+                          <option key={row.scheduledDate} value={row.scheduledDate}>
+                            {row.installmentNumber != null ? `Payment ${row.installmentNumber}` : `Payment ${index + 1}`} · {displayDate(row.dueDate)} · {money(row.amount)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label style={formLabel}>New Payment Date
+                      <input aria-label="New Payment Date" type="date" value={postponeDate} style={inputStyle}
+                        onChange={event => { setPostponeDate(event.target.value); setPostponeMessage('') }} />
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'flex-start', gap: 7, color: '#79502A', fontSize: 12 }}>
+                      <input aria-label="Move Following Payments" type="checkbox" checked={postponeFollowing}
+                        onChange={event => { setPostponeFollowing(event.target.checked); setPostponeMessage('') }} />
+                      Move Following Payments
+                    </label>
+                    <div style={{ display: 'grid', gap: 4, padding: 8, borderRadius: 10, background: '#FFF2DE', fontSize: 11 }}>
+                      <strong>Preview Changes</strong>
+                      {postponePreview?.changes.length
+                        ? <>
+                          {visiblePostponeChanges.map(change => (
+                          <div key={change.scheduledDate}>{displayDate(change.oldDate)} → {displayDate(change.dueDate)}</div>
+                          ))}
+                          {additionalPostponeChanges > 0 && <span>Plus {additionalPostponeChanges} more scheduled payments.</span>}
+                        </>
+                        : <span>{postponePreviewError || 'Choose a new date to preview the schedule.'}</span>}
+                    </div>
+                    {postponePreviewError && <p role="alert" style={{ margin: 0, color: '#9B463E', fontSize: 11 }}>{postponePreviewError}</p>}
+                    {postponeConflictDates.size > 0 && <p role="status" style={{ margin: 0, color: '#9B463E', fontSize: 11 }}>
+                      Warning: scheduled payments may overlap on {visiblePostponeConflicts.map(displayDate).join(', ')}{additionalPostponeConflicts ? `, and ${additionalPostponeConflicts} more dates` : ''}. They will remain separate.
+                    </p>}
+                    {postponeScheduleChanged && <p style={{ margin: 0, fontSize: 11 }}>
+                      Save Payment Setup changes before postponing so the saved frequency is used.
+                    </p>}
+                    {postponeMessage && <p role="status" style={{ margin: 0, fontSize: 11 }}>{postponeMessage}</p>}
+                    <button type="button" className="theme-secondary-action"
+                      disabled={!postponePreview?.changes.length || postponeScheduleChanged}
+                      onClick={confirmPostponement}
+                      style={{ ...inputStyle, minHeight: 40, color: '#79502A', fontWeight: 'bold', cursor: 'pointer' }}>
+                      Confirm Postponement
+                    </button>
+                  </> : <p style={{ margin: 0, fontSize: 11 }}>There are no unpaid installments available to postpone.</p>}
+                </div>
+              </details>}
               {isPlanForm && <>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
                   <label style={formLabel}>Number of payments

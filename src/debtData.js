@@ -5,7 +5,7 @@ import {
   loadSavedAccountData,
   saveAccountData
 } from './accountStorage.js'
-import { getDebtScheduledPayments, getNextScheduledDebtPayment, getPaidInstallmentNumbers, isScheduleDate, sortPaymentPlanInstallments, validatePaymentSchedule } from './debtSchedule.js'
+import { getDebtScheduledPayments, getNextScheduledDebtPayment, getPaidInstallmentNumbers, isScheduleDate, previewDebtPaymentPostponement, sortPaymentPlanInstallments, validatePaymentSchedule } from './debtSchedule.js'
 import {
   createBillId,
   BILL_STORAGE_KEY,
@@ -721,7 +721,8 @@ function debtBillFrequency(frequency) {
 function updateDebtSchedule(bill, debt, managed) {
   const schedule = debt.paymentSchedule
   const finite = schedule?.totalInstallments != null
-  const generated = finite ? getDebtScheduledPayments(debt) : []
+  const generatedSchedule = schedule ? getDebtScheduledPayments(debt, 600) : []
+  const generated = finite ? generatedSchedule : []
   const history = preserveDebtBillHistory(bill)
   const historicalDates = new Set([
     ...(bill.paymentHistory ?? []).map(item => item.dueDate),
@@ -734,15 +735,23 @@ function updateDebtSchedule(bill, debt, managed) {
     ...history.filter(item => historicalDates.has(item.scheduledDate)).map(item => {
       const row = schedule.kind === 'payment-plan'
         ? schedule.installments.find(entry => entry.scheduledDate === item.scheduledDate) : null
+      const dateAdjustment = schedule.dateAdjustments?.find(change => change.scheduledDate === item.scheduledDate)
       const paid = (debt.paymentHistory ?? []).some(payment => !payment.reversedAt && payment.status !== 'scheduled' && payment.scheduledDueDate === item.scheduledDate)
         || (bill.paymentHistory ?? []).some(payment => payment.dueDate === item.scheduledDate
           && (payment.paid || payment.cleared || payment.transactionId != null))
+      if (dateAdjustment) return { ...item, dueDate: dateAdjustment.dueDate }
       return row && !paid && item.planDueDate != null && item.planDueDate !== row.dueDate
         ? { ...item, dueDate: row.dueDate, planDueDate: row.dueDate } : item
     }),
     ...generated.filter(item => !historicalDates.has(item.scheduledDate) && !paidNumbers.has(item.installmentNumber) && !historicalNumbers.has(item.installmentNumber)).map(item => {
       const previous = (bill.occurrenceOverrides ?? []).find(override => override.scheduledDate === item.scheduledDate)
       const explicit = schedule.kind === 'payment-plan'
+      const scheduleIndex = generatedSchedule.findIndex(generatedItem => generatedItem.scheduledDate === item.scheduledDate)
+      const dateAdjustment = schedule.dateAdjustments?.find(change =>
+        (change.installmentNumber != null && change.installmentNumber === item.installmentNumber)
+        || (item.installmentNumber == null && change.installmentNumber == null && change.scheduleIndex === scheduleIndex)
+        || change.scheduledDate === item.scheduledDate
+      )
       return {
         ...previous, ...item,
         dueDate: explicit && previous?.planDueDate != null && previous.planDueDate !== item.dueDate
@@ -751,13 +760,18 @@ function updateDebtSchedule(bill, debt, managed) {
           ? { amount: previous.amount } : {}),
         ...(explicit ? { planDueDate: item.dueDate } : {}),
         planAmount: item.amount,
-        // Explicit debt-form date edits take precedence over a prior bill date edit.
-        ...(schedule.dateAdjustments?.find(change => change.scheduledDate === item.scheduledDate) ?? {})
+        ...(dateAdjustment ? { dueDate: dateAdjustment.dueDate } : {})
       }
     })
   ] : schedule ? [
     ...history.filter(item => !schedule.dateAdjustments?.some(change => change.scheduledDate === item.scheduledDate)),
-    ...(schedule.dateAdjustments ?? [])
+    ...(schedule.dateAdjustments ?? []).map(change => {
+      if (change.scheduleIndex == null && change.installmentNumber == null) return change
+      const row = change.installmentNumber == null
+        ? generatedSchedule[change.scheduleIndex]
+        : generatedSchedule.find(item => item.installmentNumber === change.installmentNumber)
+      return row ? { ...change, scheduledDate: row.scheduledDate } : change
+    })
   ] : history
   return {
     ...bill,
@@ -986,6 +1000,164 @@ export function getAvailableDebtInstallments(debt, transactionId = null) {
     payment.installmentNumber === row.installmentNumber
     || (payment.scheduledDueDate && payment.scheduledDueDate === row.scheduledDate)
   ))
+}
+
+function getInstallmentPaymentRecords(debt, row) {
+  return (debt.paymentHistory ?? []).filter(payment => !payment.reversedAt && (
+    (row.installmentNumber != null && payment.installmentNumber === row.installmentNumber)
+    || payment.scheduledDueDate === row.scheduledDate
+  ))
+}
+
+function getInstallmentTransactions(debt, row, payments, transactions) {
+  const paymentIds = new Set(payments.map(payment => payment.id).filter(id => id != null))
+  const transactionIds = new Set(payments.map(payment => payment.transactionId).filter(id => id != null))
+  return transactions.filter(transaction =>
+    transactionIds.has(transaction.id)
+    || (transaction.linkedDebtId === debt.id && paymentIds.has(transaction.linkedDebtPaymentId))
+    || (debt.billId != null && (
+      transaction.linkedBillOccurrenceId === `bill:${debt.billId}:${row.scheduledDate}`
+      || transaction.linkedOccurrenceId === `bill:${debt.billId}:${row.scheduledDate}`
+    ))
+  )
+}
+
+export function getPostponableDebtPayments(debt, transactions = []) {
+  if (!debt?.paymentSchedule) return []
+  const paidNumbers = getPaidInstallmentNumbers(debt)
+  const rows = debt.paymentSchedule.kind === 'payment-plan'
+    ? debt.paymentSchedule.installments
+      .filter(row => !row.paid)
+      .map(row => ({
+        ...row,
+        dueDate: debt.paymentSchedule.dateAdjustments?.find(item => item.scheduledDate === row.scheduledDate)?.dueDate ?? row.dueDate
+      }))
+    : getDebtScheduledPayments(debt, 600)
+  return rows.filter(row => {
+    if (row.installmentNumber != null && paidNumbers.has(row.installmentNumber)) return false
+    const payments = getInstallmentPaymentRecords(debt, row)
+    if (payments.some(payment => payment.status !== 'scheduled')) return false
+    return !getInstallmentTransactions(debt, row, payments, transactions)
+      .some(transaction => transaction.cleared === true)
+  })
+}
+
+export function postponeDebtPayment(
+  debtId,
+  scheduledDate,
+  newDueDate,
+  moveFollowing = true,
+  storage = localStorage,
+  expectedDebt = null
+) {
+  if (!isFinancialDraft(storage)) {
+    return withFinancialTransaction(storage, draft =>
+      postponeDebtPayment(debtId, scheduledDate, newDueDate, moveFollowing, draft, expectedDebt))
+  }
+  if (!isScheduleDate(newDueDate)) throw new Error('Choose a valid replacement payment date.')
+  const debtData = loadDebtData(storage)
+  const debt = debtData.debts.find(item => item.id === debtId)
+  if (!debt) throw new Error('This debt no longer exists.')
+  if (expectedDebt && JSON.stringify(debt) !== JSON.stringify(expectedDebt)) {
+    throw new Error('This debt changed while you were reviewing the postponement. Reopen it and try again.')
+  }
+  const accountData = loadSavedAccountData(storage)
+  const transactions = accountData?.transactions ?? []
+  const availableRows = getPostponableDebtPayments(debt, transactions)
+  if (!availableRows.some(row => row.scheduledDate === scheduledDate)) {
+    throw new Error('This installment is completed, cleared, or no longer available to postpone.')
+  }
+
+  const allRows = debt.paymentSchedule.kind === 'payment-plan'
+    ? debt.paymentSchedule.installments.map(row => ({
+      ...row,
+      dueDate: debt.paymentSchedule.dateAdjustments?.find(item => item.scheduledDate === row.scheduledDate)?.dueDate ?? row.dueDate
+    })).sort((a, b) => a.installmentNumber - b.installmentNumber)
+    : getDebtScheduledPayments(debt, 600)
+  const availableDates = new Set(availableRows.map(row => row.scheduledDate))
+  const lockedDates = new Map(allRows.filter(row => !availableDates.has(row.scheduledDate)).map(row => {
+    const payments = getInstallmentPaymentRecords(debt, row)
+    const linked = getInstallmentTransactions(debt, row, payments, transactions)
+    const settledDate = linked.find(transaction => transaction.cleared)?.date
+      ?? payments.find(payment => payment.status !== 'scheduled')?.date
+      ?? row.dueDate
+    return [row.scheduledDate, settledDate]
+  }))
+  const selectedIndex = allRows.findIndex(row => row.scheduledDate === scheduledDate)
+  const selectedPayments = getInstallmentPaymentRecords(debt, allRows[selectedIndex])
+  const selectedTransactions = getInstallmentTransactions(debt, allRows[selectedIndex], selectedPayments, transactions)
+  if (selectedTransactions.some(transaction => transaction.cleared === true)) {
+    throw new Error('Cleared or completed payments cannot be postponed.')
+  }
+  for (let index = 0; index < allRows.length; index += 1) {
+    if (!lockedDates.has(allRows[index].scheduledDate)) continue
+    const settledDate = lockedDates.get(allRows[index].scheduledDate)
+    if ((index < selectedIndex && settledDate >= newDueDate)
+      || (index > selectedIndex && settledDate <= newDueDate)) {
+      throw new Error('The replacement date would move this payment across an already completed payment.')
+    }
+  }
+
+  const preview = previewDebtPaymentPostponement(debt, scheduledDate, newDueDate, moveFollowing, lockedDates)
+  const changes = preview.changes.map(({ scheduledDate: sourceDate, dueDate, scheduleIndex, installmentNumber }) => ({
+    scheduledDate: sourceDate,
+    dueDate,
+    ...(installmentNumber == null ? {} : { installmentNumber }),
+    ...(scheduleIndex == null ? {} : { scheduleIndex })
+  }))
+  if (!changes.length) return { debt, changes, conflicts: preview.conflicts }
+  const adjustedSchedule = {
+    ...debt.paymentSchedule,
+    dateAdjustments: [
+      ...(debt.paymentSchedule.dateAdjustments ?? []).filter(item =>
+        !changes.some(change => item.scheduledDate === change.scheduledDate
+          || (change.installmentNumber != null && item.installmentNumber === change.installmentNumber)
+          || (change.installmentNumber == null && change.scheduleIndex != null
+            && item.installmentNumber == null && item.scheduleIndex === change.scheduleIndex))
+      ),
+      ...changes
+    ]
+  }
+  const updatedDebt = { ...debt, paymentSchedule: adjustedSchedule }
+  const paymentSources = new Map(allRows.map(row => [
+    row.scheduledDate,
+    getInstallmentPaymentRecords(debt, row)
+  ]))
+  const transactionIds = new Set(changes.flatMap(change =>
+    (paymentSources.get(change.scheduledDate) ?? []).map(payment => payment.transactionId).filter(id => id != null)
+  ))
+  const paymentIds = new Set(changes.flatMap(change =>
+    (paymentSources.get(change.scheduledDate) ?? []).map(payment => payment.id).filter(id => id != null)
+  ))
+  const transactionUpdates = transactions.map(transaction => {
+    const occurrenceChange = debt.billId == null ? null : changes.find(change => {
+      const occurrenceId = `bill:${debt.billId}:${change.scheduledDate}`
+      return transaction.linkedBillOccurrenceId === occurrenceId || transaction.linkedOccurrenceId === occurrenceId
+    })
+    const linked = transactionIds.has(transaction.id)
+      || (transaction.linkedDebtId === debt.id && paymentIds.has(transaction.linkedDebtPaymentId))
+      || occurrenceChange != null
+    if (!linked) return transaction
+    if (transaction.cleared === true) {
+      throw new Error('A linked payment was cleared while postponing. Reopen the debt and try again.')
+    }
+    const date = occurrenceChange?.dueDate ?? changes.find(change =>
+      (paymentSources.get(change.scheduledDate) ?? []).some(payment =>
+        payment.transactionId === transaction.id || payment.id === transaction.linkedDebtPaymentId
+      )
+    )?.dueDate
+    return date ? { ...transaction, date } : transaction
+  })
+  if (accountData && transactionUpdates.some((transaction, index) => transaction !== transactions[index])) {
+    saveAccountData(accountData.accounts, transactionUpdates, storage)
+  }
+  const debts = debtData.debts.map(item => item.id === debtId ? updatedDebt : item)
+  const synchronized = saveAndSynchronizeDebts(debts, {}, [debtId], storage, debtData.debts)
+  return {
+    debt: synchronized.debts.find(item => item.id === debtId) ?? updatedDebt,
+    changes,
+    conflicts: preview.conflicts
+  }
 }
 
 function isFutureUncleared(transaction) {

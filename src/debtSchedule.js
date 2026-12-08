@@ -140,6 +140,8 @@ export function validatePaymentSchedule(schedule) {
   if (schedule.dateAdjustments != null) {
     if (!Array.isArray(schedule.dateAdjustments) || schedule.dateAdjustments.some(item =>
       !item || !isScheduleDate(item.scheduledDate) || !isScheduleDate(item.dueDate)
+      || (item.scheduleIndex != null && (!Number.isInteger(item.scheduleIndex) || item.scheduleIndex < 0))
+      || (item.installmentNumber != null && (!Number.isInteger(item.installmentNumber) || item.installmentNumber < 1))
     ) || new Set(schedule.dateAdjustments.map(item => item.scheduledDate)).size !== schedule.dateAdjustments.length) {
       throw new Error('Upcoming date adjustments must contain valid, unique scheduled dates.')
     }
@@ -253,10 +255,151 @@ function scheduledDate(schedule, index) {
   return date.toISOString().slice(0, 10)
 }
 
+function scheduleDateAdjustment(schedule, item, index) {
+  return schedule.dateAdjustments?.find(adjustment =>
+    item.installmentNumber != null && adjustment.installmentNumber === item.installmentNumber
+  ) ?? schedule.dateAdjustments?.find(adjustment =>
+    item.installmentNumber == null && adjustment.installmentNumber == null && adjustment.scheduleIndex === index
+  )
+    ?? schedule.dateAdjustments?.find(adjustment => adjustment.scheduledDate === item.scheduledDate)
+}
+
+function addCalendarMonths(date, months, day) {
+  const current = new Date(`${date}T00:00:00Z`)
+  return clampedDate(current.getUTCFullYear(), current.getUTCMonth() + months, day)
+    .toISOString().slice(0, 10)
+}
+
+function nextTwiceMonthlyDate(date, days) {
+  const current = new Date(`${date}T00:00:00Z`)
+  const sortedDays = [...new Set(days)].sort((a, b) => a - b)
+  for (let month = 0; month <= 1; month += 1) {
+    const candidates = [...new Set(sortedDays.map(day =>
+      clampedDate(current.getUTCFullYear(), current.getUTCMonth() + month, day).getTime()))]
+      .sort((a, b) => a - b)
+    const next = candidates.find(time => time > current.getTime())
+    if (next != null) return new Date(next).toISOString().slice(0, 10)
+  }
+  throw new Error('The saved twice-monthly schedule has no later payment date.')
+}
+
+function nextRecurringDate(schedule, currentDate, anchorDate) {
+  const months = MONTH_STEPS[schedule.frequency]
+  if (months) {
+    const anchor = new Date(`${anchorDate}T00:00:00Z`)
+    const current = new Date(`${currentDate}T00:00:00Z`)
+    const nextMonth = Math.floor((current.getUTCFullYear() * 12 + current.getUTCMonth()
+      - (anchor.getUTCFullYear() * 12 + anchor.getUTCMonth())) / months) + 1
+    return addCalendarMonths(anchorDate, nextMonth * months, anchor.getUTCDate())
+  }
+  if (schedule.frequency === 'twice-monthly') {
+    return nextTwiceMonthlyDate(currentDate, schedule.daysOfMonth)
+  }
+  const days = schedule.frequency === 'weekly' ? 7
+    : schedule.frequency === 'biweekly' ? 14
+      : schedule.frequency === 'days' ? schedule.intervalDays : null
+  if (days == null) throw new Error('This saved payment frequency cannot be rescheduled.')
+  const next = new Date(`${currentDate}T00:00:00Z`)
+  next.setUTCDate(next.getUTCDate() + days)
+  return next.toISOString().slice(0, 10)
+}
+
+function addDateOffset(date, offsetDays) {
+  const result = new Date(`${date}T00:00:00Z`)
+  result.setUTCDate(result.getUTCDate() + offsetDays)
+  return result.toISOString().slice(0, 10)
+}
+
+export function previewDebtPaymentPostponement(
+  debt,
+  selectedScheduledDate,
+  newDueDate,
+  moveFollowing = true,
+  lockedScheduledDates = []
+) {
+  if (!isScheduleDate(newDueDate)) throw new Error('Choose a valid replacement payment date.')
+  const schedule = debt.paymentSchedule
+  if (!schedule) throw new Error('This debt has no saved payment schedule.')
+  const rows = schedule.kind === 'payment-plan'
+    ? schedule.installments
+      .filter(row => !row.paid)
+      .map(row => ({
+        ...row,
+        dueDate: scheduleDateAdjustment(schedule, row, schedule.installments.indexOf(row))?.dueDate ?? row.dueDate
+      }))
+      .sort((a, b) => a.installmentNumber - b.installmentNumber)
+    : getDebtScheduledPayments(debt, 600)
+  const selectedIndex = rows.findIndex(row => row.scheduledDate === selectedScheduledDate)
+  if (selectedIndex < 0) throw new Error('Choose an unpaid installment from the saved schedule.')
+  const lockedDates = lockedScheduledDates instanceof Map
+    ? lockedScheduledDates
+    : new Map(lockedScheduledDates.map(date => [date, date]))
+  const locked = new Set(lockedDates.keys())
+  if (locked.has(selectedScheduledDate)) throw new Error('Cleared or completed payments cannot be postponed.')
+
+  const updated = rows.map(row => ({ ...row }))
+  const oldDate = updated[selectedIndex].dueDate
+  updated[selectedIndex].dueDate = newDueDate
+
+  if (moveFollowing && schedule.kind === 'payment-plan') {
+    const oldTarget = new Date(`${oldDate}T00:00:00Z`)
+    const target = new Date(`${newDueDate}T00:00:00Z`)
+    const offset = Math.round((target.getTime() - oldTarget.getTime()) / 86400000)
+    let cursor = newDueDate
+    let previousOriginalDate = oldDate
+    for (let index = selectedIndex + 1; index < updated.length; index += 1) {
+      const originalDate = rows[index].dueDate
+      if (locked.has(updated[index].scheduledDate)) {
+        cursor = lockedDates.get(updated[index].scheduledDate) ?? originalDate
+      } else {
+        let nextDate = addDateOffset(originalDate, offset)
+        if (nextDate <= cursor) {
+          const gap = Math.round((new Date(`${originalDate}T00:00:00Z`).getTime()
+            - new Date(`${previousOriginalDate}T00:00:00Z`).getTime()) / 86400000)
+          if (gap > 0) nextDate = addDateOffset(cursor, gap)
+        }
+        updated[index].dueDate = nextDate
+        cursor = nextDate
+      }
+      previousOriginalDate = originalDate
+    }
+  } else if (moveFollowing) {
+    let cursor = newDueDate
+    let anchor = newDueDate
+    for (let index = selectedIndex + 1; index < updated.length; index += 1) {
+      if (locked.has(updated[index].scheduledDate)) {
+        cursor = lockedDates.get(updated[index].scheduledDate) ?? updated[index].dueDate
+        anchor = cursor
+      } else {
+        cursor = nextRecurringDate(schedule, cursor, anchor)
+        updated[index].dueDate = cursor
+      }
+    }
+  }
+
+  const changes = updated.flatMap((row, index) => {
+    if (index < selectedIndex || row.dueDate === rows[index].dueDate) return []
+    return [{
+      scheduledDate: row.scheduledDate,
+      oldDate: rows[index].dueDate,
+      dueDate: row.dueDate,
+      ...(row.installmentNumber == null ? {} : { installmentNumber: row.installmentNumber }),
+      ...(schedule.kind === 'payment-plan' ? {} : { scheduleIndex: index })
+    }]
+  })
+  const dateCounts = new Map()
+  for (const row of updated) dateCounts.set(row.dueDate, (dateCounts.get(row.dueDate) ?? 0) + 1)
+  return {
+    rows: updated,
+    changes,
+    conflicts: [...dateCounts].filter(([, count]) => count > 1).map(([date]) => date)
+  }
+}
+
 export function getDebtScheduledPayments(debt, limit = 12) {
   const schedule = debt.paymentSchedule
   if (schedule?.kind === 'payment-plan') return sortPaymentPlanInstallments(schedule.installments.filter(row => getInstallmentStatus(row) === 'due')
-    .map(row => ({ ...row, dueDate: schedule.dateAdjustments?.find(item => item.scheduledDate === row.scheduledDate)?.dueDate ?? row.dueDate })))
+    .map((row, index) => ({ ...row, dueDate: scheduleDateAdjustment(schedule, row, index)?.dueDate ?? row.dueDate })))
   if (!schedule || !isScheduleDate(schedule.startDate)) return []
   const finite = schedule.totalInstallments != null
   const count = finite ? schedule.totalInstallments - schedule.completedInstallments : limit
@@ -266,11 +409,13 @@ export function getDebtScheduledPayments(debt, limit = 12) {
     : Math.round((debt.minimumPayment ?? 0) * 100)
   return Array.from({ length: count }, (_, index) => {
     const date = scheduledDate(schedule, index)
+    const installmentNumber = finite ? Number(schedule.completedInstallments) + index + 1 : null
+    const adjustment = scheduleDateAdjustment(schedule, { scheduledDate: date, installmentNumber }, index)
     return {
       scheduledDate: date,
-      dueDate: schedule.dateAdjustments?.find(item => item.scheduledDate === date)?.dueDate ?? date,
+      dueDate: adjustment?.dueDate ?? date,
       amount: (finite && index === count - 1 ? cents - regular * (count - 1) : regular) / 100,
-      installmentNumber: finite ? Number(schedule.completedInstallments) + index + 1 : null
+      installmentNumber
     }
   })
 }
