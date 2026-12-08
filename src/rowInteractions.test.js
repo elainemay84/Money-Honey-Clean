@@ -3879,6 +3879,56 @@ test('Debt card opens read-only details and Edit Debt opens the compact form', a
   assert.equal(form.querySelector('[aria-label="Current balance · amount still owed"]').inputMode, 'decimal')
 })
 
+test('Edit Debt postpones a saved installment only after confirmation and previews following dates', async t => {
+  const previousConfirm = browser.confirm
+  t.after(() => { browser.confirm = previousConfirm })
+  seedData()
+  const firstDate = shiftDate(localDate(), 5)
+  saveDebts([{
+    id: 44, name: 'Provider plan', type: 'Other', startingBalance: 200, currentBalance: 200,
+    minimumPayment: 25, interestRate: 0, paymentHistory: [],
+    paymentSchedule: scheduleFromForm(createRecurringSchedule('biweekly', firstDate), firstDate)
+  }])
+  synchronizeDebtBills()
+  const container = await render(Debt)
+  await click(container.querySelector('[aria-label="Debt row: Provider plan"]'))
+  await click(button(container.querySelector('[aria-label="Provider plan debt details"]'), 'Edit Debt'))
+  const form = container.querySelector('[aria-label="Edit debt form"] form')
+  const section = [...form.querySelectorAll('details')].find(item =>
+    item.querySelector('summary')?.textContent === 'Postpone Payment'
+  )
+  assert.ok(section)
+  assert.equal(section.querySelector('[aria-label="Payment Frequency"]'), null)
+  const newDate = shiftDate(firstDate, 13)
+  await changeValue(section.querySelector('[aria-label="New Payment Date"]'), newDate)
+  assert.match(section.textContent, new RegExp(`${displayDate(firstDate)} → ${displayDate(newDate)}`))
+  assert.match(section.textContent, new RegExp(`${displayDate(shiftDate(firstDate, 14))} → ${displayDate(shiftDate(newDate, 14))}`))
+
+  const before = JSON.parse(localStorage.getItem('money-honey-debts'))
+  browser.confirm = () => false
+  await click(button(section, 'Confirm Postponement'))
+  assert.deepEqual(JSON.parse(localStorage.getItem('money-honey-debts')), before)
+
+  browser.confirm = () => true
+  await click(button(section, 'Confirm Postponement'))
+  const after = JSON.parse(localStorage.getItem('money-honey-debts')).debts[0]
+  assert.equal(after.currentBalance, 200)
+  assert.equal(after.paymentSchedule.dateAdjustments.find(item => item.scheduleIndex === 0).dueDate, newDate)
+  assert.equal(after.paymentSchedule.dateAdjustments.find(item => item.scheduleIndex === 1).dueDate, shiftDate(newDate, 14))
+
+  await changeValue(form.querySelector('[aria-label="Payment Frequency"]'), 'weekly')
+  assert.equal(form.querySelector('[aria-label="Payment Frequency"]').value, 'weekly')
+  await submit(form)
+  const frequencyEdited = JSON.parse(localStorage.getItem('money-honey-debts')).debts[0]
+  assert.equal(frequencyEdited.paymentSchedule.frequency, 'weekly')
+  assert.equal(frequencyEdited.paymentSchedule.dateAdjustments.find(item => item.scheduleIndex === 0).dueDate, newDate)
+  const bill = JSON.parse(localStorage.getItem('money-honey-bills')).bills.find(item => item.debtId === 44)
+  assert.deepEqual(getBillOccurrencesInRange([bill], firstDate, shiftDate(firstDate, 60))
+    .slice(0, 3).map(item => item.dueDate), [
+    newDate, shiftDate(newDate, 14), shiftDate(newDate, 28)
+  ])
+})
+
 test('linked debt bill payment immediately advances next due date and keeps scheduled and actual dates distinct', async () => {
   seedData({ recurring: true })
   const scheduledDueDate = localDate()

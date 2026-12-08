@@ -17,7 +17,10 @@ export default function DebtScheduleFields({ value, onChange, nextDate, nextPaym
     <div style={{ display: 'grid', gap: 6 }}>
       <label style={labelStyle}>Payment Frequency
         <select aria-label="Payment Frequency" value={preserved ? (payInFour ? 'pay-in-4' : '') : frequency} style={fieldStyle}
-          onChange={event => onChange(createRecurringSchedule(event.target.value, nextDate ?? ''))}>
+          onChange={event => onChange({
+            ...createRecurringSchedule(event.target.value, nextDate ?? ''),
+            ...(value.dateAdjustments?.length ? { dateAdjustments: value.dateAdjustments } : {})
+          })}>
           {preserved && (payInFour
             ? <option value="pay-in-4" disabled>Pay in 4 (saved plan)</option>
             : <option value="" disabled hidden>Saved schedule (preserved)</option>)}
