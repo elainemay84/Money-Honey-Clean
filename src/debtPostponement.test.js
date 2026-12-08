@@ -7,6 +7,8 @@ import { getBillOccurrencesInRange, loadBillData } from './billData.js'
 import { createPaymentPlan, createRecurringSchedule, getDebtScheduledPayments, previewDebtPaymentPostponement, scheduleFromForm } from './debtSchedule.js'
 import {
   getPostponableDebtPayments,
+  getDebtPaymentScheduleConflicts,
+  getDebtPostponementBlockReason,
   loadDebts,
   postponeDebtPayment,
   saveDebts,
@@ -40,7 +42,14 @@ function planStore(installments, { transaction = false } = {}) {
 }
 
 function recurrence(frequency, startDate, daysOfMonth) {
-  const schedule = scheduleFromForm(createRecurringSchedule(frequency, startDate), startDate)
+  const formSchedule = {
+    ...createRecurringSchedule(frequency, startDate),
+    totalInstallments: 3,
+    completedInstallments: 0,
+    remainingTotal: 75,
+    installmentAmount: 25
+  }
+  const schedule = scheduleFromForm(formSchedule, startDate)
   if (daysOfMonth) schedule.daysOfMonth = daysOfMonth
   return {
     id: 1, name: `${frequency} debt`, type: 'Other', startingBalance: 500, currentBalance: 500,
@@ -75,6 +84,75 @@ test('custom plans preserve individual amounts and their saved intervals when fo
   assert.deepEqual(preview.rows.map(row => [row.dueDate, row.amount]), [
     ['2027-01-01', 25], ['2027-01-20', 30], ['2027-02-06', 45]
   ])
+})
+
+test('one saved remaining installment previews exactly one payment and preserves its balance', () => {
+  const store = storage()
+  const formSchedule = {
+    ...createRecurringSchedule('monthly', '2027-01-12'),
+    totalInstallments: 1,
+    completedInstallments: 0,
+    remainingTotal: 138.06,
+    installmentAmount: 138.06
+  }
+  const debt = {
+    ...recurrence('monthly', '2027-01-12'),
+    currentBalance: 138.06,
+    paymentSchedule: scheduleFromForm(formSchedule, '2027-01-12')
+  }
+  saveDebts([debt], store)
+  saveAccountData([], [], store)
+  const preview = previewDebtPaymentPostponement(debt, '2027-01-12', '2027-01-14', true)
+  assert.equal(preview.changes.length, 1)
+  assert.deepEqual(preview.rows.map(row => [row.dueDate, row.amount]), [['2027-01-14', 138.06]])
+  postponeDebtPayment(1, '2027-01-12', '2027-01-14', true, store)
+  assert.equal(loadDebts(store)[0].currentBalance, 138.06)
+  assert.equal(getDebtScheduledPayments(loadDebts(store)[0]).length, 1)
+})
+
+test('fully paid debts cannot postpone an installment', () => {
+  const debt = {
+    ...recurrence('monthly', '2027-01-12'),
+    currentBalance: 0,
+    paymentSchedule: {
+      ...recurrence('monthly', '2027-01-12').paymentSchedule,
+      totalInstallments: 1,
+      completedInstallments: 1,
+      remainingTotal: 0
+    }
+  }
+  assert.match(getDebtPostponementBlockReason(debt), /no outstanding balance/)
+  assert.deepEqual(getPostponableDebtPayments(debt), [])
+  assert.throws(() => previewDebtPaymentPostponement(debt, '2027-01-12', '2027-01-14'), /no outstanding balance/)
+})
+
+test('open-ended recurring schedules are blocked instead of inventing hundreds of installments', () => {
+  const debt = {
+    ...recurrence('monthly', '2027-01-12'),
+    paymentSchedule: scheduleFromForm(createRecurringSchedule('monthly', '2027-01-12'), '2027-01-12')
+  }
+  const explanation = getDebtPostponementBlockReason(debt)
+  assert.match(explanation, /does not record how many installments remain/)
+  assert.deepEqual(getPostponableDebtPayments(debt), [])
+  assert.throws(() => previewDebtPaymentPostponement(debt, '2027-01-12', '2027-01-14'), /does not record how many installments remain/)
+})
+
+test('uncleared completed history remains pending and is represented once', () => {
+  const debt = {
+    ...recurrence('biweekly', '2027-01-01'),
+    currentBalance: 50,
+    paymentHistory: [{
+      id: 'completed-1', transactionId: 11, total: 25, principal: 25, interest: 0, fees: 0,
+      date: '2027-01-01', scheduledDueDate: '2027-01-01', installmentNumber: 1, status: 'completed'
+    }]
+  }
+  const transactions = [{
+    id: 11, accountId: 1, name: 'Provider plan', amount: -25, date: '2027-01-01',
+    cleared: false, linkedDebtId: 1, linkedDebtPaymentId: 'completed-1'
+  }]
+  const available = getPostponableDebtPayments(debt, transactions)
+  assert.deepEqual(available.map(row => row.installmentNumber), [1, 2, 3])
+  assert.equal(new Set(available.map(row => row.installmentNumber)).size, 3)
 })
 
 test('postponing one installment leaves later dates unchanged and repeated postponements replace the date adjustment', () => {
@@ -192,10 +270,7 @@ test('frequency edits retain confirmed date adjustments and backup import preser
   const saved = loadDebts(store)[0]
   const changedFrequency = {
     ...saved,
-    paymentSchedule: {
-      ...scheduleFromForm(createRecurringSchedule('biweekly', '2027-01-01'), '2027-01-01'),
-      dateAdjustments: saved.paymentSchedule.dateAdjustments
-    }
+    paymentSchedule: { ...saved.paymentSchedule, frequency: 'biweekly' }
   }
   saveDebts([changedFrequency], store)
   assert.equal(getDebtScheduledPayments(loadDebts(store)[0])[1].dueDate, '2027-01-14')
@@ -203,4 +278,25 @@ test('frequency edits retain confirmed date adjustments and backup import preser
   importBackup(JSON.stringify(createBackupSnapshot(store)), restored)
   assert.deepEqual(loadDebts(restored), loadDebts(store))
   assert.equal(getDebtScheduledPayments(loadDebts(restored)[0])[1].dueDate, '2027-01-14')
+})
+
+test('conflict checks exclude the debt payment own bill and transaction but report genuine linked conflicts', () => {
+  const debt = { ...recurrence('monthly', '2027-01-01'), billId: 7 }
+  const changes = [{ scheduledDate: '2027-01-01', dueDate: '2027-01-14' }]
+  const bills = [
+    { id: 7, debtId: 1, name: 'Debt payment', amount: 25, dueDate: '2027-01-14', frequency: 'monthly', paymentHistory: [] },
+    { id: 8, name: 'Utilities', amount: 70, dueDate: '2027-01-14', frequency: 'monthly', paymentHistory: [] }
+  ]
+  const transactions = [
+    { id: 11, date: '2027-01-14', name: 'Debt payment', amount: -25, linkedDebtId: 1, linkedDebtPaymentId: 'payment-1' },
+    { id: 12, date: '2027-01-14', name: 'Other debt', amount: -20, linkedDebtId: 2, linkedDebtPaymentId: 'payment-2' },
+    { id: 13, date: '2027-01-14', name: 'Unrelated purchase', amount: -10 }
+  ]
+  const conflicts = getDebtPaymentScheduleConflicts(debt, changes, bills, transactions, [
+    { id: 2, name: 'Other debt' }
+  ])
+  assert.deepEqual(conflicts.map(conflict => [conflict.kind, conflict.name]), [
+    ['bill', 'Utilities'],
+    ['transaction', 'Other debt']
+  ])
 })

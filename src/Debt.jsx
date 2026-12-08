@@ -30,6 +30,8 @@ import {
   getDebtProgress,
   getDebtRemainingPercent,
   getDebtTypes,
+  getDebtPaymentScheduleConflicts,
+  getDebtPostponementBlockReason,
   getPostponableDebtPayments,
   isDebtPaidOff,
   loadDebtData,
@@ -254,6 +256,14 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
   const postponableRows = editingDebt
     ? getPostponableDebtPayments(editingDebt, accountData?.transactions ?? [])
     : []
+  const postponementBlockReason = editingDebt
+    ? getDebtPostponementBlockReason(editingDebt, accountData?.transactions ?? [])
+    : ''
+  const postponedRowsTotal = postponableRows.reduce((sum, row) => sum + Math.round(row.amount * 100), 0)
+  const postponementBalanceWarning = postponableRows.length
+    && postponedRowsTotal !== Math.round(editingDebt.currentBalance * 100)
+    ? `Review: outstanding balance ${money(editingDebt.currentBalance)} differs from the ${postponableRows.length} identified unpaid installment${postponableRows.length === 1 ? '' : 's'} totaling ${money(postponedRowsTotal / 100)}. Postponement will not change either amount.`
+    : ''
   const postponeSelectedRow = postponableRows.find(row => row.scheduledDate === postponeScheduledDate)
   let postponePreview = null
   let postponePreviewError = ''
@@ -268,25 +278,39 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
     && JSON.stringify(formValues.paymentSchedule) !== JSON.stringify(editingDebt.paymentSchedule)
   const visiblePostponeChanges = postponePreview?.changes.slice(0, POSTPONEMENT_PREVIEW_LIMIT) ?? []
   const additionalPostponeChanges = (postponePreview?.changes.length ?? 0) - visiblePostponeChanges.length
-  const postponeConflictDates = new Set(postponePreview?.conflicts ?? [])
+  const postponeConflictMessages = (postponePreview?.conflicts ?? []).map(date => {
+    const conflictingRows = postponePreview.rows.filter(row => row.dueDate === date)
+    const labels = conflictingRows.map((row, index) =>
+      `${row.installmentNumber != null ? `Payment ${row.installmentNumber}` : `Payment ${index + 1}`} (${money(row.amount)})`
+    )
+    return `${labels.join(' and ')} overlap on ${displayDate(date)}.`
+  })
   if (editingDebt && postponePreview?.changes.length) {
-    const changedDates = new Set(postponePreview.changes.map(change => change.dueDate))
-    const relatedDebtDates = debts.filter(debt => debt.id !== editingDebt.id)
-      .flatMap(debt => getDebtScheduledPayments(debt, 600))
-      .map(row => row.dueDate)
-    relatedDebtDates.filter(date => changedDates.has(date)).forEach(date => postponeConflictDates.add(date))
-    const transactionDates = (accountData?.transactions ?? [])
-      .filter(transaction => !transaction.cleared && transaction.linkedDebtId !== editingDebt.id)
-      .map(transaction => transaction.date)
-    transactionDates.filter(date => changedDates.has(date)).forEach(date => postponeConflictDates.add(date))
-    const unrelatedBills = bills.filter(bill => bill.debtId == null && bill.id !== editingDebt.billId)
-    for (const date of changedDates) {
-      const occurrences = getBillOccurrencesInRange(unrelatedBills, date, date, accountData?.transactions ?? [])
-      if (occurrences.length) postponeConflictDates.add(date)
-    }
+    const externalConflicts = getDebtPaymentScheduleConflicts(
+      editingDebt,
+      postponePreview.changes,
+      bills,
+      accountData?.transactions ?? [],
+      debts
+    )
+    const conflictingBills = bills.filter(bill =>
+      bill.id !== editingDebt.billId && bill.debtId !== editingDebt.id
+    )
+    postponeConflictMessages.push(...externalConflicts.map(conflict => {
+      if (conflict.kind !== 'bill') {
+        return `Linked ${conflict.debtName ? `${conflict.debtName} ` : ''}transaction "${conflict.name}" (${money(conflict.amount)}) is dated ${displayDate(conflict.date)}.`
+      }
+      const occurrence = getBillOccurrencesInRange(
+        conflictingBills,
+        conflict.date,
+        conflict.date,
+        accountData?.transactions ?? []
+      ).find(item => item.occurrenceId === conflict.occurrenceId)
+      return `Bills occurrence "${occurrence?.name ?? conflict.name}" (${money(Math.abs(occurrence?.amount ?? conflict.amount))}) is due ${displayDate(conflict.date)}.`
+    }))
   }
-  const visiblePostponeConflicts = [...postponeConflictDates].slice(0, POSTPONEMENT_PREVIEW_LIMIT)
-  const additionalPostponeConflicts = postponeConflictDates.size - visiblePostponeConflicts.length
+  const visiblePostponeConflicts = postponeConflictMessages.slice(0, POSTPONEMENT_PREVIEW_LIMIT)
+  const additionalPostponeConflicts = postponeConflictMessages.length - visiblePostponeConflicts.length
 
   async function runFinancialOperation(operation) {
     if (saving.current) throw new Error('A financial update is already in progress.')
@@ -544,8 +568,8 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
     const moreSummary = additionalPostponeChanges > 0
       ? `\nPlus ${additionalPostponeChanges} more scheduled payments.`
       : ''
-    const conflictWarning = postponeConflictDates.size
-      ? `\n\nWarning: another scheduled payment may overlap on ${visiblePostponeConflicts.map(displayDate).join(', ')}${additionalPostponeConflicts ? `, and ${additionalPostponeConflicts} more dates` : ''}.`
+    const conflictWarning = postponeConflictMessages.length
+      ? `\n\nConflicts to review:\n${visiblePostponeConflicts.join('\n')}${additionalPostponeConflicts ? `\nPlus ${additionalPostponeConflicts} more conflicts.` : ''}`
       : ''
     if (!window.confirm(`Confirm postponement?\n\n${changeSummary}${moreSummary}${conflictWarning}\n\nAmounts and payment history will not change.`)) return
     try {
@@ -1408,9 +1432,11 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
                         : <span>{postponePreviewError || 'Choose a new date to preview the schedule.'}</span>}
                     </div>
                     {postponePreviewError && <p role="alert" style={{ margin: 0, color: '#9B463E', fontSize: 11 }}>{postponePreviewError}</p>}
-                    {postponeConflictDates.size > 0 && <p role="status" style={{ margin: 0, color: '#9B463E', fontSize: 11 }}>
-                      Warning: scheduled payments may overlap on {visiblePostponeConflicts.map(displayDate).join(', ')}{additionalPostponeConflicts ? `, and ${additionalPostponeConflicts} more dates` : ''}. They will remain separate.
-                    </p>}
+                    {postponeConflictMessages.length > 0 && <div role="status" style={{ display: 'grid', gap: 3, margin: 0, color: '#9B463E', fontSize: 11 }}>
+                      <strong>Conflicts to review; payments will remain separate:</strong>
+                      {visiblePostponeConflicts.map((message, index) => <span key={`${index}-${message}`}>{message}</span>)}
+                      {additionalPostponeConflicts > 0 && <span>Plus {additionalPostponeConflicts} more conflicts.</span>}
+                    </div>}
                     {postponeScheduleChanged && <p style={{ margin: 0, fontSize: 11 }}>
                       Save Payment Setup changes before postponing so the saved frequency is used.
                     </p>}
@@ -1421,7 +1447,10 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
                       style={{ ...inputStyle, minHeight: 40, color: '#79502A', fontWeight: 'bold', cursor: 'pointer' }}>
                       Confirm Postponement
                     </button>
-                  </> : <p style={{ margin: 0, fontSize: 11 }}>There are no unpaid installments available to postpone.</p>}
+                    {postponementBalanceWarning && <p role="status" style={{ margin: 0, color: '#9B463E', fontSize: 11 }}>{postponementBalanceWarning}</p>}
+                  </> : <p role={postponementBlockReason ? 'status' : undefined} style={{ margin: 0, fontSize: 11 }}>
+                    {postponementBlockReason || 'There are no unpaid installments available to postpone.'}
+                  </p>}
                 </div>
               </details>}
               {isPlanForm && <>

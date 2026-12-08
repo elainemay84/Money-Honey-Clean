@@ -7,7 +7,7 @@ import { createWorker, PSM } from 'tesseract.js'
 import { getReliableOcrLines, parseBillStatement, parseDebtStatement, parsePaymentPlanScan } from './statementData.js'
 import { electricScooterMarkerOcrData, homeDepotOcrData, loveseatActivityLines, onePayCheckoutOcrData, onePaySegmentedCheckoutOcrData } from './statementOcrFixture.js'
 import { createDebtPayment, loadDebts, saveDebts, synchronizeDebtBills } from './debtData.js'
-import { createPayInFourSchedule, createPaymentPlan, createRecurringSchedule, generatePaymentPlan, getDebtInstallmentProgress, getInstallmentStatus, scheduleFromForm } from './debtSchedule.js'
+import { createPayInFourSchedule, createPaymentPlan, createRecurringSchedule, generatePaymentPlan, getDebtInstallmentProgress, getDebtScheduledPayments, getInstallmentStatus, scheduleFromForm } from './debtSchedule.js'
 import { createBackupSnapshot, parseBackup, restoreBackup } from './backupData.js'
 import { loadPayees, savePayees } from './payeeData.js'
 import { rememberPayeeCategory, suggestRememberedCategory } from './categoryMemoryData.js'
@@ -3884,10 +3884,16 @@ test('Edit Debt postpones a saved installment only after confirmation and previe
   t.after(() => { browser.confirm = previousConfirm })
   seedData()
   const firstDate = shiftDate(localDate(), 5)
+  const paymentSchedule = scheduleFromForm({
+    ...createRecurringSchedule('biweekly', firstDate),
+    totalInstallments: 3,
+    completedInstallments: 0,
+    remainingTotal: 75,
+    installmentAmount: 25
+  }, firstDate)
   saveDebts([{
-    id: 44, name: 'Provider plan', type: 'Other', startingBalance: 200, currentBalance: 200,
-    minimumPayment: 25, interestRate: 0, paymentHistory: [],
-    paymentSchedule: scheduleFromForm(createRecurringSchedule('biweekly', firstDate), firstDate)
+    id: 44, name: 'Provider plan', type: 'Other', startingBalance: 75, currentBalance: 75,
+    minimumPayment: 25, interestRate: 0, paymentHistory: [], paymentSchedule
   }])
   synchronizeDebtBills()
   const container = await render(Debt)
@@ -3912,16 +3918,28 @@ test('Edit Debt postpones a saved installment only after confirmation and previe
   browser.confirm = () => true
   await click(button(section, 'Confirm Postponement'))
   const after = JSON.parse(localStorage.getItem('money-honey-debts')).debts[0]
-  assert.equal(after.currentBalance, 200)
+  assert.equal(after.currentBalance, 75)
   assert.equal(after.paymentSchedule.dateAdjustments.find(item => item.scheduleIndex === 0).dueDate, newDate)
   assert.equal(after.paymentSchedule.dateAdjustments.find(item => item.scheduleIndex === 1).dueDate, shiftDate(newDate, 14))
+  assert.deepEqual(after.paymentSchedule.dateAdjustments.map(item => item.dueDate), [
+    newDate, shiftDate(newDate, 14), shiftDate(newDate, 28)
+  ])
 
   await changeValue(form.querySelector('[aria-label="Payment Frequency"]'), 'weekly')
   assert.equal(form.querySelector('[aria-label="Payment Frequency"]').value, 'weekly')
   await submit(form)
   const frequencyEdited = JSON.parse(localStorage.getItem('money-honey-debts')).debts[0]
   assert.equal(frequencyEdited.paymentSchedule.frequency, 'weekly')
+  assert.equal(frequencyEdited.paymentSchedule.totalInstallments, 3)
+  assert.equal(frequencyEdited.paymentSchedule.completedInstallments, 0)
+  assert.equal(frequencyEdited.paymentSchedule.installmentAmount, 25)
+  assert.equal(frequencyEdited.paymentSchedule.remainingTotal, 75)
+  assert.equal(getDebtScheduledPayments(frequencyEdited).length, 3)
+  assert.deepEqual(getDebtScheduledPayments(frequencyEdited).map(item => item.amount), [25, 25, 25])
   assert.equal(frequencyEdited.paymentSchedule.dateAdjustments.find(item => item.scheduleIndex === 0).dueDate, newDate)
+  assert.deepEqual(frequencyEdited.paymentSchedule.dateAdjustments.map(item => item.dueDate), [
+    newDate, shiftDate(newDate, 14), shiftDate(newDate, 28)
+  ])
   const bill = JSON.parse(localStorage.getItem('money-honey-bills')).bills.find(item => item.debtId === 44)
   assert.deepEqual(getBillOccurrencesInRange([bill], firstDate, shiftDate(firstDate, 60))
     .slice(0, 3).map(item => item.dueDate), [

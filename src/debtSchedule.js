@@ -320,6 +320,12 @@ export function previewDebtPaymentPostponement(
   if (!isScheduleDate(newDueDate)) throw new Error('Choose a valid replacement payment date.')
   const schedule = debt.paymentSchedule
   if (!schedule) throw new Error('This debt has no saved payment schedule.')
+  if (Number(debt.currentBalance) <= 0) {
+    throw new Error('This debt has no outstanding balance and no remaining payments to postpone.')
+  }
+  if (schedule.kind !== 'payment-plan' && schedule.totalInstallments == null) {
+    throw new Error('This recurring schedule does not record how many installments remain. Set the actual installment count in Payment Setup before postponing; no dates were changed.')
+  }
   const rows = schedule.kind === 'payment-plan'
     ? schedule.installments
       .filter(row => !row.paid)
@@ -328,7 +334,7 @@ export function previewDebtPaymentPostponement(
         dueDate: scheduleDateAdjustment(schedule, row, schedule.installments.indexOf(row))?.dueDate ?? row.dueDate
       }))
       .sort((a, b) => a.installmentNumber - b.installmentNumber)
-    : getDebtScheduledPayments(debt, 600)
+    : getDebtScheduledPayments(debt)
   const selectedIndex = rows.findIndex(row => row.scheduledDate === selectedScheduledDate)
   if (selectedIndex < 0) throw new Error('Choose an unpaid installment from the saved schedule.')
   const lockedDates = lockedScheduledDates instanceof Map
