@@ -32,6 +32,7 @@ import {
   getDebtTypes,
   getDebtPaymentScheduleConflicts,
   getDebtPostponementBlockReason,
+  getRemainingDebtInstallments,
   getPostponableDebtPayments,
   isDebtPaidOff,
   loadDebtData,
@@ -218,6 +219,9 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
     } catch { /* Keep incomplete scanned rows visible until generation inputs are supplied. */ }
   }
   const isPlanForm = isNewPaymentPlan || formSchedule?.kind === 'payment-plan'
+  const remainingInstallments = !isPlanForm
+    ? getRemainingDebtInstallments(formValues, accountData?.transactions ?? [])
+    : null
   const scannedYearRows = isPlanForm && preservePlanRows && planTerms.frequency === 'monthly'
     && formSchedule?.installments?.length > 1
     && formSchedule.installments.every(row => !row.dueDate && row.scannedDate)
@@ -1508,6 +1512,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
                 </label>}
               </>}
               {!isPlanForm && <DebtScheduleFields value={formSchedule} nextDate={formValues.nextPaymentDue}
+                remainingInstallments={remainingInstallments}
                 nextPayment={formScheduleStatus} error={schedulePreviewError}
                 onChange={paymentSchedule => {
                   if (editingDebt?.paymentSchedule?.totalInstallments != null

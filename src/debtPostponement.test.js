@@ -9,6 +9,7 @@ import {
   getPostponableDebtPayments,
   getDebtPaymentScheduleConflicts,
   getDebtPostponementBlockReason,
+  getRemainingDebtInstallments,
   loadDebts,
   postponeDebtPayment,
   saveDebts,
@@ -108,6 +109,87 @@ test('one saved remaining installment previews exactly one payment and preserves
   postponeDebtPayment(1, '2027-01-12', '2027-01-14', true, store)
   assert.equal(loadDebts(store)[0].currentBalance, 138.06)
   assert.equal(getDebtScheduledPayments(loadDebts(store)[0]).length, 1)
+})
+
+test('a manually entered remaining count bounds postponement and survives backup without changing amounts or balance', () => {
+  const store = storage()
+  const formSchedule = {
+    ...createRecurringSchedule('monthly', '2027-01-12'),
+    totalInstallments: 1,
+    completedInstallments: 0,
+    remainingTotal: null,
+    installmentAmount: null
+  }
+  const debt = {
+    ...recurrence('monthly', '2027-01-12'),
+    currentBalance: 138.06,
+    minimumPayment: 25,
+    paymentSchedule: scheduleFromForm(formSchedule, '2027-01-12')
+  }
+  saveDebts([debt], store)
+  saveAccountData([], [], store)
+  const saved = loadDebts(store)[0]
+  assert.equal(getRemainingDebtInstallments(saved), 1)
+  assert.deepEqual(getDebtScheduledPayments(saved).map(row => [row.dueDate, row.amount]), [
+    ['2027-01-12', 25]
+  ])
+  const preview = previewDebtPaymentPostponement(saved, '2027-01-12', '2027-01-14', true)
+  assert.equal(preview.changes.length, 1)
+  assert.deepEqual(preview.rows.map(row => row.dueDate), ['2027-01-14'])
+  postponeDebtPayment(1, '2027-01-12', '2027-01-14', true, store)
+  const postponed = loadDebts(store)[0]
+  assert.equal(postponed.currentBalance, 138.06)
+  assert.equal(postponed.minimumPayment, 25)
+  assert.equal(postponed.paymentSchedule.totalInstallments, 1)
+  assert.equal(postponed.paymentSchedule.remainingTotal, null)
+  assert.deepEqual(postponed.paymentHistory, [])
+
+  const restored = storage()
+  importBackup(JSON.stringify(createBackupSnapshot(store)), restored)
+  assert.deepEqual(loadDebts(restored), loadDebts(store))
+  assert.equal(getRemainingDebtInstallments(loadDebts(restored)[0]), 1)
+})
+
+test('remaining installment count decreases only when its linked transaction is cleared', () => {
+  const store = storage()
+  const paymentSchedule = scheduleFromForm({
+    ...createRecurringSchedule('biweekly', '2027-01-01'),
+    totalInstallments: 3,
+    completedInstallments: 0,
+    remainingTotal: null,
+    installmentAmount: null
+  }, '2027-01-01')
+  saveDebts([{
+    ...recurrence('biweekly', '2027-01-01'),
+    paymentHistory: [{
+      id: 'payment-1', transactionId: 11, total: 25, principal: 25, interest: 0, fees: 0,
+      date: '2027-01-01', scheduledDueDate: '2027-01-01', installmentNumber: 1, status: 'scheduled'
+    }],
+    paymentSchedule
+  }], store)
+  saveAccountData([{ id: 1, name: 'Checking', openingBalance: 500 }], [{
+    id: 11, accountId: 1, name: 'Provider plan', amount: -25, date: '2027-01-01', cleared: false,
+    linkedDebtId: 1, linkedDebtPaymentId: 'payment-1'
+  }], store)
+  const pendingDebt = loadDebts(store)[0]
+  assert.equal(getRemainingDebtInstallments(pendingDebt, loadSavedAccountData(store).transactions), 3)
+  assert.equal(pendingDebt.currentBalance, 500)
+  const legacyCompletedButUncleared = {
+    ...pendingDebt,
+    paymentHistory: pendingDebt.paymentHistory.map(payment => ({ ...payment, status: 'completed' }))
+  }
+  assert.equal(getRemainingDebtInstallments(
+    legacyCompletedButUncleared,
+    loadSavedAccountData(store).transactions
+  ), 3)
+
+  setOccurrenceTransactionCleared(11, true, store)
+  const clearedDebt = loadDebts(store)[0]
+  assert.equal(getRemainingDebtInstallments(clearedDebt, loadSavedAccountData(store).transactions), 2)
+  assert.equal(clearedDebt.paymentHistory[0].status, 'completed')
+
+  setOccurrenceTransactionCleared(11, false, store)
+  assert.equal(getRemainingDebtInstallments(loadDebts(store)[0], loadSavedAccountData(store).transactions), 3)
 })
 
 test('fully paid debts cannot postpone an installment', () => {

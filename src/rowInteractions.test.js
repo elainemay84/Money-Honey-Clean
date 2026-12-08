@@ -3947,6 +3947,85 @@ test('Edit Debt postpones a saved installment only after confirmation and previe
   ])
 })
 
+test('Edit Debt saves a manually entered remaining count and previews only that many recurring payments', async () => {
+  seedData()
+  const firstDate = shiftDate(localDate(), 5)
+  saveDebts([{
+    id: 45, name: 'Existing PayPal plan', type: 'Other', startingBalance: 120, currentBalance: 120,
+    minimumPayment: 25, interestRate: 0, paymentHistory: [],
+    paymentSchedule: scheduleFromForm(createRecurringSchedule('monthly', firstDate), firstDate)
+  }])
+  synchronizeDebtBills()
+  const transactionsBefore = readAccountData().transactions
+  const container = await render(Debt)
+  await click(container.querySelector('[aria-label="Debt row: Existing PayPal plan"]'))
+  await click(button(container.querySelector('[aria-label="Existing PayPal plan debt details"]'), 'Edit Debt'))
+  const form = container.querySelector('[aria-label="Edit debt form"] form')
+  const countField = form.querySelector('[aria-label="Remaining Installments"]')
+  assert.ok(countField)
+  assert.equal(countField.value, '')
+
+  await changeValue(countField, '1')
+  assert.equal(loadDebts(browser.localStorage)[0].paymentSchedule.totalInstallments, null)
+  await submit(form)
+
+  const saved = loadDebts(browser.localStorage)[0]
+  assert.equal(saved.paymentSchedule.frequency, 'monthly')
+  assert.equal(saved.paymentSchedule.totalInstallments, 1)
+  assert.equal(saved.paymentSchedule.completedInstallments, 0)
+  assert.equal(saved.paymentSchedule.remainingTotal, null)
+  assert.equal(saved.minimumPayment, 25)
+  assert.equal(saved.currentBalance, 120)
+  assert.equal(getDebtScheduledPayments(saved).length, 1)
+  assert.equal(saved.paymentHistory.length, 0)
+  assert.deepEqual(readAccountData().transactions, transactionsBefore)
+
+  await click(container.querySelector('[aria-label="Debt row: Existing PayPal plan"]'))
+  await click(button(container.querySelector('[aria-label="Existing PayPal plan debt details"]'), 'Edit Debt'))
+  const editForm = container.querySelector('[aria-label="Edit debt form"] form')
+  const section = [...editForm.querySelectorAll('details')].find(item =>
+    item.querySelector('summary')?.textContent === 'Postpone Payment'
+  )
+  const paymentSelect = section.querySelector('[aria-label="Payment to Postpone"]')
+  assert.equal(paymentSelect.options.length, 1)
+  const replacementDate = shiftDate(firstDate, 2)
+  await changeValue(section.querySelector('[aria-label="New Payment Date"]'), replacementDate)
+  assert.match(section.textContent, new RegExp(`${displayDate(firstDate)} → ${displayDate(replacementDate)}`))
+  assert.doesNotMatch(section.textContent, /Plus \d+ more scheduled payments/)
+})
+
+test('Edit Debt does not clear a saved completion baseline when the remaining count is cleared', async () => {
+  seedData()
+  const firstDate = shiftDate(localDate(), 5)
+  saveDebts([{
+    id: 46, name: 'Counted recurring plan', type: 'Other', startingBalance: 120, currentBalance: 120,
+    minimumPayment: 25, interestRate: 0, paymentHistory: [],
+    paymentSchedule: {
+      ...createRecurringSchedule('monthly', firstDate),
+      totalInstallments: 2,
+      completedInstallments: 1,
+      remainingTotal: null,
+      installmentAmount: null
+    }
+  }])
+  synchronizeDebtBills()
+  const container = await render(Debt)
+  await click(container.querySelector('[aria-label="Debt row: Counted recurring plan"]'))
+  await click(button(container.querySelector('[aria-label="Counted recurring plan debt details"]'), 'Edit Debt'))
+  const form = container.querySelector('[aria-label="Edit debt form"] form')
+  const countField = form.querySelector('[aria-label="Remaining Installments"]')
+
+  assert.equal(countField.value, '1')
+  await changeValue(countField, '')
+  assert.equal(countField.value, '1')
+  await submit(form)
+
+  const saved = loadDebts(browser.localStorage)[0]
+  assert.equal(saved.paymentSchedule.totalInstallments, 2)
+  assert.equal(saved.paymentSchedule.completedInstallments, 1)
+  assert.equal(saved.currentBalance, 120)
+})
+
 test('linked debt bill payment immediately advances next due date and keeps scheduled and actual dates distinct', async () => {
   seedData({ recurring: true })
   const scheduledDueDate = localDate()

@@ -1068,6 +1068,32 @@ export function getPostponableDebtPayments(debt, transactions = []) {
   })
 }
 
+export function getRemainingDebtInstallments(debt, transactions = []) {
+  const schedule = debt?.paymentSchedule
+  if (!schedule || schedule.kind === 'payment-plan' || !Number.isInteger(schedule.totalInstallments)) return null
+  const completedBaseline = Number(schedule.completedInstallments) || 0
+  const rows = getDebtScheduledPayments(debt)
+  const confirmedInstallments = new Set()
+  for (const payment of debt.paymentHistory ?? []) {
+    if (payment.reversedAt || payment.extraPayment || payment.transactionId == null) continue
+    const transaction = transactions.find(item =>
+      item.id === payment.transactionId
+      && item.linkedDebtId === debt.id
+      && item.linkedDebtPaymentId === payment.id
+      && item.cleared === true
+    )
+    if (!transaction) continue
+    const installment = rows.find(row =>
+      (payment.installmentNumber != null && row.installmentNumber === payment.installmentNumber)
+      || (payment.scheduledDueDate && row.scheduledDate === payment.scheduledDueDate)
+    )
+    if (installment?.installmentNumber > completedBaseline) {
+      confirmedInstallments.add(installment.installmentNumber)
+    }
+  }
+  return Math.max(0, schedule.totalInstallments - completedBaseline - confirmedInstallments.size)
+}
+
 export function getDebtPaymentScheduleConflicts(debt, changes, bills, transactions, debts = []) {
   const dates = new Set(changes.map(change => change.dueDate))
   const ownPaymentIds = new Set((debt.paymentHistory ?? [])

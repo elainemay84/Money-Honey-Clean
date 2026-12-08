@@ -34,6 +34,7 @@ export function createRecurringSchedule(frequency, startDate = '') {
 export function scheduleFromForm(schedule, nextDate) {
   if (schedule.kind === 'payment-plan') return createPaymentPlan(schedule.installments)
   const finite = schedule.totalInstallments !== '' && schedule.totalInstallments != null
+  const countOnly = finite && schedule.remainingTotal == null && schedule.installmentAmount == null
   return {
     ...schedule,
     startDate: schedule.startDate || nextDate || '',
@@ -44,7 +45,7 @@ export function scheduleFromForm(schedule, nextDate) {
     intervalDays: schedule.frequency === 'days' ? parseInstallmentCount(schedule.intervalDays, 'Interval') : null,
     totalInstallments: finite ? parseInstallmentCount(schedule.totalInstallments, 'Total installments') : null,
     completedInstallments: finite ? parseInstallmentCount(schedule.completedInstallments, 'Completed installments') : 0,
-    remainingTotal: finite ? parseFinancialAmount(schedule.remainingTotal, 'Remaining scheduled repayment total') : null,
+    remainingTotal: finite && !countOnly ? parseFinancialAmount(schedule.remainingTotal, 'Remaining scheduled repayment total') : null,
     installmentAmount: finite ? parseFinancialAmount(schedule.installmentAmount, 'Installment amount', { optional: true }) : null
   }
 }
@@ -206,6 +207,15 @@ export function validatePaymentSchedule(schedule) {
     }
     if (schedule.kind === 'pay-in-4' && schedule.totalInstallments !== 4) throw new Error('Pay in 4 requires four installments; use Custom for other plans.')
     const remaining = schedule.totalInstallments - schedule.completedInstallments
+    const countOnly = schedule.kind !== 'pay-in-4'
+      && schedule.remainingTotal == null
+      && schedule.installmentAmount == null
+    if (countOnly) {
+      if (remaining && !isScheduleDate(schedule.startDate)) {
+        throw new Error('Enter a first upcoming payment date for the remaining installments.')
+      }
+      return
+    }
     const cents = Math.round(schedule.remainingTotal * 100)
     if (!Number.isFinite(schedule.remainingTotal) || schedule.remainingTotal < 0 || !Number.isSafeInteger(cents)
       || Math.abs(cents / 100 - schedule.remainingTotal) > 0.000001) {
@@ -408,9 +418,12 @@ export function getDebtScheduledPayments(debt, limit = 12) {
     .map((row, index) => ({ ...row, dueDate: scheduleDateAdjustment(schedule, row, index)?.dueDate ?? row.dueDate })))
   if (!schedule || !isScheduleDate(schedule.startDate)) return []
   const finite = schedule.totalInstallments != null
+  const countOnly = finite && schedule.remainingTotal == null && schedule.installmentAmount == null
   const count = finite ? schedule.totalInstallments - schedule.completedInstallments : limit
   const cents = finite ? Math.round(schedule.remainingTotal * 100) : 0
-  const regular = finite
+  const regular = countOnly
+    ? Math.round((debt.minimumPayment ?? 0) * 100)
+    : finite
     ? schedule.installmentAmount == null ? Math.floor(cents / count) : Math.round(schedule.installmentAmount * 100)
     : Math.round((debt.minimumPayment ?? 0) * 100)
   return Array.from({ length: count }, (_, index) => {
@@ -420,7 +433,7 @@ export function getDebtScheduledPayments(debt, limit = 12) {
     return {
       scheduledDate: date,
       dueDate: adjustment?.dueDate ?? date,
-      amount: (finite && index === count - 1 ? cents - regular * (count - 1) : regular) / 100,
+      amount: (finite && !countOnly && index === count - 1 ? cents - regular * (count - 1) : regular) / 100,
       installmentNumber
     }
   })
