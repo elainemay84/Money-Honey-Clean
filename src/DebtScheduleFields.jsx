@@ -9,18 +9,26 @@ const DAYS = Array.from({ length: 31 }, (_, index) => index + 1)
 export default function DebtScheduleFields({ value, onChange, nextDate, nextPayment, error, fieldStyle, labelStyle }) {
   const frequency = value?.frequency ?? 'monthly'
   const finite = value?.totalInstallments != null && value.totalInstallments !== ''
-  // Saved Pay in 4 and custom plans are preserved exactly unless the user picks a replacement frequency.
-  const preserved = finite || !PAYMENT_FREQUENCY_OPTIONS.some(([key]) => key === frequency)
   const payInFour = value?.kind === 'pay-in-4'
+  const preserved = payInFour || !PAYMENT_FREQUENCY_OPTIONS.some(([key]) => key === frequency)
   const noteStyle = { margin: 0, fontSize: 11, color: '#79502A' }
   return (
     <div style={{ display: 'grid', gap: 6 }}>
       <label style={labelStyle}>Payment Frequency
         <select aria-label="Payment Frequency" value={preserved ? (payInFour ? 'pay-in-4' : '') : frequency} style={fieldStyle}
-          onChange={event => onChange({
-            ...createRecurringSchedule(event.target.value, nextDate ?? ''),
-            ...(value.dateAdjustments?.length ? { dateAdjustments: value.dateAdjustments } : {})
-          })}>
+          onChange={event => {
+            const replacement = createRecurringSchedule(event.target.value, nextDate ?? '')
+            onChange({
+              ...replacement,
+              ...(finite ? {
+                totalInstallments: value.totalInstallments,
+                completedInstallments: value.completedInstallments,
+                remainingTotal: value.remainingTotal,
+                installmentAmount: value.installmentAmount
+              } : {}),
+              ...(value.dateAdjustments?.length ? { dateAdjustments: value.dateAdjustments } : {})
+            })
+          }}>
           {preserved && (payInFour
             ? <option value="pay-in-4" disabled>Pay in 4 (saved plan)</option>
             : <option value="" disabled hidden>Saved schedule (preserved)</option>)}

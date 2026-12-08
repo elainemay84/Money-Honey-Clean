@@ -750,7 +750,8 @@ function updateDebtSchedule(bill, debt, managed) {
       const dateAdjustment = schedule.dateAdjustments?.find(change =>
         (change.installmentNumber != null && change.installmentNumber === item.installmentNumber)
         || (item.installmentNumber == null && change.installmentNumber == null && change.scheduleIndex === scheduleIndex)
-        || change.scheduledDate === item.scheduledDate
+        || (item.installmentNumber == null && change.installmentNumber == null
+          && change.scheduledDate === item.scheduledDate)
       )
       return {
         ...previous, ...item,
@@ -1002,6 +1003,41 @@ export function getAvailableDebtInstallments(debt, transactionId = null) {
   ))
 }
 
+function getDebtScheduleRowsForPostponement(debt) {
+  const schedule = debt.paymentSchedule
+  if (schedule.kind === 'payment-plan') {
+    return schedule.installments.map(row => ({
+      ...row,
+      dueDate: schedule.dateAdjustments?.find(item =>
+        item.installmentNumber === row.installmentNumber || item.scheduledDate === row.scheduledDate
+      )?.dueDate ?? row.dueDate
+    }))
+  }
+  if (schedule.totalInstallments == null) return []
+  return getDebtScheduledPayments(debt)
+}
+
+function isUnpaidDebtInstallment(debt, row, transactions) {
+  const payments = getInstallmentPaymentRecords(debt, row)
+  const linkedTransactions = getInstallmentTransactions(debt, row, payments, transactions)
+  if (linkedTransactions.length) return linkedTransactions.some(transaction => transaction.cleared !== true)
+  if (payments.length) return payments.some(payment => payment.status === 'scheduled')
+  return row.paid !== true
+}
+
+export function getDebtPostponementBlockReason(debt, transactions = []) {
+  const schedule = debt?.paymentSchedule
+  if (!schedule) return 'This debt has no saved payment schedule, so its remaining payment dates cannot be identified.'
+  if (Number(debt.currentBalance) <= 0) return 'This debt has no outstanding balance and no remaining payments to postpone.'
+  if (schedule.kind !== 'payment-plan' && schedule.totalInstallments == null) {
+    return 'This recurring schedule does not record how many installments remain. Set the actual installment count in Payment Setup before postponing; no dates were changed.'
+  }
+  const rows = getDebtScheduleRowsForPostponement(debt)
+    .filter(row => isUnpaidDebtInstallment(debt, row, transactions))
+  if (!rows.length) return 'No unpaid installments remain in the saved schedule.'
+  return ''
+}
+
 function getInstallmentPaymentRecords(debt, row) {
   return (debt.paymentHistory ?? []).filter(payment => !payment.reversedAt && (
     (row.installmentNumber != null && payment.installmentNumber === row.installmentNumber)
@@ -1023,23 +1059,62 @@ function getInstallmentTransactions(debt, row, payments, transactions) {
 }
 
 export function getPostponableDebtPayments(debt, transactions = []) {
-  if (!debt?.paymentSchedule) return []
-  const paidNumbers = getPaidInstallmentNumbers(debt)
-  const rows = debt.paymentSchedule.kind === 'payment-plan'
-    ? debt.paymentSchedule.installments
-      .filter(row => !row.paid)
-      .map(row => ({
-        ...row,
-        dueDate: debt.paymentSchedule.dateAdjustments?.find(item => item.scheduledDate === row.scheduledDate)?.dueDate ?? row.dueDate
-      }))
-    : getDebtScheduledPayments(debt, 600)
+  if (getDebtPostponementBlockReason(debt, transactions)) return []
+  const rows = getDebtScheduleRowsForPostponement(debt)
   return rows.filter(row => {
-    if (row.installmentNumber != null && paidNumbers.has(row.installmentNumber)) return false
-    const payments = getInstallmentPaymentRecords(debt, row)
-    if (payments.some(payment => payment.status !== 'scheduled')) return false
-    return !getInstallmentTransactions(debt, row, payments, transactions)
-      .some(transaction => transaction.cleared === true)
+    return isUnpaidDebtInstallment(debt, row, transactions)
+      && !getInstallmentTransactions(debt, row, getInstallmentPaymentRecords(debt, row), transactions)
+        .some(transaction => transaction.cleared === true)
   })
+}
+
+export function getDebtPaymentScheduleConflicts(debt, changes, bills, transactions, debts = []) {
+  const dates = new Set(changes.map(change => change.dueDate))
+  const ownPaymentIds = new Set((debt.paymentHistory ?? [])
+    .filter(payment => !payment.reversedAt)
+    .map(payment => payment.id).filter(id => id != null))
+  const ownBill = bills.find(bill => bill.id === debt.billId || bill.debtId === debt.id)
+  const ownOccurrenceIds = new Set(changes.map(change =>
+    ownBill ? `bill:${ownBill.id}:${change.scheduledDate}` : null
+  ).filter(Boolean))
+  const otherBills = bills.filter(bill => bill.id !== ownBill?.id && bill.debtId !== debt.id)
+  const conflicts = []
+  const billOccurrences = new Map()
+
+  for (const date of dates) {
+    const occurrences = getBillOccurrencesInRange(otherBills, date, date, transactions)
+    for (const occurrence of occurrences) {
+      billOccurrences.set(occurrence.occurrenceId, occurrence)
+      conflicts.push({
+        date,
+        kind: 'bill',
+        name: occurrence.name,
+        amount: Math.abs(occurrence.amount),
+        occurrenceId: occurrence.occurrenceId
+      })
+    }
+  }
+
+  for (const transaction of transactions) {
+    if (!dates.has(transaction.date)
+      || transaction.linkedDebtId === debt.id
+      || ownPaymentIds.has(transaction.linkedDebtPaymentId)) continue
+    const occurrenceId = transaction.linkedBillOccurrenceId
+      ?? (transaction.linkedOccurrenceType === 'bill' ? transaction.linkedOccurrenceId : null)
+    if (occurrenceId && ownOccurrenceIds.has(occurrenceId)) continue
+    if (occurrenceId && billOccurrences.has(occurrenceId)) continue
+    const linkedDebt = debts.find(item => item.id === transaction.linkedDebtId)
+    if (!occurrenceId && transaction.linkedDebtId == null && transaction.linkedDebtPaymentId == null) continue
+    conflicts.push({
+      date: transaction.date,
+      kind: 'transaction',
+      name: transaction.name,
+      amount: Math.abs(transaction.amount ?? 0),
+      debtName: linkedDebt?.name ?? '',
+      occurrenceId
+    })
+  }
+  return conflicts
 }
 
 export function postponeDebtPayment(
@@ -1063,6 +1138,8 @@ export function postponeDebtPayment(
   }
   const accountData = loadSavedAccountData(storage)
   const transactions = accountData?.transactions ?? []
+  const blockReason = getDebtPostponementBlockReason(debt)
+  if (blockReason) throw new Error(blockReason)
   const availableRows = getPostponableDebtPayments(debt, transactions)
   if (!availableRows.some(row => row.scheduledDate === scheduledDate)) {
     throw new Error('This installment is completed, cleared, or no longer available to postpone.')
@@ -1073,7 +1150,7 @@ export function postponeDebtPayment(
       ...row,
       dueDate: debt.paymentSchedule.dateAdjustments?.find(item => item.scheduledDate === row.scheduledDate)?.dueDate ?? row.dueDate
     })).sort((a, b) => a.installmentNumber - b.installmentNumber)
-    : getDebtScheduledPayments(debt, 600)
+    : getDebtScheduledPayments(debt)
   const availableDates = new Set(availableRows.map(row => row.scheduledDate))
   const lockedDates = new Map(allRows.filter(row => !availableDates.has(row.scheduledDate)).map(row => {
     const payments = getInstallmentPaymentRecords(debt, row)
