@@ -3122,7 +3122,7 @@ test('rescanning an editable plan carries date hints through suggestion review w
   await chooseStatementFile(form, 'Statement image')
   await click(button(form, 'Apply Suggestions to Form'))
   assert.equal(form.querySelector('[aria-label="Installment 1 date"]').value, '2026-12-18')
-  assert.equal(form.querySelector('[aria-label="Generated schedule frequency"]').value, 'monthly')
+  assert.equal(form.querySelector('[aria-label="Generated schedule frequency"]'), null)
   assert.equal(form.querySelector('[aria-label="Installment 6 date"]').value, '2027-05-18')
   assert.equal(form.querySelector('[aria-label="Installment 6 amount"]').value, '106.56')
   assert.equal(form.querySelector('[aria-label="Balance Owing"]').value, '20')
@@ -3136,6 +3136,7 @@ test('rescanning an editable plan carries date hints through suggestion review w
   await submit(form)
   const saved = loadDebts().find(debt => debt.id === 7)
   assert.equal(saved.currentBalance, 639.31)
+  assert.equal(saved.paymentSchedule.frequency, 'explicit')
   assert.equal(saved.paymentSchedule.installments[0].dueDate, '2026-12-18')
   assert.equal(saved.paymentSchedule.installments[5].dueDate, '2027-05-18')
   assert.deepEqual(saved.paymentHistory, [])
@@ -3919,6 +3920,7 @@ test('Edit Debt postpones a saved installment only after confirmation and previe
   await click(button(section, 'Confirm Postponement'))
   const after = JSON.parse(localStorage.getItem('money-honey-debts')).debts[0]
   assert.equal(after.currentBalance, 75)
+  assert.equal(after.paymentSchedule.frequency, 'biweekly')
   assert.equal(after.paymentSchedule.dateAdjustments.find(item => item.scheduleIndex === 0).dueDate, newDate)
   assert.equal(after.paymentSchedule.dateAdjustments.find(item => item.scheduleIndex === 1).dueDate, shiftDate(newDate, 14))
   assert.deepEqual(after.paymentSchedule.dateAdjustments.map(item => item.dueDate), [
@@ -3947,18 +3949,60 @@ test('Edit Debt postpones a saved installment only after confirmation and previe
   ])
 })
 
-test('Edit Debt previews every custom-plan change and ignores unrelated Bills on those dates', async () => {
+test('Edit Debt confirms and persists the three custom-plan postponements without changing installment identities', async t => {
+  const previousConfirm = browser.confirm
+  t.after(() => { browser.confirm = previousConfirm })
   seedData()
   const paymentSchedule = createPaymentPlan([
-    { dueDate: '2026-12-21', amount: 79.50 },
-    { dueDate: '2027-01-06', amount: 79.50 },
-    { dueDate: '2027-01-22', amount: 79.49 }
+    { dueDate: '2026-12-21', amount: 79.50, installmentNumber: 3 },
+    { dueDate: '2027-01-06', amount: 79.50, installmentNumber: 1 },
+    { dueDate: '2027-01-22', amount: 79.49, installmentNumber: 2 }
   ])
   saveDebts([{
     id: 47, name: 'PayPal - Dyson', type: 'Other', startingBalance: 402.77, currentBalance: 238.49,
     minimumPayment: 79.50, interestRate: 0, paymentHistory: [], paymentSchedule
   }])
   synchronizeDebtBills()
+  const billId = loadDebts(browser.localStorage)[0].billId
+  const paymentHistory = paymentSchedule.installments.map(row => {
+    const transactionId = 800 + row.installmentNumber
+    const billOccurrenceId = `bill:${billId}:${row.scheduledDate}`
+    return {
+      id: `payment-${row.installmentNumber}`,
+      sequence: row.installmentNumber,
+      transactionId,
+      date: row.scheduledDate,
+      total: row.amount,
+      principal: row.amount,
+      interest: 0,
+      fees: 0,
+      status: 'scheduled',
+      installmentNumber: row.installmentNumber,
+      scheduledDueDate: row.scheduledDate,
+      billOccurrenceId
+    }
+  })
+  saveDebts([{ ...loadDebts(browser.localStorage)[0], paymentHistory }])
+  const transactions = paymentSchedule.installments.map(row => {
+    const transactionId = 800 + row.installmentNumber
+    const billOccurrenceId = `bill:${billId}:${row.scheduledDate}`
+    return {
+      id: transactionId,
+      accountId: 1,
+      name: 'PayPal - Dyson',
+      amount: -row.amount,
+      date: row.scheduledDate,
+      cleared: false,
+      linkedDebtId: 47,
+      linkedDebtPaymentId: `payment-${row.installmentNumber}`,
+      debtPaymentStatus: 'scheduled',
+      linkedBillOccurrenceId: billOccurrenceId,
+      linkedOccurrenceType: 'bill',
+      linkedOccurrenceId: billOccurrenceId,
+      transactionType: 'debt-payment'
+    }
+  })
+  saveAccountData([{ id: 1, name: 'Checking', openingBalance: 1000 }], transactions)
   const savedBills = JSON.parse(localStorage.getItem('money-honey-bills'))
   saveBillData({
     ...savedBills,
@@ -3977,16 +4021,87 @@ test('Edit Debt previews every custom-plan change and ignores unrelated Bills on
   )
   const preview = section.querySelector('[aria-label="Postponement preview"]')
 
-  assert.equal(section.querySelector('[aria-label="Generated schedule frequency"]'), null)
+  assert.equal(form.querySelector('[aria-label="Generated schedule frequency"]'), null)
+  assert.equal(form.querySelector('[aria-label="Number of payments"]'), null)
   await changeValue(section.querySelector('[aria-label="New Payment Date"]'), '2027-01-14')
-  assert.match(preview.textContent, /Payment 1 · Dec 21, 2026 → Jan 14, 2027 · \$79\.50/)
-  assert.match(preview.textContent, /Payment 2 · Jan 6, 2027 → Jan 30, 2027 · \$79\.50/)
-  assert.match(preview.textContent, /Payment 3 · Jan 22, 2027 → Feb 15, 2027 · \$79\.49/)
+  assert.match(preview.textContent, /Payment 3 · Dec 21, 2026 → Jan 14, 2027 · \$79\.50/)
+  assert.match(preview.textContent, /Payment 1 · Jan 6, 2027 → Jan 30, 2027 · \$79\.50/)
+  assert.match(preview.textContent, /Payment 2 · Jan 22, 2027 → Feb 15, 2027 · \$79\.49/)
   assert.equal(section.querySelector('[role="status"]'), null)
 
-  await click(section.querySelector('[aria-label="Move Following Payments"]'))
-  assert.match(preview.textContent, /Payment 1 · Dec 21, 2026 → Jan 14, 2027 · \$79\.50/)
-  assert.doesNotMatch(preview.textContent, /Payment 2|Payment 3/)
+  const confirmButton = button(section, 'Confirm Postponement')
+  assert.equal(confirmButton.disabled, false)
+  browser.confirm = () => true
+  await click(confirmButton)
+
+  const updatedDebt = loadDebts(browser.localStorage).find(debt => debt.id === 47)
+  const updatedRows = getDebtScheduledPayments(updatedDebt)
+  assert.equal(updatedDebt.paymentSchedule.frequency, 'explicit')
+  assert.equal(updatedRows.length, 3)
+  assert.deepEqual(updatedRows.map(row => [row.dueDate, row.amount, row.installmentNumber]), [
+    ['2027-01-14', 79.50, 3],
+    ['2027-01-30', 79.50, 1],
+    ['2027-02-15', 79.49, 2]
+  ])
+  assert.equal(updatedDebt.currentBalance, 238.49)
+
+  const updatedTransactions = readAccountData().transactions
+  assert.deepEqual(updatedTransactions.map(transaction => [
+    transaction.id,
+    transaction.date,
+    transaction.amount,
+    transaction.linkedDebtId,
+    transaction.linkedDebtPaymentId,
+    transaction.cleared
+  ]), [
+    [803, '2027-01-14', -79.50, 47, 'payment-3', false],
+    [801, '2027-01-30', -79.50, 47, 'payment-1', false],
+    [802, '2027-02-15', -79.49, 47, 'payment-2', false]
+  ])
+
+  const updatedBill = JSON.parse(localStorage.getItem('money-honey-bills')).bills.find(bill => bill.debtId === 47)
+  assert.deepEqual(getBillOccurrencesInRange([updatedBill], '2026-12-21', '2027-02-15', updatedTransactions)
+    .map(occurrence => [occurrence.dueDate, occurrence.amount]), [
+    ['2027-01-14', 79.50],
+    ['2027-01-30', 79.50],
+    ['2027-02-15', 79.49]
+  ])
+  assert.match(section.textContent, /Payment date updated/)
+})
+
+test('Edit Debt surfaces a clear error when a debt changes before postponement confirmation', async t => {
+  const previousConfirm = browser.confirm
+  t.after(() => { browser.confirm = previousConfirm })
+  seedData()
+  const firstDate = '2026-12-21'
+  const schedule = createPaymentPlan([
+    { dueDate: firstDate, amount: 25 },
+    { dueDate: '2027-01-06', amount: 25 }
+  ])
+  saveDebts([{
+    id: 48, name: 'Stale plan', type: 'Other', startingBalance: 50, currentBalance: 50,
+    minimumPayment: 25, interestRate: 0, paymentHistory: [], paymentSchedule: schedule
+  }])
+  synchronizeDebtBills()
+  const container = await render(Debt)
+  await click(container.querySelector('[aria-label="Debt row: Stale plan"]'))
+  await click(button(container.querySelector('[aria-label="Stale plan debt details"]'), 'Edit Debt'))
+  const form = container.querySelector('[aria-label="Edit debt form"] form')
+  const section = [...form.querySelectorAll('details')].find(item =>
+    item.querySelector('summary')?.textContent === 'Postpone Payment'
+  )
+  await changeValue(section.querySelector('[aria-label="New Payment Date"]'), '2027-01-14')
+
+  browser.confirm = () => true
+  const savedData = JSON.parse(localStorage.getItem('money-honey-debts'))
+  savedData.debts[0].currentBalance = 49
+  localStorage.setItem('money-honey-debts', JSON.stringify(savedData))
+  await click(button(section, 'Confirm Postponement'))
+
+  assert.match(section.textContent,
+    /Unable to postpone payment: This debt changed while you were reviewing/)
+  assert.equal(loadDebts(browser.localStorage)[0].paymentSchedule.dateAdjustments?.length ?? 0, 0)
+  assert.equal(loadDebts(browser.localStorage)[0].currentBalance, 49)
 })
 
 test('Edit Debt saves a manually entered remaining count and previews only that many recurring payments', async () => {

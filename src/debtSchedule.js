@@ -342,7 +342,9 @@ export function previewDebtPaymentPostponement(
         ...row,
         dueDate: scheduleDateAdjustment(schedule, row, schedule.installments.indexOf(row))?.dueDate ?? row.dueDate
       }))
-      .sort((a, b) => a.installmentNumber - b.installmentNumber)
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate)
+        || a.scheduledDate.localeCompare(b.scheduledDate)
+        || a.installmentNumber - b.installmentNumber)
     : getDebtScheduledPayments(debt)
   const selectedIndex = rows.findIndex(row => row.scheduledDate === selectedScheduledDate)
   if (selectedIndex < 0) throw new Error('Choose an unpaid installment from the saved schedule.')
