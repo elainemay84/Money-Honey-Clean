@@ -339,7 +339,7 @@ export function calculatePaycheckForecast({
   forecastEndDate
 }) {
   const spendingAccounts = accounts.filter(isSpendingAccount)
-  const forecastBills = getDebtForecastBills(bills, debts)
+  const forecastBills = getDebtForecastBills(bills, debts, transactions)
   const activeIncomeSchedules = incomes.filter(income =>
     !income.archived && income.active !== false
   )

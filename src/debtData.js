@@ -5,7 +5,7 @@ import {
   loadSavedAccountData,
   saveAccountData
 } from './accountStorage.js'
-import { getDebtScheduledPayments, getNextScheduledDebtPayment, getPaidInstallmentNumbers, isScheduleDate, previewDebtPaymentPostponement, sortPaymentPlanInstallments, validatePaymentSchedule } from './debtSchedule.js'
+import { getDebtInstallmentProgress, getDebtScheduledPayments, getNextScheduledDebtPayment, getPaidInstallmentNumbers, isScheduleDate, previewDebtPaymentPostponement, sortPaymentPlanInstallments, validatePaymentSchedule } from './debtSchedule.js'
 import {
   createBillId,
   BILL_STORAGE_KEY,
@@ -293,8 +293,40 @@ export function deleteDebtAssignee(name, storage = localStorage) {
   return changeDebtAssignee(name, null, storage)
 }
 
-export function isDebtPaidOff(debt) {
-  return Number(debt?.currentBalance) <= 0
+export function getDebtCompletionStatus(debt, transactions = []) {
+  if (!debt) return null
+  const verifiedPayments = (debt.paymentHistory ?? []).filter(payment => {
+    if (payment.reversedAt) return false
+    const transaction = transactions.find(item =>
+      item.id === payment.transactionId
+      && item.linkedDebtId === debt.id
+      && item.linkedDebtPaymentId === payment.id
+    )
+    return transaction?.cleared === true && transaction.amount < 0
+  })
+  const pendingPayments = (debt.paymentHistory ?? []).some(payment => {
+    if (payment.reversedAt) return false
+    const transaction = transactions.find(item =>
+      item.id === payment.transactionId
+      && item.linkedDebtId === debt.id
+      && item.linkedDebtPaymentId === payment.id
+    )
+    return transaction && transaction.cleared !== true
+  }) || transactions.some(transaction => transaction.linkedDebtId === debt.id && transaction.cleared !== true)
+  const progress = getDebtInstallmentProgress(debt, transactions)
+  const balanceIsZero = Number(debt.currentBalance) <= 0
+  if (progress) {
+    if (progress.completed === progress.total && balanceIsZero && !pendingPayments) return 'Completed'
+    if (progress.completed === progress.total || balanceIsZero) return 'Needs Review'
+    return null
+  }
+  if (!balanceIsZero) return null
+  if (!verifiedPayments.length || pendingPayments) return 'Needs Review'
+  return 'Completed'
+}
+
+export function isDebtPaidOff(debt, transactions = []) {
+  return getDebtCompletionStatus(debt, transactions) === 'Completed'
 }
 
 function isTransactionLinkedToDebt(transaction, debt) {
@@ -469,9 +501,15 @@ export function getDebtRemainingPercent(debt) {
   return Math.min(100, Math.max(0, (debt.currentBalance / debt.startingBalance) * 100))
 }
 
-export function getDebtPrincipalPaid(debt) {
+export function getDebtPrincipalPaid(debt, transactions = []) {
   return roundMoney((debt.paymentHistory ?? [])
-    .filter(payment => !payment.reversedAt && payment.status !== 'scheduled')
+    .filter(payment => !payment.reversedAt && transactions.some(transaction =>
+      transaction.id === payment.transactionId
+      && transaction.linkedDebtId === debt.id
+      && transaction.linkedDebtPaymentId === payment.id
+      && transaction.cleared === true
+      && transaction.amount < 0
+    ))
     .reduce((sum, payment) => sum + payment.principal, 0))
 }
 
@@ -546,7 +584,7 @@ export function getDebtScheduleStatus(debt, bills, transactions = [], today = ne
   const savedBill = bills.find(item => item.id === debt.billId && item.debtId === debt.id)
     ?? bills.find(item => item.debtId === debt.id)
     ?? bills.find(item => item.id === debt.billId && item.debtId == null)
-  const bill = savedBill && debt.paymentSchedule ? updateDebtSchedule(savedBill, debt, false) : savedBill
+  const bill = savedBill && debt.paymentSchedule ? updateDebtSchedule(savedBill, debt, false, transactions) : savedBill
   if (!bill || !validISODate(bill.dueDate) || bill.archived || bill.active === false) {
     const nextDueDate = getNextDebtPaymentDue(debt, today)
     const pastDue = validISODate(nextDueDate) && nextDueDate < today
@@ -718,32 +756,103 @@ function debtBillFrequency(frequency) {
   return frequency === 'days' ? 'interval' : frequency === 'annual' ? 'yearly' : frequency ?? 'monthly'
 }
 
-function updateDebtSchedule(bill, debt, managed) {
+function getDebtScheduleRows(debt, generatedSchedule) {
+  const schedule = debt.paymentSchedule
+  if (schedule?.kind !== 'payment-plan') return generatedSchedule
+  return sortPaymentPlanInstallments(schedule.installments.map((row, index) => {
+    const adjustment = schedule.dateAdjustments?.find(change =>
+      (change.installmentNumber != null && change.installmentNumber === row.installmentNumber)
+      || (change.scheduledDate === row.scheduledDate)
+      || (change.installmentNumber == null && change.scheduleIndex === index)
+    )
+    return { ...row, dueDate: adjustment?.dueDate ?? row.dueDate }
+  }))
+}
+
+function getLinkedPaymentRow(debt, payment, scheduleRows) {
+  if (Number.isInteger(payment.installmentNumber)) {
+    return scheduleRows.find(row => row.installmentNumber === payment.installmentNumber)
+  }
+  if (debt.billId != null && payment.billOccurrenceId) {
+    const occurrenceId = `bill:${debt.billId}:`
+    if (payment.billOccurrenceId.startsWith(occurrenceId)) {
+      const scheduledDate = payment.billOccurrenceId.slice(occurrenceId.length)
+      const row = scheduleRows.find(item => item.scheduledDate === scheduledDate)
+      if (row) return row
+    }
+  }
+  return scheduleRows.find(row => row.scheduledDate === payment.scheduledDueDate) ?? null
+}
+
+function getVerifiedDebtPaymentRows(debt, transactions, scheduleRows) {
+  return (debt.paymentHistory ?? []).flatMap(payment => {
+    if (payment.reversedAt || payment.transactionId == null) return []
+    const transaction = transactions.find(item =>
+      item.id === payment.transactionId
+      && item.linkedDebtId === debt.id
+      && item.linkedDebtPaymentId === payment.id
+      && item.amount < 0
+      && typeof item.cleared === 'boolean'
+    )
+    if (!transaction) return []
+    const row = getLinkedPaymentRow(debt, payment, scheduleRows)
+    const linkedOccurrenceId = transaction.linkedBillOccurrenceId
+      ?? (transaction.linkedOccurrenceType === 'bill' ? transaction.linkedOccurrenceId : null)
+    const linkedOccurrence = typeof linkedOccurrenceId === 'string'
+      ? /^bill:(\d+):(\d{4}-\d{2}-\d{2})$/.exec(linkedOccurrenceId)
+      : null
+    const linkedOccurrenceDate = linkedOccurrence
+      && (debt.billId == null || Number(linkedOccurrence[1]) === debt.billId)
+      && validISODate(linkedOccurrence[2])
+      ? linkedOccurrence[2]
+      : null
+    return row ? [{
+      payment,
+      transaction,
+      row,
+      occurrenceDate: linkedOccurrenceDate
+        ?? (validISODate(payment.scheduledDueDate) ? payment.scheduledDueDate : row.scheduledDate)
+    }] : []
+  })
+}
+
+function updateDebtSchedule(bill, debt, managed, transactions = []) {
   const schedule = debt.paymentSchedule
   const finite = schedule?.totalInstallments != null
   const generatedSchedule = schedule ? getDebtScheduledPayments(debt, 600) : []
+  const scheduleRows = getDebtScheduleRows(debt, generatedSchedule)
   const generated = finite ? generatedSchedule : []
   const history = preserveDebtBillHistory(bill)
+  const verifiedPayments = getVerifiedDebtPaymentRows(debt, transactions, scheduleRows)
+  const linkedPaymentDates = new Set(verifiedPayments.map(({ occurrenceDate }) => occurrenceDate))
+  const linkedPaymentNumbers = new Set(verifiedPayments
+    .map(({ row }) => row.installmentNumber).filter(Number.isInteger))
   const historicalDates = new Set([
     ...(bill.paymentHistory ?? []).map(item => item.dueDate),
-    ...(debt.paymentHistory ?? []).filter(item => !item.reversedAt && item.status !== 'scheduled').map(item => item.scheduledDueDate)
+    ...linkedPaymentDates
   ])
-  const paidNumbers = finite ? getPaidInstallmentNumbers(debt) : new Set()
+  const paidNumbers = new Set(verifiedPayments
+    .filter(({ transaction }) => transaction.cleared === true)
+    .map(({ row }) => row.installmentNumber).filter(Number.isInteger))
   const historicalNumbers = new Set(history.filter(item => historicalDates.has(item.scheduledDate))
     .map(item => item.installmentNumber).filter(Number.isInteger))
-  const overrides = finite ? [
+  const scheduleOverrides = finite ? [
     ...history.filter(item => historicalDates.has(item.scheduledDate)).map(item => {
       const row = schedule.kind === 'payment-plan'
         ? schedule.installments.find(entry => entry.scheduledDate === item.scheduledDate) : null
       const dateAdjustment = schedule.dateAdjustments?.find(change => change.scheduledDate === item.scheduledDate)
-      const paid = (debt.paymentHistory ?? []).some(payment => !payment.reversedAt && payment.status !== 'scheduled' && payment.scheduledDueDate === item.scheduledDate)
-        || (bill.paymentHistory ?? []).some(payment => payment.dueDate === item.scheduledDate
+      const paid = verifiedPayments.some(({ occurrenceDate, transaction }) =>
+        occurrenceDate === item.scheduledDate && transaction.cleared === true
+      ) || (bill.paymentHistory ?? []).some(payment => payment.dueDate === item.scheduledDate
           && (payment.paid || payment.cleared || payment.transactionId != null))
       if (dateAdjustment) return { ...item, dueDate: dateAdjustment.dueDate }
       return row && !paid && item.planDueDate != null && item.planDueDate !== row.dueDate
         ? { ...item, dueDate: row.dueDate, planDueDate: row.dueDate } : item
     }),
-    ...generated.filter(item => !historicalDates.has(item.scheduledDate) && !paidNumbers.has(item.installmentNumber) && !historicalNumbers.has(item.installmentNumber)).map(item => {
+    ...generated.filter(item => !historicalDates.has(item.scheduledDate)
+      && !paidNumbers.has(item.installmentNumber)
+      && !linkedPaymentNumbers.has(item.installmentNumber)
+      && !historicalNumbers.has(item.installmentNumber)).map(item => {
       const previous = (bill.occurrenceOverrides ?? []).find(override => override.scheduledDate === item.scheduledDate)
       const explicit = schedule.kind === 'payment-plan'
       const scheduleIndex = generatedSchedule.findIndex(generatedItem => generatedItem.scheduledDate === item.scheduledDate)
@@ -774,6 +883,47 @@ function updateDebtSchedule(bill, debt, managed) {
       return row ? { ...change, scheduledDate: row.scheduledDate } : change
     })
   ] : history
+  const pendingPlanOverrides = schedule?.kind === 'payment-plan'
+    ? schedule.installments.filter(row => !row.paid && row.status === 'pending').map(row => {
+      const existing = scheduleOverrides.find(item => item.scheduledDate === row.scheduledDate)
+      const dateAdjustment = schedule.dateAdjustments?.find(change =>
+        (change.installmentNumber != null && change.installmentNumber === row.installmentNumber)
+        || change.scheduledDate === row.scheduledDate
+      )
+      return {
+        ...existing,
+        ...row,
+        dueDate: dateAdjustment?.dueDate ?? row.dueDate,
+        name: existing?.name ?? bill.name,
+        amount: existing?.amount ?? row.amount
+      }
+    }) : []
+  const linkedPaymentOverrides = verifiedPayments.map(({ transaction, row, occurrenceDate }) => {
+    const previous = scheduleOverrides.find(item => item.scheduledDate === occurrenceDate)
+      ?? pendingPlanOverrides.find(item => item.scheduledDate === occurrenceDate)
+      ?? (bill.occurrenceOverrides ?? []).find(item => item.scheduledDate === occurrenceDate)
+    const hasInstallmentDateAdjustment = schedule.dateAdjustments?.some(change =>
+      (change.installmentNumber != null && change.installmentNumber === row.installmentNumber)
+      || change.scheduledDate === row.scheduledDate
+    )
+    return {
+      ...previous,
+      ...row,
+      scheduledDate: occurrenceDate,
+      dueDate: occurrenceDate === row.scheduledDate || hasInstallmentDateAdjustment
+        ? row.dueDate
+        : previous?.dueDate ?? occurrenceDate,
+      name: previous?.name ?? bill.name,
+      amount: previous?.amount ?? row.amount,
+      transactionId: transaction.id
+    }
+  })
+  const overridesByDate = new Map()
+  for (const override of [...scheduleOverrides, ...pendingPlanOverrides, ...linkedPaymentOverrides]) {
+    const previous = overridesByDate.get(override.scheduledDate)
+    overridesByDate.set(override.scheduledDate, previous ? { ...previous, ...override } : override)
+  }
+  const overrides = [...overridesByDate.values()]
   return {
     ...bill,
     name: debt.name,
@@ -789,7 +939,7 @@ function updateDebtSchedule(bill, debt, managed) {
   }
 }
 
-export function getDebtForecastBills(bills, debts) {
+export function getDebtForecastBills(bills, debts, transactions = []) {
   let result = [...bills]
   for (const debt of debts) {
     if (debt.archived || !debtHasPaymentSchedule(debt)) continue
@@ -807,45 +957,7 @@ export function getDebtForecastBills(bills, debts) {
       paymentHistory: [],
       occurrenceOverrides: []
     }
-    const paymentHistory = [
-      ...(source.paymentHistory ?? []),
-      ...(debt.paymentHistory ?? []).filter(payment =>
-        !payment.reversedAt && payment.status !== 'scheduled' && payment.scheduledDueDate && payment.transactionId != null
-      ).map(payment => ({
-        dueDate: payment.scheduledDueDate,
-        transactionId: payment.transactionId
-      }))
-    ]
-    const historicalOverrides = (debt.paymentHistory ?? []).filter(payment =>
-      !payment.reversedAt && payment.status !== 'scheduled' && payment.scheduledDueDate && payment.transactionId != null
-      && !source.occurrenceOverrides?.some(item => item.scheduledDate === payment.scheduledDueDate)
-    ).map(payment => ({
-      scheduledDate: payment.scheduledDueDate,
-      dueDate: debt.paymentSchedule?.installments?.find(row =>
-        row.scheduledDate === payment.scheduledDueDate
-      )?.dueDate ?? payment.scheduledDueDate,
-      name: debt.name,
-      amount: payment.total,
-      installmentNumber: payment.installmentNumber
-    }))
-    const pendingOverrides = debt.paymentSchedule?.kind === 'payment-plan'
-      ? debt.paymentSchedule.installments.filter(row =>
-        !row.paid && row.status === 'pending'
-      ).map(row => ({
-        ...row,
-        ...source.occurrenceOverrides?.find(item => item.scheduledDate === row.scheduledDate)
-      })) : []
-    const projected = updateDebtSchedule({
-      ...source,
-      paymentHistory,
-      occurrenceOverrides: [...(source.occurrenceOverrides ?? []), ...historicalOverrides]
-    }, debt, Boolean(source.debtManaged))
-    projected.occurrenceOverrides = [
-      ...projected.occurrenceOverrides,
-      ...pendingOverrides.filter(row =>
-        !projected.occurrenceOverrides.some(item => item.scheduledDate === row.scheduledDate)
-      )
-    ]
+    const projected = updateDebtSchedule(source, debt, Boolean(source.debtManaged), transactions)
     result = linked
       ? result.map(bill => bill === linked ? projected : bill)
       : [...result, projected]
@@ -860,6 +972,7 @@ export function synchronizeDebtBills(storage = localStorage, choices = {}, debtI
   const data = loadBillData([], storage)
   let bills = data.bills
   let debts = loadDebts(storage)
+  const transactions = loadSavedAccountData(storage)?.transactions ?? []
   let billsChanged = false
   let debtsChanged = false
 
@@ -899,7 +1012,7 @@ export function synchronizeDebtBills(storage = localStorage, choices = {}, debtI
     if (linked) {
       const managed = Boolean(linked.debtManaged)
       bills = bills.map(bill => bill.id === linked.id
-        ? updateDebtSchedule(bill, debt, managed)
+        ? updateDebtSchedule(bill, debt, managed, transactions)
         : bill)
       billsChanged = true
       if (debt.billId === linked.id) return debt
@@ -918,7 +1031,7 @@ export function synchronizeDebtBills(storage = localStorage, choices = {}, debtI
     }
     if (matching) {
       bills = bills.map(bill => bill.id === matching.id
-        ? { ...updateDebtSchedule(bill, debt, false), debtManaged: false }
+        ? { ...updateDebtSchedule(bill, debt, false, transactions), debtManaged: false }
         : bill)
       billsChanged = true
       if (debt.billId === matching.id) return debt
@@ -942,7 +1055,7 @@ export function synchronizeDebtBills(storage = localStorage, choices = {}, debtI
       archived: false,
       paymentHistory: [],
       occurrenceOverrides: []
-    }, debt, true)]
+    }, debt, true, transactions)]
     billsChanged = true
     debtsChanged = true
     return { ...debt, billId: id }
@@ -1279,8 +1392,43 @@ export function postponeDebtPayment(
   }
 }
 
-function isFutureUncleared(transaction) {
-  return !transaction.cleared && transaction.date > new Date().toLocaleDateString('en-CA')
+function applyClearedDebtPrincipal(debt, payment) {
+  if (payment.balanceAdjustmentApplied) return
+  if (payment.balanceAdjustmentNeedsReview) {
+    payment.balanceReviewRequired = true
+    return
+  }
+  const calculationMethod = payment.calculationMethod ?? getDebtPaymentCalculationMethod(debt)
+  if (payment.automaticPrincipal && calculationMethod !== DEBT_PAYMENT_CALCULATION_METHODS.PRINCIPAL_ONLY) {
+    payment.balanceReviewRequired = true
+    return
+  }
+  const principal = roundMoney(payment.principal)
+  if (principal <= 0 || principal > debt.currentBalance) {
+    if (principal > debt.currentBalance) payment.balanceReviewRequired = true
+    return
+  }
+  const balanceBefore = debt.currentBalance
+  debt.currentBalance = roundMoney(balanceBefore - principal)
+  payment.balanceAdjustmentApplied = {
+    amount: principal,
+    balanceBefore,
+    balanceAfter: debt.currentBalance
+  }
+}
+
+function reverseClearedDebtPrincipal(debt, payment) {
+  const applied = payment.balanceAdjustmentApplied
+  if (applied && Number.isFinite(applied.balanceBefore) && Number.isFinite(applied.balanceAfter)
+    && Number.isFinite(applied.amount) && roundMoney(debt.currentBalance) === roundMoney(applied.balanceAfter)) {
+    debt.currentBalance = roundMoney(applied.balanceBefore)
+    delete payment.balanceAdjustmentApplied
+    return
+  }
+  if (applied || (payment.status !== 'scheduled' && payment.status !== 'pending' && payment.principal > 0)) {
+    payment.balanceAdjustmentNeedsReview = true
+    payment.balanceReviewRequired = true
+  }
 }
 
 export function setDebtTransactionCleared(transactionId, cleared, storage = localStorage) {
@@ -1303,18 +1451,21 @@ export function setDebtTransactionCleared(transactionId, cleared, storage = loca
     if (!Number.isFinite(payment.principal) || payment.principal < 0) {
       throw new Error('The recorded principal is invalid. Review the payment before changing its status.')
     }
-    if (cleared && payment.status === 'scheduled') {
-      if (payment.principal > debt.currentBalance) throw new Error('Payment principal exceeds the current debt balance. Review the payment before clearing it.')
-      debt.currentBalance = roundMoney(debt.currentBalance - payment.principal)
+    if (cleared) {
+      if (payment.status === 'pending' || payment.status === 'scheduled') applyClearedDebtPrincipal(debt, payment)
+      else if (!payment.balanceAdjustmentApplied && payment.principal > 0) {
+        payment.balanceAdjustmentNeedsReview = true
+        payment.balanceReviewRequired = true
+      }
       payment.status = 'completed'
-    } else if (!cleared && payment.status !== 'scheduled') {
-      debt.currentBalance = roundMoney(debt.currentBalance + payment.principal)
-      payment.status = 'scheduled'
+    } else {
+      reverseClearedDebtPrincipal(debt, payment)
+      payment.status = 'pending'
     }
     updateBalanceReviewFlag(debt)
   }
   transaction.cleared = cleared
-  if (match) transaction.debtPaymentStatus = match.payment.status ?? 'completed'
+  if (match) transaction.debtPaymentStatus = match.payment.status
   commitLinkedTransactionData({ accountData, debts }, storage)
   return transaction
 }
@@ -1326,15 +1477,16 @@ export function reviewLegacyScheduledDebtPayment(transactionId, storage = localS
   const matches = debts.flatMap(debt => debt.paymentHistory
     .filter(payment => !payment.reversedAt && payment.transactionId === transactionId)
     .map(payment => ({ debt, payment })))
-  if (!transaction || transaction.cleared || matches.length !== 1) throw new Error('This payment cannot be safely changed to scheduled. Review its links and clearing status.')
+  if (!transaction || transaction.cleared || matches.length !== 1) throw new Error('This payment cannot be safely changed to pending. Review its links and clearing status.')
   const { debt, payment } = matches[0]
-  if (transaction.linkedDebtId !== debt.id || transaction.linkedDebtPaymentId !== payment.id || payment.status === 'scheduled') {
+  if (transaction.linkedDebtId !== debt.id || transaction.linkedDebtPaymentId !== payment.id
+    || payment.status === 'scheduled' || payment.status === 'pending') {
     throw new Error('This payment has already changed or its debt links do not match.')
   }
   if (!Number.isFinite(payment.principal) || payment.principal < 0) throw new Error('The recorded principal is invalid. Review the payment before changing it.')
   debt.currentBalance = roundMoney(debt.currentBalance + payment.principal)
-  payment.status = 'scheduled'
-  transaction.debtPaymentStatus = 'scheduled'
+  payment.status = 'pending'
+  transaction.debtPaymentStatus = 'pending'
   updateBalanceReviewFlag(debt)
   commitLinkedTransactionData({ accountData, debts }, storage)
 }
@@ -1503,23 +1655,39 @@ function assertUnreservedInstallment(debt, transactionId, { billOccurrenceId, sc
 
 function getUnpaidDebtSlot(debt, storage) {
   if (!debt.paymentSchedule) return null
-  const reservedDebt = {
-    ...debt,
-    paymentHistory: debt.paymentHistory.map(payment =>
-      payment.status === 'scheduled' ? { ...payment, status: 'completed' } : payment)
-  }
   const { bills } = loadBillData([], storage)
   const savedBill = bills.find(item => item.debtId === debt.id)
-  if (!savedBill) return getNextScheduledDebtPayment(reservedDebt)
-  const bill = updateDebtSchedule(savedBill, reservedDebt, false)
-  const transactions = (loadSavedAccountData(storage)?.transactions ?? []).map(transaction =>
-    transaction.linkedDebtId === debt.id && transaction.debtPaymentStatus === 'scheduled'
-      ? { ...transaction, debtPaymentStatus: 'completed' }
-      : transaction)
-  const status = getDebtScheduleStatus(reservedDebt, bills, transactions)
+  if (!savedBill) return getNextScheduledDebtPayment(debt)
+  const transactions = loadSavedAccountData(storage)?.transactions ?? []
+  const bill = updateDebtSchedule(savedBill, debt, false, transactions)
+  const status = getDebtScheduleStatus(debt, bills, transactions)
   if (!status.nextDueDate) return null
-  return getBillOccurrencesInRange([bill], status.nextDueDate, status.nextDueDate, transactions)
-    .find(item => !item.paid && !item.skipped) ?? null
+  const reservedOccurrences = new Set(debt.paymentHistory
+    .filter(payment => !payment.reversedAt && payment.status !== 'scheduled')
+    .map(payment => payment.billOccurrenceId)
+    .filter(Boolean))
+  const knownDates = [
+    ...debt.paymentHistory.map(payment => payment.scheduledDueDate),
+    ...transactions
+      .filter(transaction => transaction.linkedDebtId === debt.id)
+      .map(transaction => transaction.linkedBillOccurrenceId?.slice(`bill:${savedBill.id}:`.length))
+  ].filter(validISODate)
+  const latestKnownDate = knownDates.reduce(
+    (latest, date) => date > latest ? date : latest,
+    status.nextDueDate
+  )
+  const candidates = getBillOccurrencesInRange(
+    [bill],
+    status.nextDueDate,
+    addDays(latestKnownDate, 400),
+    transactions
+  )
+  for (const transaction of transactions) {
+    if (transaction.linkedDebtId === debt.id && transaction.linkedBillOccurrenceId) {
+      reservedOccurrences.add(transaction.linkedBillOccurrenceId)
+    }
+  }
+  return candidates.find(item => !item.paid && !item.skipped && !reservedOccurrences.has(item.occurrenceId)) ?? null
 }
 
 function alignDebtBillOccurrence(occurrenceId, transaction, storage) {
@@ -1599,7 +1767,7 @@ export function recordDebtPaymentFromTransaction(
     automaticPrincipal,
     balanceReviewRequired,
     calculationMethod,
-    ...(isFutureUncleared(transaction) ? { status: 'scheduled' } : {}),
+    status: transaction.cleared === true ? 'completed' : 'pending',
     scheduledDueDate,
     billOccurrenceId,
     ...(details.extraPayment ? { extraPayment: true } : {}),
@@ -1612,9 +1780,9 @@ export function recordDebtPaymentFromTransaction(
   transaction.linkedDebtId = debt.id
   transaction.linkedDebtPaymentId = payment.id
   transaction.transactionType = 'debt-payment'
-  if (payment.status === 'scheduled') transaction.debtPaymentStatus = 'scheduled'
+  transaction.debtPaymentStatus = payment.status
   debt.paymentHistory = [...debt.paymentHistory, payment]
-  if (payment.status !== 'scheduled') debt.currentBalance = roundMoney(Math.max(0, debt.currentBalance - payment.principal))
+  if (transaction.cleared === true) applyClearedDebtPrincipal(debt, payment)
   updateBalanceReviewFlag(debt)
   commitLinkedTransactionData({ accountData, debts }, storage)
   if (inferredOccurrence) alignDebtBillOccurrence(billOccurrenceId, transaction, storage)
@@ -1686,7 +1854,7 @@ export function setDebtPaymentLinkForTransaction(
   }
 
   if (existingDebt && existingPayment && !existingPayment.reversedAt) {
-    if (existingPayment.status !== 'scheduled') existingDebt.currentBalance = roundMoney(existingDebt.currentBalance + existingPayment.principal)
+    reverseClearedDebtPrincipal(existingDebt, existingPayment)
     if (transaction.cleared) {
       existingDebt.paymentHistory = existingDebt.paymentHistory.map(payment =>
         payment.id === existingPayment.id
@@ -1764,7 +1932,7 @@ export function setDebtPaymentLinkForTransaction(
     automaticPrincipal,
     balanceReviewRequired,
     calculationMethod,
-    ...(isFutureUncleared(transaction) ? { status: 'scheduled' } : {}),
+    status: transaction.cleared === true ? 'completed' : 'pending',
     ...(extraPayment ? { extraPayment: true } : {}),
     ...(installmentNumber != null ? { installmentNumber } : {}),
     scheduledDueDate,
@@ -1773,9 +1941,9 @@ export function setDebtPaymentLinkForTransaction(
   transaction.linkedDebtId = debt.id
   transaction.linkedDebtPaymentId = payment.id
   transaction.transactionType = 'debt-payment'
-  if (payment.status === 'scheduled') transaction.debtPaymentStatus = 'scheduled'
+  transaction.debtPaymentStatus = payment.status
   debt.paymentHistory = [...debt.paymentHistory, payment]
-  if (payment.status !== 'scheduled') debt.currentBalance = roundMoney(Math.max(0, debt.currentBalance - payment.principal))
+  if (transaction.cleared === true) applyClearedDebtPrincipal(debt, payment)
   updateBalanceReviewFlag(debt)
   commitLinkedTransactionData({ accountData, debts }, storage)
   return payment
@@ -1824,7 +1992,7 @@ export function deleteTransactionWithDebtAccounting(
   let bills = null
 
   for (const { debt, payment } of linkedPayments) {
-    if (payment.status !== 'scheduled') debt.currentBalance = roundMoney(debt.currentBalance + payment.principal)
+    reverseClearedDebtPrincipal(debt, payment)
     debt.paymentHistory = transaction.cleared
       ? debt.paymentHistory.map(item => item.id === payment.id
         ? {
@@ -1915,7 +2083,7 @@ export function createDebtPayment(debtId, paymentId, details, storage = localSto
     date: details.date,
     total,
     ...allocation,
-    ...(details.date > new Date().toLocaleDateString('en-CA') && !existingTransaction?.cleared ? { status: 'scheduled' } : {}),
+    status: existingTransaction?.cleared === true ? 'completed' : 'pending',
     billOccurrenceId,
     ...(nextScheduled ? {
       scheduledDueDate: nextScheduled.scheduledDate,
@@ -1935,12 +2103,14 @@ export function createDebtPayment(debtId, paymentId, details, storage = localSto
       linkedDebtId: debt.id,
       linkedDebtPaymentId: paymentId,
       transactionType: 'debt-payment',
-      ...(payment.status === 'scheduled' ? { debtPaymentStatus: 'scheduled' } : {}),
+      debtPaymentStatus: payment.status,
       ...(billOccurrenceId ? { linkedBillOccurrenceId: billOccurrenceId, linkedOccurrenceType: 'bill', linkedOccurrenceId: billOccurrenceId } : {})
     })
+  } else {
+    existingTransaction.debtPaymentStatus = payment.status
   }
   debt.paymentHistory = [...debt.paymentHistory, payment]
-  if (payment.status !== 'scheduled') debt.currentBalance = roundMoney(Math.max(0, debt.currentBalance - payment.principal))
+  if (existingTransaction?.cleared) applyClearedDebtPrincipal(debt, payment)
   updateBalanceReviewFlag(debt)
   saveAccountData(accountData.accounts, accountData.transactions, storage)
   saveDebts(debts, storage)
@@ -1974,7 +2144,7 @@ export function reverseDebtPayment(paymentId, storage = localStorage) {
   debt.paymentHistory = debt.paymentHistory.map(item => item.id === paymentId
     ? { ...item, reversedAt: new Date().toISOString() }
     : item)
-  if (payment.status !== 'scheduled') debt.currentBalance = roundMoney(debt.currentBalance + payment.principal)
+  reverseClearedDebtPrincipal(debt, payment)
   updateBalanceReviewFlag(debt)
   saveAccountData(accountData.accounts, accountData.transactions, storage)
   saveDebts(debts, storage)
@@ -1996,13 +2166,11 @@ export function removeDebtPaymentForTransaction(transactionId, storage = localSt
     )
     if (!payment) return debt
     changed = true
-    const updatedDebt = {
-      ...debt,
-      currentBalance: roundMoney(debt.currentBalance + (payment.status === 'scheduled' ? 0 : payment.principal)),
-      paymentHistory: debt.paymentHistory.map(item => item.id === payment.id
-        ? { ...item, reversedAt: new Date().toISOString() }
-        : item)
-    }
+    const updatedDebt = { ...debt, paymentHistory: debt.paymentHistory.map(item => item.id === payment.id
+      ? { ...item, reversedAt: new Date().toISOString() }
+      : item) }
+    const updatedPayment = updatedDebt.paymentHistory.find(item => item.id === payment.id)
+    reverseClearedDebtPrincipal(updatedDebt, updatedPayment)
     updateBalanceReviewFlag(updatedDebt)
     return updatedDebt
   })
@@ -2022,7 +2190,7 @@ export function reconcileDebtPaymentForTransaction(transactionId, storage = loca
   if (!debt || !payment) return null
 
   if (transaction.amount >= 0) {
-    if (payment.status !== 'scheduled') debt.currentBalance = roundMoney(debt.currentBalance + payment.principal)
+    reverseClearedDebtPrincipal(debt, payment)
     debt.paymentHistory = debt.paymentHistory.map(item => item.id === payment.id
       ? {
         ...item,
@@ -2040,43 +2208,70 @@ export function reconcileDebtPaymentForTransaction(transactionId, storage = loca
   }
 
   const total = roundMoney(Math.abs(transaction.amount))
-  const availableBeforePayment = roundMoney(debt.currentBalance + (payment.status === 'scheduled' ? 0 : payment.principal))
+  const previousStatus = payment.status
+  const hadBalanceAdjustment = Boolean(payment.balanceAdjustmentApplied)
+  if (hadBalanceAdjustment) reverseClearedDebtPrincipal(debt, payment)
+  const availableBeforePayment = debt.currentBalance
   const calculationMethod = payment.calculationMethod ?? getDebtPaymentCalculationMethod(debt)
   const principal = payment.automaticPrincipal
     ? calculationMethod === DEBT_PAYMENT_CALCULATION_METHODS.PRINCIPAL_ONLY
       ? Math.min(total, availableBeforePayment)
       : 0
     : Math.min(payment.principal, total)
-  const balanceReviewRequired = payment.automaticPrincipal
+  let balanceReviewRequired = payment.automaticPrincipal
     && calculationMethod === DEBT_PAYMENT_CALCULATION_METHODS.MANUAL_PRINCIPAL
+  const legacyUntrackedAdjustment = !hadBalanceAdjustment
+    && previousStatus !== 'pending'
+    && previousStatus !== 'scheduled'
+    && payment.principal > 0
+  if (legacyUntrackedAdjustment) {
+    payment.balanceAdjustmentNeedsReview = true
+    balanceReviewRequired = true
+  }
+  if (transaction.cleared && previousStatus === 'completed' && !hadBalanceAdjustment) {
+    balanceReviewRequired = true
+  }
+  const status = transaction.cleared ? 'completed' : 'pending'
   if (
     payment.total === total
     && payment.date === transaction.date
     && payment.principal === principal
     && payment.balanceReviewRequired === balanceReviewRequired
+    && payment.status === status
   ) {
+    transaction.debtPaymentStatus = status
     if (pending) commitLinkedTransactionData({ accountData, debts }, storage)
     return { debt, payment, changed: false }
   }
 
+  if (!transaction.cleared && previousStatus === 'completed' && !hadBalanceAdjustment && payment.principal > 0) {
+    balanceReviewRequired = true
+  }
   const corrections = [...(payment.corrections ?? []), {
     total: payment.total,
     principal: payment.principal,
     date: payment.date,
     changedAt: new Date().toISOString()
   }]
-  debt.currentBalance = payment.status === 'scheduled' ? debt.currentBalance : roundMoney(Math.max(0, availableBeforePayment - principal))
-  debt.paymentHistory = debt.paymentHistory.map(item => item.id === payment.id
-    ? {
-      ...item,
+  const updatedPayment = {
+      ...payment,
       total,
       principal,
       balanceReviewRequired,
       calculationMethod,
       date: transaction.date,
-      corrections
+      corrections,
+      status
     }
-    : item)
+  debt.paymentHistory = debt.paymentHistory.map(item => item.id === payment.id ? updatedPayment : item)
+  if (transaction.cleared) {
+    if (previousStatus === 'pending' || previousStatus === 'scheduled' || hadBalanceAdjustment && !payment.balanceAdjustmentApplied) {
+    applyClearedDebtPrincipal(debt, updatedPayment)
+    } else if (previousStatus === 'completed' && !hadBalanceAdjustment) {
+    updatedPayment.balanceReviewRequired = true
+    }
+  }
+  transaction.debtPaymentStatus = status
   updateBalanceReviewFlag(debt)
   commitLinkedTransactionData({ accountData, debts }, storage)
   return { debt, payment, changed: true }

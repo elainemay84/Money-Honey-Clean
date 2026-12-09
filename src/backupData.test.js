@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { ACCOUNT_STORAGE_KEY, createOccurrenceTransaction, loadAccountData, loadSavedAccountData, saveAccountData } from './accountStorage.js'
+import { ACCOUNT_STORAGE_KEY, createOccurrenceTransaction, loadAccountData, loadSavedAccountData, saveAccountData, setOccurrenceTransactionCleared } from './accountStorage.js'
 import { BILL_STORAGE_KEY, PAY_SCHEDULE_STORAGE_KEY, deleteBillOccurrence, endBillSchedule, getBillOccurrencesInRange, getIncomeOccurrencesInRange, getIncomeSummary, loadIncomeSchedules, saveBillData, saveIncomeSchedules, savePaySchedule } from './billData.js'
 import { BUDGET_MODE_STORAGE_KEY, BUDGET_SETTINGS_STORAGE_KEY, BUDGET_STORAGE_KEY, MANUAL_BUDGET_STORAGE_KEY, SMART_BUDGET_STORAGE_KEY, SMART_DISMISSED_STORAGE_KEY, saveBudgets } from './budgetData.js'
 import { CATEGORY_STORAGE_KEY, getCategories, getHistoricalCategories, getReportingTransactions, loadCategoryConfig, saveCategories, saveCategoryConfig } from './categoryData.js'
@@ -227,9 +227,8 @@ test('a partially paid automatic Pay in 4 plan restores its exact schedule, link
   }], storage)
   synchronizeDebtBills(storage)
   createDebtPayment(9, 'first', { total: 25, principal: 25, accountId: 1, date: '2026-11-16' }, storage)
-  const accounts = loadSavedAccountData(storage)
-  accounts.transactions.find(item => item.linkedDebtPaymentId === 'first').cleared = true
-  saveAccountData(accounts.accounts, accounts.transactions, storage)
+  const transaction = loadSavedAccountData(storage).transactions.find(item => item.linkedDebtPaymentId === 'first')
+  setOccurrenceTransactionCleared(transaction.id, true, storage)
   const snapshot = createBackupSnapshot(storage)
   const target = withStorage().storage
   restoreBackup(parseBackup(JSON.stringify(snapshot), target).backup, target)

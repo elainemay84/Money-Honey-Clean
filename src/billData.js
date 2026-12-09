@@ -171,7 +171,7 @@ function getScheduleOccurrence(schedule, scheduledDate, isIncome, transactions =
     .find(entry => entry.dueDate === scheduledDate && typeof entry.skipped === 'boolean')
   const linkedTransaction = getLinkedOccurrenceTransaction(transactions, isIncome ? 'in' : 'out', {
     ...occurrence,
-    transactionId: legacyEntry?.transactionId
+    transactionId: legacyEntry?.transactionId ?? override.transactionId
   })
   occurrence.transactionId = linkedTransaction?.id ?? null
   occurrence.linkedTransaction = linkedTransaction
@@ -189,6 +189,9 @@ function getScheduleOccurrence(schedule, scheduledDate, isIncome, transactions =
     occurrence.cleared = Boolean(linkedTransaction?.cleared)
   } else {
     occurrence.scheduled = linkedTransaction?.debtPaymentStatus === 'scheduled'
+      || (linkedTransaction?.debtPaymentStatus === 'pending'
+        && linkedTransaction.date > getTodayDate()
+        && !(legacyEntry?.paid && legacyEntry.transactionId === linkedTransaction.id))
     occurrence.paid = Boolean(
       (linkedTransaction && !occurrence.scheduled)
       || (!linkedTransaction && legacyEntry?.paid)

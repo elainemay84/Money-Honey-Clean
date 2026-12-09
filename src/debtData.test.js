@@ -18,6 +18,7 @@ import {
   deleteDebt,
   deleteDebtAssignee,
   getDebtPaymentCalculationMethod,
+  getDebtCompletionStatus,
   getDebtPaymentHistory,
   getDebtPrincipalPaid,
   getDebtProgress,
@@ -102,7 +103,7 @@ test('display history merges statement and recorded payments chronologically wit
     ])
     assert.equal(history[0].date, undefined)
     assert.equal(history[0].scheduledDueDate, '2027-06-14')
-    assert.deepEqual(getDebtInstallmentProgress(debt), { completed: 4, total: 4, remaining: 0 })
+    assert.deepEqual(getDebtInstallmentProgress(debt), { completed: 0, total: 4, remaining: 4 })
     assert.equal(getDebtProgress(debt), 70)
     assert.deepEqual(debt, before)
   }
@@ -126,7 +127,146 @@ test('statement history does not hide unrelated or reversed payments and undated
     'reversed', 'skip:15:0', 'unrelated', 'statement:1', 'undated'
   ])
   assert.deepEqual({ debt, bill }, before)
-  assert.deepEqual(getDebtInstallmentProgress(debt), { completed: 1, total: 1, remaining: 0 })
+  assert.deepEqual(getDebtInstallmentProgress(debt), { completed: 0, total: 1, remaining: 1 })
+})
+
+test('uncleared linked installments stay pending until cleared and reverse only their identified principal adjustment', () => {
+  const storage = createStorage()
+  const schedule = createPaymentPlan([
+    { dueDate: '2099-01-01', amount: 50 },
+    { dueDate: '2099-01-15', amount: 50 }
+  ])
+  const debt = installmentDebt({
+    startingBalance: 100, currentBalance: 100, interestRate: 0, billId: null,
+    paymentSchedule: schedule, paymentHistory: []
+  })
+  saveAccountData([{ id: 1, name: 'Checking', openingBalance: 1000 }], [
+    { id: 11, accountId: 1, name: 'Debt payment', amount: -50, date: '2099-01-01', cleared: false },
+    { id: 12, accountId: 1, name: 'Unrelated', amount: -5, date: '2099-01-01', cleared: false },
+    { id: 13, accountId: 1, name: 'Second debt payment', amount: -50, date: '2099-01-15', cleared: false }
+  ], storage)
+  saveDebts([debt, installmentDebt({ id: 8, name: 'Other debt', currentBalance: 20, paymentHistory: [] })], storage)
+
+  const details = { scheduledDueDate: '2099-01-01' }
+  const pending = recordDebtPaymentFromTransaction(7, 11, details, storage)
+  assert.equal(recordDebtPaymentFromTransaction(7, 11, details, storage).id, pending.id)
+  assert.equal(pending.status, 'pending')
+  assert.equal(loadDebts(storage)[0].currentBalance, 100)
+  assert.equal(getDebtInstallmentProgress(loadDebts(storage)[0], loadSavedAccountData(storage).transactions).completed, 0)
+  assert.equal(getDebtCompletionStatus(loadDebts(storage)[0], loadSavedAccountData(storage).transactions), null)
+
+  setOccurrenceTransactionCleared(11, true, storage)
+  let savedDebt = loadDebts(storage)[0]
+  let transactions = loadSavedAccountData(storage).transactions
+  assert.equal(savedDebt.paymentHistory[0].status, 'completed')
+  assert.equal(savedDebt.currentBalance, 50)
+  assert.equal(getDebtInstallmentProgress(savedDebt, transactions).completed, 1)
+
+  setOccurrenceTransactionCleared(11, false, storage)
+  savedDebt = loadDebts(storage)[0]
+  transactions = loadSavedAccountData(storage).transactions
+  assert.equal(savedDebt.paymentHistory[0].status, 'pending')
+  assert.equal(savedDebt.currentBalance, 100)
+  assert.equal(getDebtInstallmentProgress(savedDebt, transactions).completed, 0)
+  assert.equal(transactions.find(transaction => transaction.id === 12).amount, -5)
+  assert.equal(loadDebts(storage).find(item => item.id === 8).currentBalance, 20)
+
+  setOccurrenceTransactionCleared(11, true, storage)
+  recordDebtPaymentFromTransaction(7, 13, { scheduledDueDate: '2099-01-15' }, storage)
+  setOccurrenceTransactionCleared(13, true, storage)
+  savedDebt = loadDebts(storage)[0]
+  transactions = loadSavedAccountData(storage).transactions
+  assert.equal(savedDebt.currentBalance, 0)
+  assert.deepEqual(getDebtInstallmentProgress(savedDebt, transactions), { completed: 2, total: 2, remaining: 0 })
+  assert.equal(getDebtCompletionStatus(savedDebt, transactions), 'Completed')
+  assert.equal(loadSavedAccountData(storage).transactions.length, 3)
+})
+
+test('unclearing preserves a manually verified balance after a cleared principal adjustment', () => {
+  const storage = createStorage()
+  saveAccountData([{ id: 1, name: 'Checking', openingBalance: 1000 }], [
+    { id: 11, accountId: 1, name: 'Debt payment', amount: -25, date: '2099-01-01', cleared: false }
+  ], storage)
+  saveDebts([installmentDebt({
+    startingBalance: 100, currentBalance: 100, interestRate: 0, billId: null,
+    paymentSchedule: undefined, paymentHistory: []
+  })], storage)
+  const payment = recordDebtPaymentFromTransaction(7, 11, {
+    principal: 25, interest: 0, fees: 0, principalAllocationExplicit: true
+  }, storage)
+  assert.equal(payment.status, 'pending')
+  assert.equal(loadDebts(storage)[0].currentBalance, 100)
+  assert.equal(loadSavedAccountData(storage).transactions[0].cleared, false)
+
+  setOccurrenceTransactionCleared(11, true, storage)
+  assert.equal(loadDebts(storage)[0].currentBalance, 75)
+  assert.equal(loadDebts(storage)[0].paymentHistory[0].status, 'completed')
+  assert.equal(loadDebts(storage)[0].paymentHistory[0].balanceAdjustmentApplied.amount, 25)
+
+  const manuallyVerified = loadDebts(storage)
+  manuallyVerified[0].currentBalance = 70
+  saveDebts(manuallyVerified, storage)
+  setOccurrenceTransactionCleared(11, false, storage)
+  const savedDebt = loadDebts(storage)[0]
+  assert.equal(savedDebt.currentBalance, 70)
+  assert.equal(savedDebt.paymentHistory[0].status, 'pending')
+  assert.equal(savedDebt.paymentHistory[0].balanceReviewRequired, true)
+  assert.equal(loadSavedAccountData(storage).transactions[0].cleared, false)
+})
+
+test('zero balance and completed history never replace a verified cleared transaction', () => {
+  const schedule = createPaymentPlan([{ dueDate: '2099-01-01', amount: 100 }])
+  const payment = {
+    id: 'legacy-completed', transactionId: 11, date: '2099-01-01', total: 100, principal: 100,
+    installmentNumber: 1, scheduledDueDate: '2099-01-01', status: 'completed'
+  }
+  const debt = installmentDebt({
+    startingBalance: 100, currentBalance: 0, paymentSchedule: schedule, paymentHistory: [payment]
+  })
+  const uncleared = {
+    id: 11, accountId: 1, amount: -100, date: '2099-01-01', cleared: false,
+    linkedDebtId: 7, linkedDebtPaymentId: payment.id
+  }
+  const before = structuredClone({ debt, transaction: uncleared })
+  assert.equal(getDebtCompletionStatus(debt, [uncleared]), 'Needs Review')
+  assert.equal(payment.status, 'completed')
+  assert.equal(uncleared.cleared, false)
+  assert.equal(debt.currentBalance, 0)
+  assert.deepEqual({ debt, transaction: uncleared }, before)
+
+  const missingLink = {
+    ...debt,
+    paymentHistory: [{ ...payment, transactionId: 99 }]
+  }
+  assert.equal(getDebtCompletionStatus(missingLink, []), 'Needs Review')
+  assert.equal(getDebtCompletionStatus({ ...debt, paymentHistory: [] }, []), 'Needs Review')
+})
+
+test('interest-bearing automatic principal stays for review and legacy balances are not applied twice', () => {
+  const storage = createStorage()
+  saveAccountData([{ id: 1, name: 'Checking', openingBalance: 1000 }], [
+    { id: 11, accountId: 1, name: 'Interest-bearing payment', amount: -30, date: '2027-01-01', cleared: false },
+    { id: 12, accountId: 1, name: 'Previously recorded payment', amount: -10, date: '2026-01-01', cleared: false, linkedDebtId: 8, linkedDebtPaymentId: 'legacy' }
+  ], storage)
+  saveDebts([
+    installmentDebt({ currentBalance: 80, interestRate: 12, paymentHistory: [], paymentSchedule: null }),
+    installmentDebt({
+      id: 8, name: 'Legacy loan', currentBalance: 40, interestRate: 0, paymentSchedule: null,
+      paymentHistory: [{ id: 'legacy', transactionId: 12, total: 10, principal: 10, status: 'completed' }]
+    })
+  ], storage)
+
+  const pending = recordDebtPaymentFromTransaction(7, 11, {}, storage)
+  setOccurrenceTransactionCleared(11, true, storage)
+  const interestDebt = loadDebts(storage).find(item => item.id === 7)
+  assert.equal(pending.principal, 0)
+  assert.equal(interestDebt.currentBalance, 80)
+  assert.equal(interestDebt.paymentHistory[0].balanceReviewRequired, true)
+
+  setOccurrenceTransactionCleared(12, true, storage)
+  const legacyDebt = loadDebts(storage).find(item => item.id === 8)
+  assert.equal(legacyDebt.currentBalance, 40)
+  assert.equal(legacyDebt.paymentHistory[0].status, 'completed')
 })
 
 test('inserting and moving plan installments preserves payment, skip, transaction and occurrence identities', () => {
@@ -230,7 +370,9 @@ test('generated plans synchronize once and Bills payments reduce the balance exa
     const details = { billOccurrenceId: occurrence.occurrenceId, scheduledDueDate: occurrence.scheduledDate }
     recordDebtPaymentFromTransaction(7, transaction.id, details, storage)
     recordDebtPaymentFromTransaction(7, transaction.id, details, storage)
-    if (loadDebts(storage)[0].paymentHistory.at(-1).status === 'scheduled') setOccurrenceTransactionCleared(transaction.id, true, storage)
+    if (!loadSavedAccountData(storage).transactions.find(item => item.id === transaction.id).cleared) {
+      setOccurrenceTransactionCleared(transaction.id, true, storage)
+    }
     synchronizeDebtBills(storage)
   }
   assert.equal(loadDebts(storage)[0].currentBalance, 0)
@@ -259,7 +401,7 @@ test('explicit plans preserve unequal dates, completed rows, linked payments, re
   assert.deepEqual(occurrences.map(row => [row.dueDate, row.amount]), [['2026-11-16', 29.99], ['2026-12-19', 50.01]])
   assert.equal(transactions.length, 1)
   assert.equal(debts[0].paymentHistory.length, 0)
-  assert.deepEqual(getDebtInstallmentProgress(debts[0]), { completed: 1, total: 3, remaining: 2 })
+  assert.deepEqual(getDebtInstallmentProgress(debts[0], transactions), { completed: 0, total: 3, remaining: 3 })
   for (const occurrence of occurrences) {
     const paymentDate = occurrence.dueDate === '2026-11-16' ? '2026-11-15' : '2026-11-30'
     const first = createOccurrenceTransaction('out', occurrence, paymentDate, storage)
@@ -274,11 +416,12 @@ test('explicit plans preserve unequal dates, completed rows, linked payments, re
   transactions = loadSavedAccountData(storage).transactions
   assert.equal(transactions.length, 3)
   assert.equal(debts[0].paymentHistory.length, 2)
-  assert.equal(debts[0].currentBalance, 0)
-  assert.deepEqual(getDebtInstallmentProgress(debts[0]), { completed: 3, total: 3, remaining: 0 })
+  assert.equal(debts[0].currentBalance, 80)
+  assert.deepEqual(getDebtInstallmentProgress(debts[0], transactions), { completed: 0, total: 3, remaining: 3 })
   assert.equal(getBillOccurrencesInRange(bills, '2026-01-01', '2028-12-31', transactions).filter(row => !row.paid).length, 0)
   assert.equal(transactions[0].cleared, true)
   assert.equal(transactions[1].cleared, false)
+  assert.equal(transactions[2].cleared, false)
   assert.deepEqual(loadSavedAccountData(storage).accounts, accounts)
   const args = { transactions, month: '2026-11', categories: ['Shopping', 'Debt Payments'], accounts }
   assert.equal(getSpendingByCategory(args).total, 100)
@@ -290,9 +433,9 @@ test('explicit plans preserve unequal dates, completed rows, linked payments, re
   assert.equal(loadDebts(storage)[0].purchaseCategory, 'Gifts')
   assert.deepEqual(loadDebts(storage)[0].paymentHistory, debts[0].paymentHistory)
   assert.deepEqual(loadSavedAccountData(storage).transactions, transactions)
-  removeDebtPaymentForTransaction(transactions[1].id, storage)
-  assert.equal(loadDebts(storage)[0].currentBalance, 29.99)
-  assert.equal(getDebtInstallmentProgress(loadDebts(storage)[0]).completed, 2)
+  removeDebtPaymentForTransaction(transactions[2].id, storage)
+  assert.equal(loadDebts(storage)[0].currentBalance, 80)
+  assert.equal(getDebtInstallmentProgress(loadDebts(storage)[0], transactions).completed, 0)
 })
 
 test('explicit plans reject missing or duplicate dates, invalid amounts and contradictory statuses', () => {
@@ -309,7 +452,7 @@ test('explicit plans reject missing or duplicate dates, invalid amounts and cont
   const debt = installmentDebt({ paymentSchedule, currentBalance: 0 })
   assert.deepEqual(getDebtScheduledPayments(debt), [])
   assert.equal(getNextDebtPaymentDue(debt), '')
-  assert.deepEqual(getDebtInstallmentProgress(debt), { completed: 1, total: 1, remaining: 0 })
+  assert.deepEqual(getDebtInstallmentProgress(debt), { completed: 0, total: 1, remaining: 1 })
 })
 
 test('explicit plan edits preserve occurrence links and respect bill-only date and amount changes', () => {
@@ -441,12 +584,14 @@ test('four automatic biweekly payments total the exact balance and progress once
     createDebtPayment(7, `automatic:${index}`, payment, storage)
     createDebtPayment(7, `automatic:${index}`, payment, storage)
     const recorded = loadDebts(storage)[0].paymentHistory.at(-1)
-    if (recorded.status === 'scheduled') setOccurrenceTransactionCleared(recorded.transactionId, true, storage)
+    if (!loadSavedAccountData(storage).transactions.find(item => item.id === recorded.transactionId).cleared) {
+      setOccurrenceTransactionCleared(recorded.transactionId, true, storage)
+    }
     ;({ debts, bills } = synchronizeDebtBills(storage))
     const transactions = loadSavedAccountData(storage).transactions
     assert.equal(transactions.length, index + 1)
     assert.equal(debts[0].paymentHistory.length, index + 1)
-    assert.equal(getDebtInstallmentProgress(debts[0]).completed, index + 1)
+    assert.equal(getDebtInstallmentProgress(debts[0], transactions).completed, index + 1)
     assert.equal(getBillOccurrencesInRange(bills, '2026-01-01', '2027-01-01', transactions).length, 4)
     assert.deepEqual(debts[0].paymentSchedule, debt.paymentSchedule)
   }
@@ -481,7 +626,7 @@ test('installment schedules generate only unpaid baseline installments, record o
   const occurrences = getBillOccurrencesInRange(bills, '2026-01-01', '2027-12-31')
   assert.equal(occurrences.length, 1)
   assert.equal(occurrences[0].amount, 296.74)
-  assert.deepEqual(getDebtInstallmentProgress(debts[0]), { completed: 5, total: 6, remaining: 1 })
+  assert.deepEqual(getDebtInstallmentProgress(debts[0]), { completed: 0, total: 6, remaining: 6 })
   assert.equal(debts[0].paymentHistory.length, 0)
   const details = { total: 296.74, principal: 296.74, date: '2026-11-15', accountId: 1 }
   createDebtPayment(7, 'installment:6', details, storage)
@@ -491,7 +636,7 @@ test('installment schedules generate only unpaid baseline installments, record o
   assert.equal(transactions.length, 1)
   assert.equal(getBillOccurrencesInRange(bills, '2026-01-01', '2027-12-31', transactions).filter(item => !item.paid).length, 0)
   assert.equal(getDebtScheduleStatus(debts[0], bills, transactions, '2026-11-15').nextDueDate, '')
-  assert.deepEqual(getDebtInstallmentProgress(debts[0]), { completed: 6, total: 6, remaining: 0 })
+  assert.deepEqual(getDebtInstallmentProgress(debts[0]), { completed: 0, total: 6, remaining: 6 })
   reverseDebtPayment('installment:6', storage)
   assert.equal(loadDebts(storage)[0].currentBalance, 296.74)
   assert.equal(getNextDebtPaymentDue(loadDebts(storage)[0]), '2026-11-16')
@@ -513,7 +658,7 @@ test('Pay in 4 preserves completed baselines, cent remainders and skipped instal
   bills[0] = updateBillOccurrenceSkip(bills[0], '2026-11-16', true)
   saveBillData({ bills }, storage)
   assert.equal(getDebtScheduleStatus(debts[0], bills, [], '2026-11-17').nextDueDate, '2026-11-30')
-  assert.equal(getDebtInstallmentProgress(debts[0]).completed, 1)
+  assert.equal(getDebtInstallmentProgress(debts[0]).completed, 0)
   assert.equal(loadDebts(storage)[0].currentBalance, 75.01)
   synchronizeDebtBills(storage)
   bills = loadBillData([], storage).bills
@@ -541,7 +686,7 @@ test('Pay in 4 preserves completed baselines, cent remainders and skipped instal
   recordDebtPaymentFromTransaction(7, 1, {}, storage)
   const paidAfterRescheduling = loadDebts(storage)[0]
   assert.equal(paidAfterRescheduling.paymentHistory[0].installmentNumber, 3)
-  assert.equal(getDebtInstallmentProgress(paidAfterRescheduling).completed, 2)
+  assert.equal(getDebtInstallmentProgress(paidAfterRescheduling, loadSavedAccountData(storage).transactions).completed, 0)
 })
 
 test('monthly anchors survive short months and custom schedules support exact day intervals and adjusted dates', () => {
@@ -620,7 +765,9 @@ test('recurring frequencies sync to bills, advance after a recorded payment and 
     assert.equal(loadDebts(storage)[0].paymentHistory.length, 0)
     createDebtPayment(7, `paid:${frequency}`, { total: 50, principal: 50, accountId: 1, date: start }, storage)
     const recorded = loadDebts(storage)[0].paymentHistory.at(-1)
-    if (recorded.status === 'scheduled') setOccurrenceTransactionCleared(recorded.transactionId, true, storage)
+    if (!loadSavedAccountData(storage).transactions.find(item => item.id === recorded.transactionId).cleared) {
+      setOccurrenceTransactionCleared(recorded.transactionId, true, storage)
+    }
     ;({ debts, bills } = synchronizeDebtBills(storage))
     assert.equal(debts[0].currentBalance, 950)
     assert.equal(getNextDebtPaymentDue(debts[0]), expected[1])
@@ -667,7 +814,7 @@ test('changing installment frequency preserves paid installment identities and n
   assert.equal(upcoming.length, 1)
   assert.equal(upcoming[0].dueDate, '2027-01-16')
   assert.equal(upcoming[0].amount, 25.01)
-  assert.deepEqual(getDebtInstallmentProgress(debts[0]), { completed: 3, total: 4, remaining: 1 })
+  assert.deepEqual(getDebtInstallmentProgress(debts[0], transactions), { completed: 0, total: 4, remaining: 4 })
   assert.equal(getNextDebtPaymentDue(debts[0]), '2027-01-16')
   assert.deepEqual(debts[0].paymentHistory, history)
 })
@@ -723,13 +870,13 @@ test('extra transaction debt links reconcile edits and remove uncleared provisio
   const payment = setDebtPaymentLinkForTransaction(12, 7, { extraPayment: true }, storage)
   assert.equal(payment.extraPayment, true)
   assert.equal(payment.billOccurrenceId, null)
-  assert.equal(loadDebts(storage)[0].currentBalance, 7900)
+  assert.equal(loadDebts(storage)[0].currentBalance, 8000)
 
   const edited = loadSavedAccountData(storage)
   edited.transactions[0].amount = -175
   saveAccountData(edited.accounts, edited.transactions, storage)
   setDebtPaymentLinkForTransaction(12, 7, { extraPayment: true }, storage)
-  assert.equal(loadDebts(storage)[0].currentBalance, 7825)
+  assert.equal(loadDebts(storage)[0].currentBalance, 8000)
   assert.equal(loadDebts(storage)[0].paymentHistory[0].total, 175)
 
   deleteTransactionWithDebtAccounting(12, {}, storage)
@@ -767,7 +914,7 @@ test('changing an uncleared extra payment debt moves its balance adjustment and 
   const debts = loadDebts(storage)
   assert.equal(debts.find(debt => debt.id === 7).currentBalance, 8000)
   assert.equal(debts.find(debt => debt.id === 7).paymentHistory.length, 0)
-  assert.equal(debts.find(debt => debt.id === 8).currentBalance, 3875)
+  assert.equal(debts.find(debt => debt.id === 8).currentBalance, 4000)
   assert.equal(debts.find(debt => debt.id === 8).paymentHistory[0].extraPayment, true)
   assert.notEqual(debts.find(debt => debt.id === 8).paymentHistory[0].id, originalPaymentId)
   assert.equal(loadSavedAccountData(storage).transactions[0].linkedDebtId, 8)
@@ -1350,14 +1497,14 @@ test('debt edits preserve legacy links, payment history, and principal calculati
   assert.equal(reloaded[0].billId, 11)
   assert.equal(reloaded[0].nextPaymentDue, '2026-05-15')
   assert.equal(reloaded[0].paymentHistory.length, 1)
-  assert.equal(getDebtPrincipalPaid(reloaded[0]), 250)
+  assert.equal(getDebtPrincipalPaid(reloaded[0], loadSavedAccountData(storage).transactions), 0)
   assert.equal(getDebtProgress(reloaded[0]), 23)
   assert.equal(getDebtRemainingPercent(reloaded[0]), 77)
   assert.equal(getDebtRemainingPercent({ startingBalance: 100, currentBalance: 120 }), 100)
   assert.equal(getDebtRemainingPercent({ startingBalance: 100, currentBalance: -5 }), 0)
 })
 
-test('direct debt payments create one uncleared expense and reduce balance by principal only', () => {
+test('direct debt payments stay pending until cleared and apply explicit principal once', () => {
   const storage = createStorage()
   seed(storage)
   const details = {
@@ -1377,17 +1524,18 @@ test('direct debt payments create one uncleared expense and reduce balance by pr
   assert.equal(transactions[0].amount, -400)
   assert.equal(transactions[0].cleared, false)
   assert.equal(transactions[0].transactionType, 'debt-payment')
-  assert.equal(debts[0].currentBalance, 7750)
+  assert.equal(debts[0].currentBalance, 8000)
   assert.equal(debts[0].paymentHistory.length, 1)
+  assert.equal(debts[0].paymentHistory[0].status, 'pending')
   assert.equal(debts[0].paymentHistory[0].total, 400)
   assert.equal(debts[0].paymentHistory[0].interest, 120)
   assert.equal(debts[0].paymentHistory[0].fees, 10)
 
-  const accountData = loadSavedAccountData(storage)
-  accountData.transactions[0].cleared = true
-  saveAccountData(accountData.accounts, accountData.transactions, storage)
+  setOccurrenceTransactionCleared(transactions[0].id, true, storage)
   assert.equal(loadDebts(storage)[0].currentBalance, 7750)
   assert.equal(loadDebts(storage)[0].paymentHistory.length, 1)
+  setOccurrenceTransactionCleared(transactions[0].id, false, storage)
+  assert.equal(loadDebts(storage)[0].currentBalance, 8000)
 })
 
 test('bill-linked debt payments reuse the bill transaction and are idempotent', () => {
@@ -1427,8 +1575,11 @@ test('bill-linked debt payments reuse the bill transaction and are idempotent', 
   assert.equal(debt.paymentHistory[0].date, '2026-04-14')
   assert.equal(debt.paymentHistory[0].scheduledDueDate, '2026-04-15')
   assert.equal(debt.paymentHistory[0].billOccurrenceId, 'bill:11:2026-04-15')
-  assert.equal(debt.currentBalance, 7700)
+  assert.equal(debt.currentBalance, 8000)
   assert.equal(debt.paymentHistory.length, 1)
+  assert.equal(debt.paymentHistory[0].status, 'pending')
+  setOccurrenceTransactionCleared(12, true, storage)
+  assert.equal(loadDebts(storage)[0].currentBalance, 7700)
 })
 
 test('multiple principal reductions and reversals preserve saved balance adjustments', () => {
@@ -1479,7 +1630,7 @@ test('multiple principal reductions and reversals preserve saved balance adjustm
   }, storage)
 
   let debt = loadDebts(storage)[0]
-  assert.equal(debt.currentBalance, 675)
+  assert.equal(debt.currentBalance, 800)
   assert.deepEqual(debt.paymentHistory.map(payment => [
     payment.date,
     payment.scheduledDueDate,
@@ -1489,22 +1640,22 @@ test('multiple principal reductions and reversals preserve saved balance adjustm
     ['2026-04-14', '2026-04-15', 'bill:11:2026-04-15', 200],
     ['2026-05-14', '2026-05-15', 'bill:11:2026-05-15', 125]
   ])
-  assert.equal(getDebtPrincipalPaid(debt), 325)
+  assert.equal(getDebtPrincipalPaid(debt, loadSavedAccountData(storage).transactions), 200)
 
   debt.currentBalance = 700
   saveDebts([debt], storage)
   reverseDebtPayment(first.id, storage)
   debt = loadDebts(storage)[0]
-  assert.equal(debt.currentBalance, 900)
-  assert.equal(getDebtPrincipalPaid(debt), 125)
+  assert.equal(debt.currentBalance, 700)
+  assert.equal(getDebtPrincipalPaid(debt, loadSavedAccountData(storage).transactions), 0)
   reverseDebtPayment(second.id, storage)
   debt = loadDebts(storage)[0]
-  assert.equal(debt.currentBalance, 1025)
+  assert.equal(debt.currentBalance, 700)
   assert.equal(getDebtPrincipalPaid(debt), 0)
   assert.equal(loadSavedAccountData(storage).transactions.length, 0)
 })
 
-test('principal-only linked payments reduce balance immediately and remain independent of clearing', () => {
+test('principal-only linked payments reduce balance on clearing and reverse only their own adjustment', () => {
   const storage = createStorage()
   seed(storage)
   saveDebts(loadDebts(storage).map(debt => ({
@@ -1534,22 +1685,20 @@ test('principal-only linked payments reduce balance immediately and remain indep
   }, storage)
   let debt = loadDebts(storage)[0]
   assert.equal(payment.principal, 24)
-  assert.equal(debt.currentBalance, 76)
-  assert.equal(getDebtProgress(debt), 62)
-  assert.equal(getDebtRemainingPercent(debt), 38)
+  assert.equal(debt.currentBalance, 100)
+  assert.equal(getDebtProgress(debt), 50)
+  assert.equal(getDebtRemainingPercent(debt), 50)
   assert.equal(debt.balanceNeedsReview, false)
 
-  for (const cleared of [true, false]) {
-    const updatedAccountData = loadSavedAccountData(storage)
-    updatedAccountData.transactions[0].cleared = cleared
-    saveAccountData(updatedAccountData.accounts, updatedAccountData.transactions, storage)
-    debt = loadDebts(storage)[0]
-    assert.equal(debt.currentBalance, 76)
-    assert.equal(debt.paymentHistory.length, 1)
-  }
-
+  setOccurrenceTransactionCleared(12, true, storage)
   debt = loadDebts(storage)[0]
   assert.equal(debt.currentBalance, 76)
+  setOccurrenceTransactionCleared(12, false, storage)
+  debt = loadDebts(storage)[0]
+  assert.equal(debt.currentBalance, 100)
+
+  debt = loadDebts(storage)[0]
+  assert.equal(debt.currentBalance, 100)
   assert.equal(loadSavedAccountData(storage).transactions.length, 1)
   reverseDebtPayment(payment.id, storage)
   debt = loadDebts(storage)[0]
@@ -1674,7 +1823,7 @@ test('correcting a linked transaction recalculates principal and preserves corre
   reconcileDebtPaymentForTransaction(12, storage)
 
   let debt = loadDebts(storage)[0]
-  assert.equal(debt.currentBalance, 7500)
+  assert.equal(debt.currentBalance, 8000)
   assert.equal(debt.paymentHistory[0].total, 500)
   assert.equal(debt.paymentHistory[0].principal, 500)
   assert.equal(debt.paymentHistory[0].date, '2026-04-16')
@@ -1682,6 +1831,8 @@ test('correcting a linked transaction recalculates principal and preserves corre
   assert.equal(debt.paymentHistory[0].billOccurrenceId, 'bill:11:2026-04-15')
   assert.equal(debt.paymentHistory[0].corrections.length, 1)
 
+  setOccurrenceTransactionCleared(12, true, storage)
+  assert.equal(loadDebts(storage)[0].currentBalance, 7500)
   const corrected = loadSavedAccountData(storage)
   corrected.transactions[0].amount = 100
   saveAccountData(corrected.accounts, corrected.transactions, storage)
@@ -1745,7 +1896,7 @@ test('a debt-save interruption leaves no partial payment and retry creates it on
   createDebtPayment(7, 'manual:7:retry', details, storage)
   assert.equal(loadSavedAccountData(storage).transactions.length, 1)
   assert.equal(loadDebts(storage)[0].paymentHistory.length, 1)
-  assert.equal(loadDebts(storage)[0].currentBalance, 7750)
+  assert.equal(loadDebts(storage)[0].currentBalance, 8000)
 })
 
 test('calculateOverallDebtSummary computes total remaining, paid off, and progress percent correctly', () => {

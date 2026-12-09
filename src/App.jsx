@@ -142,7 +142,7 @@ function MainApp({ indexedSession = null }) {
   const themeStatusColor = themeStyle.statusBar ?? themeColor
   const isDarkTheme = previewTextColor(themeColor) === '#fffaf2'
   const transactions = accountData?.transactions ?? []
-  const forecastBills = getDebtForecastBills(bills, debts)
+  const forecastBills = getDebtForecastBills(bills, debts, transactions)
   const paycheckForecast = calculatePayPeriodForecast({
     accounts: accountData?.accounts ?? [],
     transactions,
