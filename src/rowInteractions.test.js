@@ -497,6 +497,44 @@ test('Loveseat scan reviews all six statuses, saves history without transactions
   assertDueBills()
 })
 
+test('payment history derives Pending, Completed, and Needs Review from correctly linked transactions', async () => {
+  const schedule = createPaymentPlan([
+    { dueDate: '2026-05-01', amount: 25 },
+    { dueDate: '2026-06-01', amount: 30 },
+    { dueDate: '2026-07-01', amount: 35 }
+  ])
+  saveDebts([{
+    id: 77, name: 'Clearing status plan', type: 'Other', startingBalance: 90, currentBalance: 0,
+    interestRate: 0, accountId: 1, paymentSchedule: schedule,
+    paymentHistory: [
+      { id: 'uncleared', transactionId: 1, date: '2026-05-01', total: 25, principal: 25,
+        installmentNumber: 1, scheduledDueDate: '2026-05-01', status: 'completed' },
+      { id: 'cleared', transactionId: 2, date: '2026-06-01', total: 30, principal: 30,
+        installmentNumber: 2, scheduledDueDate: '2026-06-01', status: 'pending' },
+      { id: 'missing', transactionId: 3, date: '2026-07-01', total: 35, principal: 35,
+        installmentNumber: 3, scheduledDueDate: '2026-07-01', status: 'completed' }
+    ]
+  }])
+  saveAccountData([{ id: 1, name: 'Checking', openingBalance: 100 }], [
+    { id: 1, accountId: 1, name: 'Pending', amount: -25, date: '2026-05-01', cleared: false,
+      linkedDebtId: 77, linkedDebtPaymentId: 'uncleared' },
+    { id: 2, accountId: 1, name: 'Cleared', amount: -30, date: '2026-06-01', cleared: true,
+      linkedDebtId: 77, linkedDebtPaymentId: 'cleared' }
+  ])
+  const debtsBefore = loadDebts()
+  const accountsBefore = readAccountData()
+  const container = await render(Debt)
+  await click(button(container, 'Paid Off 1'))
+  await click(container.querySelector('[aria-label="Debt row: Clearing status plan"]'))
+  const rows = [...container.querySelector('[aria-label="Payment History"]').children]
+  assert.match(rows[0].textContent, /\$25\.00.*Pending/)
+  assert.match(rows[1].textContent, /\$30\.00.*Completed/)
+  assert.match(rows[2].textContent, /\$35\.00.*Needs Review/)
+  assert.match(container.textContent, /StatusNeeds Review/)
+  assert.deepEqual(loadDebts(), debtsBefore)
+  assert.deepEqual(readAccountData(), accountsBefore)
+})
+
 test('scanned payment plan rows are editable before save and Bills records one linked payment with the chosen date', async () => {
   const date = localDate()
   const previous = shiftDate(date, -14)
@@ -3772,12 +3810,13 @@ test('legacy scheduled payment balance review requires confirmation', async () =
   const container = await render(Audit)
   assert.ok(container.querySelector('.debt-audit-card'))
   browser.confirm = () => false
-  await click(button(container, 'Mark scheduled'))
+  await click(button(container, 'Mark pending'))
   assert.equal(loadDebts()[0].currentBalance, 35)
   browser.confirm = () => true
-  await click(button(container, 'Mark scheduled'))
+  await click(button(container, 'Mark pending'))
   assert.equal(loadDebts()[0].currentBalance, 60)
-  assert.equal(loadDebts()[0].paymentHistory[0].status, 'scheduled')
+  assert.equal(loadDebts()[0].paymentHistory[0].status, 'pending')
+  assert.equal(readAccountData().transactions.find(item => item.id === 9).cleared, false)
 })
 
 test('decimal keypads preserve signed balances and expense amounts without rounding', async () => {
@@ -5409,4 +5448,78 @@ test('a deleted bill category is kept on the bill and history but not applied to
   const after = JSON.parse(browser.localStorage.getItem('money-honey-bills'))
   assert.equal(after.bills[0].category, 'Animals')
   assert.equal(after.incomes[0].category, 'Pets')
+})
+
+test('marking a debt bill paid stays pending until its Accounts transaction is cleared', async () => {
+  seedData()
+  const today = localDate()
+  const nextDueDate = nextMonthlyDate(today)
+  saveDebts([{
+    id: 77,
+    name: 'Auto loan',
+    type: 'Auto Loan',
+    startingBalance: 50,
+    currentBalance: 50,
+    interestRate: 0,
+    minimumPayment: 25,
+    nextPaymentDue: today,
+    accountId: 1,
+    billId: 1,
+    paymentCalculationMethod: 'principal-only',
+    paymentSchedule: createPaymentPlan([
+      { dueDate: today, amount: 25 },
+      { dueDate: nextDueDate, amount: 25 }
+    ]),
+    paymentHistory: []
+  }])
+  const savedBills = JSON.parse(browser.localStorage.getItem('money-honey-bills'))
+  savedBills.bills[0] = {
+    ...savedBills.bills[0],
+    name: 'Auto loan',
+    amount: 25,
+    dueDate: today,
+    frequency: 'monthly',
+    debtId: 77,
+    debtManaged: true
+  }
+  browser.localStorage.setItem('money-honey-bills', JSON.stringify(savedBills))
+  synchronizeDebtBills(browser.localStorage)
+
+  const billsContainer = await render(Bills)
+  await click(button(billsContainer, 'Pay Auto loan'))
+  const paymentDialog = billsContainer.querySelector('[role="dialog"]')
+  await changeValue(paymentDialog.querySelector('[aria-label="Payment account"]'), '1')
+  await changeValue(paymentDialog.querySelector('[aria-label="Actual payment date"]'), today)
+  await click(button(paymentDialog, 'Confirm'))
+
+  let debt = loadDebts(browser.localStorage)[0]
+  let transaction = readAccountData().transactions.find(item => item.linkedDebtId === debt.id)
+  let occurrence = getBillOccurrencesInRange(
+    JSON.parse(browser.localStorage.getItem('money-honey-bills')).bills,
+    today,
+    today,
+    readAccountData().transactions
+  ).find(item => item.id === debt.billId)
+  assert.equal(occurrence.paid, true)
+  assert.equal(transaction.cleared, false)
+  assert.equal(debt.paymentHistory[0].status, 'pending')
+  assert.equal(debt.currentBalance, 50)
+  assert.deepEqual(getDebtInstallmentProgress(debt, readAccountData().transactions), {
+    completed: 0, total: 2, remaining: 2
+  })
+
+  const accountsContainer = await render(Accounts)
+  await click(accountsContainer.querySelector('[data-account-id="1"]'))
+  await click(button(accountsContainer.querySelector(`[data-transaction-id="${transaction.id}"]`), 'Mark cleared'))
+
+  debt = loadDebts(browser.localStorage)[0]
+  transaction = readAccountData().transactions.find(item => item.id === transaction.id)
+  assert.equal(transaction.cleared, true)
+  assert.equal(debt.paymentHistory[0].status, 'completed')
+  assert.equal(debt.currentBalance, 25)
+  assert.deepEqual(getDebtInstallmentProgress(debt, readAccountData().transactions), {
+    completed: 1, total: 2, remaining: 1
+  })
+  assert.equal(readAccountData().transactions.filter(item => item.linkedDebtId === debt.id).length, 1)
+  assert.equal(debt.paymentHistory.length, 1)
 })

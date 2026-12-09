@@ -436,17 +436,34 @@ export function getDebtScheduledPayments(debt, limit = 12) {
   })
 }
 
-export function getDebtInstallmentProgress(debt) {
+export function getClearedDebtInstallmentNumbers(debt, transactions = []) {
+  const slots = debt.paymentSchedule?.kind === 'payment-plan'
+    ? debt.paymentSchedule.installments : getDebtScheduledPayments(debt)
+  return new Set((debt.paymentHistory ?? [])
+    .filter(payment => {
+      if (payment.reversedAt) return false
+      const transaction = transactions.find(item =>
+        item.id === payment.transactionId
+        && item.linkedDebtId === debt.id
+        && item.linkedDebtPaymentId === payment.id
+      )
+      return transaction?.cleared === true && transaction.amount < 0
+    })
+    .map(payment => payment.installmentNumber ?? (debt.billId != null
+      ? slots.find(item => payment.billOccurrenceId === `bill:${debt.billId}:${item.scheduledDate}`)?.installmentNumber
+      : null))
+    .filter(number => Number.isInteger(number) && number > 0))
+}
+
+export function getDebtInstallmentProgress(debt, transactions = []) {
   const schedule = debt.paymentSchedule
   if (schedule?.totalInstallments == null) return null
+  const cleared = getClearedDebtInstallmentNumbers(debt, transactions)
   if (schedule.kind === 'payment-plan') {
-    const paid = getPaidInstallmentNumbers(debt)
-    const completed = schedule.installments.filter(row => row.paid || paid.has(row.installmentNumber)).length
+    const completed = schedule.installments.filter(row => cleared.has(row.installmentNumber)).length
     return { completed, total: schedule.installments.length, remaining: schedule.installments.length - completed }
   }
-  const recorded = [...getPaidInstallmentNumbers(debt)]
-    .filter(number => number > Number(schedule.completedInstallments) && number <= Number(schedule.totalInstallments)).length
-  const completed = Number(schedule.completedInstallments) + recorded
+  const completed = [...cleared].filter(number => number <= Number(schedule.totalInstallments)).length
   return { completed, total: schedule.totalInstallments, remaining: schedule.totalInstallments - completed }
 }
 

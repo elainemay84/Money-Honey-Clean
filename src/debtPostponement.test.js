@@ -313,11 +313,44 @@ test('linked uncleared transactions and bill occurrences move without duplicatio
   assert.equal(after[0].date, '2027-01-14')
   assert.equal(calculateAccountBalances(500, after, 'asc', '2027-01-10').projectedBalance, 475)
   assert.deepEqual(loadDebts(store)[0].paymentHistory.map(payment =>
-    [payment.total, payment.principal, payment.status]), [[25, 25, 'scheduled']])
+    [payment.total, payment.principal, payment.status]), [[25, 25, 'pending']])
   assert.equal(loadDebts(store)[0].currentBalance, 100)
   const bills = loadBillData([], store).bills
   const occurrences = getBillOccurrencesInRange(bills, '2027-01-01', '2027-02-15', after)
   assert.deepEqual(occurrences.map(item => item.dueDate), ['2027-01-14', '2027-01-28', '2027-02-14'])
+})
+
+test('postponed pending payment stays linked to its original installment occurrence', () => {
+  const store = planStore([
+    { dueDate: '2027-01-01', amount: 25 },
+    { dueDate: '2027-01-15', amount: 30 },
+    { dueDate: '2027-02-01', amount: 45 }
+  ], { transaction: true })
+  postponeDebtPayment(1, '2027-01-01', '2027-01-14', true, store)
+  const transactions = loadSavedAccountData(store).transactions
+  const occurrences = getBillOccurrencesInRange(
+    loadBillData([], store).bills,
+    '2027-01-01',
+    '2027-02-15',
+    transactions
+  )
+  const linked = occurrences.filter(item => item.transactionId === 11)
+  assert.equal(linked.length, 1)
+  assert.deepEqual({
+    occurrenceId: linked[0].occurrenceId,
+    scheduledDate: linked[0].scheduledDate,
+    dueDate: linked[0].dueDate,
+    installmentNumber: linked[0].installmentNumber,
+    amount: linked[0].amount,
+    cleared: linked[0].linkedTransaction.cleared
+  }, {
+    occurrenceId: 'bill:1:2027-01-01',
+    scheduledDate: '2027-01-01',
+    dueDate: '2027-01-14',
+    installmentNumber: 1,
+    amount: 25,
+    cleared: false
+  })
 })
 
 test('cleared payments remain unchanged and cannot be postponed', () => {

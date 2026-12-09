@@ -30,14 +30,14 @@ export default function DebtIntegrityAudit({ debts, transactions, bills, today, 
                     <button type="button" onClick={() => onReviewTransaction(transaction)}>Review transaction #{id}</button>
                     {issue.type === 'Scheduled payment needs balance review' && <button type="button" onClick={() => {
                       const payment = debt.paymentHistory.find(item => item.transactionId === id && !item.reversedAt)
-                      if (!payment || !window.confirm(`Mark transaction #${id} as scheduled? This restores ${payment.principal.toLocaleString('en-US', { style: 'currency', currency: 'USD' })} to ${debt.name}'s outstanding balance. Its transaction and schedule will remain unchanged.`)) return
+                      if (!payment || !window.confirm(`Mark transaction #${id} as pending? This restores ${payment.principal.toLocaleString('en-US', { style: 'currency', currency: 'USD' })} to ${debt.name}'s outstanding balance. Its transaction and schedule will remain unchanged.`)) return
                       try {
                         reviewLegacyScheduledDebtPayment(id)
                         setError('')
                       } catch (failure) {
                         setError(failure.message)
                       }
-                    }}>Mark scheduled</button>}
+                    }}>Mark pending</button>}
                   </div>
                 })}
               </li>
