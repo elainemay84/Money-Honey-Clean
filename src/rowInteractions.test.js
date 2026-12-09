@@ -5070,6 +5070,54 @@ test('paid-off debts move into a collapsed group and return when edited without 
   assert.deepEqual(loadDebts().find(debt => debt.id === 8), pendingBefore)
 })
 
+test('completed debt hides its stale due date while active debt keeps its next due date', async () => {
+  seedData()
+  const dueDate = '2027-01-16'
+  const payment = {
+    id: 'completed-payment', transactionId: 70, date: '2026-01-16',
+    scheduledDueDate: '2026-01-16', total: 100, principal: 100, status: 'completed'
+  }
+  const completedDebt = {
+    id: 700, name: 'Completed card', type: 'Other', startingBalance: 100,
+    currentBalance: 0, minimumPayment: 0, interestRate: 0, accountId: 1,
+    nextPaymentDue: dueDate, paymentSchedule: null, paymentHistory: [payment]
+  }
+  const activeDebt = {
+    id: 701, name: 'Active card', type: 'Other', startingBalance: 50,
+    currentBalance: 50, minimumPayment: 10, interestRate: 0, accountId: 1,
+    nextPaymentDue: dueDate, paymentSchedule: null, paymentHistory: []
+  }
+  const transaction = {
+    id: 70, accountId: 1, name: 'Completed card', amount: -100,
+    date: payment.date, cleared: true, linkedDebtId: completedDebt.id,
+    linkedDebtPaymentId: payment.id
+  }
+  saveAccountData(readAccountData().accounts, [transaction])
+  saveDebts([completedDebt, activeDebt])
+  const accountsBefore = browser.localStorage.getItem('money-honey-account-data')
+  const debtsBefore = browser.localStorage.getItem('money-honey-debts')
+
+  const container = await render(Debt)
+  const activeCard = container.querySelector('[aria-label="Debt row: Active card"]')
+  assert.match(activeCard.textContent, /Due Jan 16, 2027/)
+  assert.doesNotMatch(activeCard.textContent, /Needs Review|Pending Clearance/)
+
+  await click(button(container, 'Paid Off 1'))
+  const completedCard = container.querySelector('[aria-label="Debt row: Completed card"]')
+  assert.ok(completedCard)
+  assert.doesNotMatch(completedCard.textContent, /Jan 16, 2027/)
+  await click(completedCard)
+  const completedDetails = container.querySelector('[aria-label="Completed card debt details"]')
+  assert.doesNotMatch(completedDetails.textContent, /Next Payment Due|Jan 16, 2027/)
+  await click(button(completedDetails, 'Close debt details'))
+
+  await click(activeCard)
+  const activeDetails = container.querySelector('[aria-label="Active card debt details"]')
+  assert.match(activeDetails.textContent, /Next Payment DueJan 16, 2027/)
+  assert.equal(browser.localStorage.getItem('money-honey-account-data'), accountsBefore)
+  assert.equal(browser.localStorage.getItem('money-honey-debts'), debtsBefore)
+})
+
 test('Payoff Planner selects all eligible active debts without changing saved plan settings', async () => {
   browser.localStorage.setItem('money-honey-payoff-plan', JSON.stringify({
     version: 1,
