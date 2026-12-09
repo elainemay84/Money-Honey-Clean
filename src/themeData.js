@@ -117,12 +117,12 @@ export const THEME_STYLES = {
   'pink-sugar': {
     radius: '18px',
     shadow: '0 14px 32px rgba(142, 53, 94, 0.2), 0 4px 10px rgba(142, 53, 94, 0.1)',
-    pattern: 'radial-gradient(ellipse at 10% 5%, rgba(255, 255, 255, 0.72) 0%, transparent 38%), radial-gradient(ellipse at 88% 24%, rgba(255, 247, 251, 0.5) 0%, transparent 34%), radial-gradient(ellipse at 18% 82%, rgba(215, 91, 145, 0.2) 0%, transparent 38%), radial-gradient(ellipse at 96% 100%, rgba(255, 250, 253, 0.48) 0%, transparent 40%), linear-gradient(135deg, #FBE1EC 0%, #F2C2D8 44%, #F8DCE9 72%, #EFB7D0 100%)',
+    pattern: 'radial-gradient(ellipse at 12% 8%, rgba(255, 255, 255, 0.64) 0%, transparent 34%), radial-gradient(ellipse at 88% 20%, rgba(255, 240, 248, 0.55) 0%, transparent 32%), radial-gradient(ellipse at 14% 82%, rgba(244, 166, 202, 0.54) 0%, transparent 42%), radial-gradient(ellipse at 92% 88%, rgba(255, 230, 241, 0.62) 0%, transparent 38%), radial-gradient(ellipse at 56% 48%, rgba(249, 199, 222, 0.64) 0%, transparent 58%), linear-gradient(135deg, #FFE6F1 0%, #F9C7DE 42%, #F4A6CA 74%, #EFA0C7 100%)',
     patternSize: 'auto',
-    nav: '#F5D6E4',
+    nav: '#F7D4E5',
     navActive: '#8B2854',
     navInactive: '#674457',
-    statusBar: '#F4C9DC',
+    statusBar: '#F4A6CA',
     buttonText: '#FFFFFF'
   },
   'moody-plum': {
@@ -406,7 +406,7 @@ export const THEME_PRESETS = [
     id: 'pink-sugar',
     name: 'Pink Sugar',
     description: 'Soft pink, frosted glass, and rosy accents',
-    colors: { background: '#F4C9DC', card: '#FBE7F0', accent: '#C63272', text: '#492838' },
+    colors: { background: '#F4A6CA', card: '#FBE2EF', accent: '#D9367D', text: '#4A1830' },
     headingFont: 'pacifico',
     bodyFont: 'poppins'
   },
