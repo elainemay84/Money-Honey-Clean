@@ -286,10 +286,20 @@ test('Future Payments hides ordinary debts, reads saved legacy installment sched
     { ...base, id: 1, name: 'Ordinary loan' },
     { ...base, id: 4, name: 'Recurring loan', paymentSchedule: scheduleFromForm(createRecurringSchedule('monthly', firstDate), firstDate) },
     { ...base, id: 2, name: 'Saved Pay in 4', paymentSchedule: createPayInFourSchedule('100.03', firstDate) },
-    { ...base, id: 3, name: 'Completed plan', currentBalance: 0, paymentSchedule: createPaymentPlan([
+    { ...base, id: 3, name: 'Completed plan', currentBalance: 0, paymentHistory: [{
+      id: 'completed-plan-payment', transactionId: 99, date: firstDate, total: 100.03,
+      principal: 100.03, interest: 0, fees: 0, status: 'completed', installmentNumber: 1,
+      scheduledDueDate: firstDate
+    }], paymentSchedule: createPaymentPlan([
       { dueDate: firstDate, amount: 100.03, paid: true }
     ]) }
   ])
+  const accountData = readAccountData()
+  accountData.transactions.push({
+    id: 99, accountId: 1, name: 'Completed plan', amount: -100.03, date: firstDate,
+    cleared: true, linkedDebtId: 3, linkedDebtPaymentId: 'completed-plan-payment'
+  })
+  saveAccountData(accountData.accounts, accountData.transactions)
   const container = await render(Debt)
   for (const name of ['Ordinary loan', 'Recurring loan']) {
     await click(container.querySelector(`[aria-label="Debt row: ${name}"]`))
@@ -428,6 +438,17 @@ test('Loveseat scan reviews all six statuses, saves history without transactions
     ['2027-01-13', 64.24, 'due'],
     ['2027-02-13', 63.82, 'due']
   ]
+  const billsWhileStatementPending = [
+    ['2026-11-13', 64.24],
+    ['2026-12-13', 64.24],
+    ['2027-01-13', 64.24],
+    ['2027-02-13', 63.82]
+  ]
+  const billsAfterStatementPaid = [
+    ['2026-12-13', 64.24],
+    ['2027-01-13', 64.24],
+    ['2027-02-13', 63.82]
+  ]
   let container = await render(() => React.createElement(Debt, {
     statementExtractor: async () => parsePaymentPlanScan(loveseatActivityLines)
   }))
@@ -455,17 +476,17 @@ test('Loveseat scan reviews all six statuses, saves history without transactions
   assert.equal(saved.currentBalance, 197.38)
   assert.deepEqual(saved.paymentHistory, [])
   assert.deepEqual(saved.paymentSchedule.installments.map(row => [row.dueDate, row.amount, getInstallmentStatus(row)]), expected)
-  assert.deepEqual(getDebtInstallmentProgress(saved), { completed: 2, total: 6, remaining: 4 })
+  assert.deepEqual(getDebtInstallmentProgress(saved, readAccountData().transactions), { completed: 0, total: 6, remaining: 6 })
   assert.deepEqual(loadDebts().find(debt => debt.id === existing.id), existing)
   assert.deepEqual(readAccountData(), accounts)
   assert.equal(browser.localStorage.getItem('money-honey-categories'), categories)
-  const assertDueBills = () => {
+  const assertDueBills = expectedOccurrences => {
     const bills = JSON.parse(browser.localStorage.getItem('money-honey-bills')).bills.filter(bill => bill.debtId === saved.id)
     assert.equal(bills.length, 1)
     assert.deepEqual(getBillOccurrencesInRange(bills, '2026-09-01', '2027-03-01').map(row => [row.dueDate, row.amount]),
-      expected.slice(3).map(([date, amount]) => [date, amount]))
+      expectedOccurrences)
   }
-  assertDueBills()
+  assertDueBills(billsWhileStatementPending)
   const snapshot = createBackupSnapshot(browser.localStorage)
   const imported = parseBackup(JSON.stringify(snapshot), browser.localStorage).backup
   assert.deepEqual(JSON.parse(imported.data['money-honey-debts']), JSON.parse(snapshot.data['money-honey-debts']))
@@ -473,9 +494,9 @@ test('Loveseat scan reviews all six statuses, saves history without transactions
   await click(container.querySelector('[aria-label="Debt row: Christopher Knight Loveseat"]'))
   let history = container.querySelector('[aria-label="Payment History"]')
   assert.equal(history.children.length, 2)
-  assert.ok([...history.children].every(row => row.textContent.includes('Cleared')))
+  assert.ok([...history.children].every(row => row.textContent.includes('Needs Review')))
   assert.match(container.querySelector('[aria-label="Pending payments"]').textContent, /Nov 13, 2026.*\$64\.24.*Pending.*not completed/)
-  assert.match(container.textContent, /2 of 6 paid/)
+  assert.match(container.textContent, /0 of 6 cleared/)
   await click(button(container, 'Edit Debt'))
   form = container.querySelector('form')
   assert.equal(form.querySelector('[aria-label="Installment 3 status"]').value, 'pending')
@@ -490,11 +511,13 @@ test('Loveseat scan reviews all six statuses, saves history without transactions
   history = container.querySelector('[aria-label="Payment History"]')
   assert.equal(history.children.length, 3)
   assert.equal(container.querySelector('[aria-label="Pending payments"]'), null)
-  assert.match(container.textContent, /3 of 6 paid/)
+  assert.ok([...history.children].every(row => row.textContent.includes('Needs Review')))
+  assert.match(history.children[2].textContent, /Nov 13, 2026.*Needs Review/)
+  assert.match(container.textContent, /0 of 6 cleared/)
   assert.equal(loadDebts().find(debt => debt.id === saved.id).currentBalance, 197.38)
   assert.deepEqual(loadDebts().find(debt => debt.id === saved.id).paymentHistory, [])
   assert.deepEqual(readAccountData(), accounts)
-  assertDueBills()
+  assertDueBills(billsAfterStatementPaid)
 })
 
 test('payment history derives Pending, Completed, and Needs Review from correctly linked transactions', async () => {
@@ -524,7 +547,8 @@ test('payment history derives Pending, Completed, and Needs Review from correctl
   const debtsBefore = loadDebts()
   const accountsBefore = readAccountData()
   const container = await render(Debt)
-  await click(button(container, 'Paid Off 1'))
+  assert.equal(container.querySelector('.debt-paid-off-toggle'), null)
+  assert.ok(container.querySelector('[aria-label="Debt row: Clearing status plan"]'))
   await click(container.querySelector('[aria-label="Debt row: Clearing status plan"]'))
   const rows = [...container.querySelector('[aria-label="Payment History"]').children]
   assert.match(rows[0].textContent, /\$25\.00.*Pending/)
@@ -582,11 +606,16 @@ test('scanned payment plan rows are editable before save and Bills records one l
   assert.equal(transactions.at(-1).amount, -30)
   assert.equal(transactions.at(-1).date, actual)
   assert.equal(transactions.at(-1).cleared, false)
-  assert.equal(loadDebts()[0].currentBalance, 50)
+  assert.equal(loadDebts()[0].currentBalance, 80)
   assert.equal(loadDebts()[0].paymentHistory.length, 1)
+  assert.equal(loadDebts()[0].paymentHistory[0].status, 'pending')
+  setOccurrenceTransactionCleared(transactions.at(-1).id, true)
+  assert.equal(loadDebts()[0].currentBalance, 50)
   container = await reload(Debt, container)
   await click(container.querySelector('[aria-label="Debt row: Afterpay - Example Store"]'))
-  assert.match(container.textContent, /2 of 3 paid/)
+  assert.match(container.textContent, /1 of 3 cleared/)
+  assert.match(container.querySelector('[aria-label="Payment History"]').textContent, /Completed/)
+  assert.match(container.querySelector('[aria-label="Payment History"]').textContent, /Needs Review/)
   await click(button(container, 'Edit Debt'))
   form = container.querySelector('form')
   assert.equal(form.querySelector('[aria-label="Installment 2 date"]').disabled, true)
@@ -720,15 +749,19 @@ test('payment plan history shows statement and linked payments once without chan
   const accounts = readAccountData()
   const savedDebts = loadDebts()
   const savedBills = JSON.parse(browser.localStorage.getItem('money-honey-bills'))
+  const linkedTransaction = accounts.transactions.find(transaction =>
+    transaction.id === savedDebts[0].paymentHistory[0].transactionId)
+  assert.ok(linkedTransaction)
+  assert.equal(linkedTransaction.cleared, true)
   const container = await render(Debt)
   await click(container.querySelector('[aria-label="Debt row: History plan"]'))
   const details = container.querySelector('[aria-label="History plan debt details"]')
   const history = details.querySelector('[aria-label="Payment History"]')
   assert.equal(history.children.length, 2)
-  assert.match(history.children[0].textContent, new RegExp(`${displayDate('2027-06-14')}.*\\$10\\.00.*Cleared`))
-  assert.match(history.children[1].textContent, new RegExp(`${displayDate('2027-07-12')}.*\\$20\\.00.*Cleared`))
+  assert.match(history.children[0].textContent, new RegExp(`${displayDate('2027-06-14')}.*\\$10\\.00.*Needs Review`))
+  assert.match(history.children[1].textContent, new RegExp(`${displayDate('2027-07-12')}.*\\$20\\.00.*Completed`))
   assert.doesNotMatch(history.textContent, /Scheduled|Paid |Money Honey|Bills \/ Accounts|Review balance/)
-  assert.match(details.textContent, /2 of 3 paid/)
+  assert.match(details.textContent, /1 of 3 cleared/)
   assert.match(details.textContent, /30% of balance paid off/)
   assert.equal(details.querySelector('[role="progressbar"]').getAttribute('aria-valuenow'), '30')
   assert.deepEqual(readAccountData(), accounts)
@@ -1446,8 +1479,7 @@ test('editing a paid Pay in 4 plan keeps its original allocation, transactions a
   synchronizeDebtBills(browser.localStorage)
   createDebtPayment(8, 'first-payment', { total: 25, principal: 25, date: '2026-11-16', accountId: 1 }, browser.localStorage)
   const accounts = readAccountData()
-  accounts.transactions[0].cleared = true
-  browser.localStorage.setItem('money-honey-account-data', JSON.stringify(accounts))
+  await act(async () => setOccurrenceTransactionCleared(accounts.transactions[0].id, true))
   const container = await render(Debt)
   const before = loadDebts(browser.localStorage)[0]
   const transactionsBefore = readAccountData().transactions
@@ -3605,12 +3637,13 @@ test('deleting a cleared recurring debt transaction records a correction and ret
   const debt = JSON.parse(browser.localStorage.getItem('money-honey-debts')).debts[0]
   assert.deepEqual(accountData.transactions.map(item => item.id), [2, 3])
   assert.deepEqual(billData.bills[0].paymentHistory.map(entry => entry.dueDate), [date, nextMonthlyDate(date)])
-  assert.equal(debt.currentBalance, 200)
+  assert.equal(debt.currentBalance, 176)
   assert.equal(debt.paymentHistory.length, 1)
   assert.ok(debt.paymentHistory[0].reversedAt)
+  assert.equal(debt.paymentHistory[0].balanceReviewRequired, true)
   assert.ok(billsContainer.querySelector('[aria-label="Bill row: Auto loan"]'))
   assert.ok(button(billsContainer, 'Pay Auto loan'))
-  assert.match(debtContainer.querySelector('[aria-label="Debt row: Auto loan"]').textContent, /\$200\.00/)
+  assert.match(debtContainer.querySelector('[aria-label="Debt row: Auto loan"]').textContent, /\$176\.00/)
 })
 
 test('deleting a linked income transaction restores only that occurrence to Not Received', async () => {
@@ -3699,7 +3732,9 @@ test('regular transaction can link, edit, and delete an extra debt payment witho
   let debt = loadDebts(browser.localStorage)[0]
   assert.equal(transaction.linkedDebtId, 77)
   assert.equal(transaction.linkedDebtPaymentId, debt.paymentHistory[0].id)
-  assert.equal(debt.currentBalance, 900)
+  assert.equal(transaction.cleared, false)
+  assert.equal(debt.currentBalance, 1000)
+  assert.equal(debt.paymentHistory[0].status, 'pending')
   assert.equal(debt.paymentHistory[0].extraPayment, true)
   assert.equal(debt.paymentHistory[0].billOccurrenceId, null)
   assert.equal(JSON.parse(browser.localStorage.getItem('money-honey-bills')).bills[0].paymentHistory.length, 0)
@@ -3711,8 +3746,14 @@ test('regular transaction can link, edit, and delete an extra debt payment witho
   const history = debtView.querySelector('[aria-label="Payment History"]')
   assert.equal(history.children.length, 1)
   assert.match(history.textContent, new RegExp(`${displayDate(transaction.date)}.*Extra Payment.*\\$100\\.00`))
-  assert.match(history.textContent, /Uncleared/)
+  assert.match(history.textContent, /Pending/)
   assert.doesNotMatch(history.textContent, /Money Honey|Bills \/ Accounts|Review balance|Paid /)
+
+  await click(button(container.querySelector(`[data-transaction-id="${transaction.id}"]`), 'Mark cleared'))
+  debt = loadDebts(browser.localStorage)[0]
+  assert.equal(readAccountData().transactions.find(item => item.id === transaction.id).cleared, true)
+  assert.equal(debt.currentBalance, 900)
+  assert.equal(debt.paymentHistory[0].status, 'completed')
 
   await click(container.querySelector(`[data-transaction-id="${transaction.id}"]`))
   dialog = container.querySelector('[role="dialog"]')
@@ -3722,15 +3763,21 @@ test('regular transaction can link, edit, and delete an extra debt payment witho
   assert.equal(debt.currentBalance, 850)
   assert.equal(debt.paymentHistory.length, 1)
   assert.equal(debt.paymentHistory[0].total, 150)
+  assert.equal(readAccountData().transactions.find(item => item.id === transaction.id).cleared, true)
 
   await click(container.querySelector(`[data-transaction-id="${transaction.id}"]`))
   dialog = container.querySelector('[role="dialog"]')
   await click(button(dialog, 'Delete Transaction'))
   const confirmation = container.querySelector('[aria-labelledby="delete-transaction-title"]')
-  await click(button(confirmation, 'Delete'))
+  assert.match(confirmation.textContent, /has cleared/)
+  assert.match(confirmation.textContent, /reversal correction/)
+  await click(button(confirmation, 'Delete & Correct History'))
   debt = loadDebts(browser.localStorage)[0]
   assert.equal(debt.currentBalance, 1000)
-  assert.deepEqual(debt.paymentHistory, [])
+  assert.equal(debt.paymentHistory.length, 1)
+  assert.equal(debt.paymentHistory[0].total, 150)
+  assert.equal(debt.paymentHistory[0].transactionId, transaction.id)
+  assert.ok(debt.paymentHistory[0].reversedAt)
   assert.equal(readAccountData().transactions.length, 0)
 })
 
@@ -3754,18 +3801,21 @@ test('future debt transactions select installments, remain visible, and clear an
   const transaction = readAccountData().transactions.find(item => item.name === 'Future installment')
   assert.ok(container.querySelector(`[data-transaction-id="${transaction.id}"]`))
   assert.equal(loadDebts()[0].currentBalance, 60)
-  assert.equal(getDebtInstallmentProgress(loadDebts()[0]).completed, 0)
+  assert.equal(transaction.cleared, false)
+  assert.equal(getDebtInstallmentProgress(loadDebts()[0], readAccountData().transactions).completed, 0)
   const debtView = await render(Debt)
   await click(debtView.querySelector('[aria-label="Debt row: Budget plan"]'))
-  assert.match(debtView.querySelector('[aria-label="Payment History"]').textContent, /Scheduled/)
+  assert.match(debtView.querySelector('[aria-label="Payment History"]').textContent, /Pending/)
   let row = container.querySelector(`[data-transaction-id="${transaction.id}"]`)
   await click(button(row, 'Mark cleared'))
+  assert.equal(readAccountData().transactions.find(item => item.id === transaction.id).cleared, true)
   assert.equal(loadDebts()[0].currentBalance, 35)
-  assert.equal(getDebtInstallmentProgress(loadDebts()[0]).completed, 1)
+  assert.equal(getDebtInstallmentProgress(loadDebts()[0], readAccountData().transactions).completed, 1)
   row = container.querySelector(`[data-transaction-id="${transaction.id}"]`)
   await click(button(row, 'Mark pending'))
+  assert.equal(readAccountData().transactions.find(item => item.id === transaction.id).cleared, false)
   assert.equal(loadDebts()[0].currentBalance, 60)
-  assert.equal(getDebtInstallmentProgress(loadDebts()[0]).completed, 0)
+  assert.equal(getDebtInstallmentProgress(loadDebts()[0], readAccountData().transactions).completed, 0)
   await click(container.querySelector(`[data-transaction-id="${transaction.id}"]`))
   dialog = container.querySelector('[role="dialog"]')
   await changeValue(dialog.querySelector('[aria-label="Transaction date"]'), '2098-03-01')
@@ -4278,7 +4328,7 @@ test('linked debt bill payment immediately advances next due date and keeps sche
   assert.match(details.textContent, new RegExp(`Next Payment Due${displayDate(nextDueDate)}`))
   assert.match(details.textContent, new RegExp(displayDate(actualPaymentDate)))
   const paymentHistory = details.querySelector('h3 + div')
-  assert.match(paymentHistory.textContent, new RegExp(`${displayDate(actualPaymentDate)}.*\\$24\\.00.*Uncleared`))
+  assert.match(paymentHistory.textContent, new RegExp(`${displayDate(actualPaymentDate)}.*\\$24\\.00.*Pending`))
   assert.doesNotMatch(paymentHistory.textContent, /Paid |Due |Money Honey|Bills \/ Accounts/)
 
   await click(billsContainer.querySelector('[aria-label="Show Completed"]'))
@@ -4714,7 +4764,8 @@ test('Debt edits create and update one monthly bill; Bills records and reverses 
   assert.equal(accountData.transactions[0].amount, -125)
   assert.equal(accountData.transactions[0].cleared, false)
   assert.equal(accountData.transactions[0].linkedDebtId, savedDebt.id)
-  assert.equal(savedDebt.currentBalance, 875)
+  assert.equal(savedDebt.currentBalance, 1000)
+  assert.equal(savedDebt.paymentHistory[0].status, 'pending')
   assert.equal(savedDebt.paymentHistory.length, 1)
   assert.equal(savedDebt.paymentHistory[0].date, localDate())
   assert.equal(savedDebt.paymentHistory[0].scheduledDueDate, dueDate)
@@ -4723,19 +4774,27 @@ test('Debt edits create and update one monthly bill; Bills records and reverses 
   await click(debtContainer.querySelector('[aria-label="Debt row: Auto loan"]'))
   const details = debtContainer.querySelector('[aria-label="Auto loan debt details"]')
   assert.ok(details)
-  assert.match(details.textContent, /Uncleared/)
+  assert.match(details.textContent, /Pending/)
   assert.match(details.textContent, /\$125\.00/)
-  const paymentHistory = details.querySelector('h3 + div')
-  assert.match(paymentHistory.textContent, new RegExp(`${displayDate(localDate())}.*\\$125\\.00.*Uncleared`))
+  let paymentHistory = details.querySelector('h3 + div')
+  assert.match(paymentHistory.textContent, new RegExp(`${displayDate(localDate())}.*\\$125\\.00.*Pending`))
   assert.doesNotMatch(paymentHistory.textContent, /Paid |Due |Money Honey|Bills \/ Accounts/)
   assert.equal(details.querySelectorAll('button').length, 2)
-  accountData.transactions[0].cleared = true
-  browser.localStorage.setItem('money-honey-account-data', JSON.stringify(accountData))
-  await act(async () => browser.dispatchEvent(new browser.Event('money-honey-accounts-updated')))
+  await act(async () => setOccurrenceTransactionCleared(accountData.transactions[0].id, true))
+  assert.equal(readAccountData().transactions[0].cleared, true)
   assert.equal(JSON.parse(browser.localStorage.getItem('money-honey-debts')).debts[0].currentBalance, 875)
-  assert.match(debtContainer.querySelector('[aria-label="Auto loan debt details"]').textContent, /Cleared/)
+  assert.equal(JSON.parse(browser.localStorage.getItem('money-honey-debts')).debts[0].paymentHistory[0].status, 'completed')
+  const completedDetails = debtContainer.querySelector('[aria-label="Auto loan debt details"]')
+  assert.match(completedDetails.textContent, /Completed/)
+  paymentHistory = completedDetails.querySelector('h3 + div')
   assert.equal(paymentHistory.children.length, 1)
-  assert.match(paymentHistory.textContent, new RegExp(`${displayDate(localDate())}.*\\$125\\.00.*Cleared`))
+  assert.match(paymentHistory.textContent, new RegExp(`${displayDate(localDate())}.*\\$125\\.00.*Completed`))
+  await act(async () => setOccurrenceTransactionCleared(accountData.transactions[0].id, false))
+  assert.equal(readAccountData().transactions[0].cleared, false)
+  assert.equal(JSON.parse(browser.localStorage.getItem('money-honey-debts')).debts[0].currentBalance, 1000)
+  assert.equal(JSON.parse(browser.localStorage.getItem('money-honey-debts')).debts[0].paymentHistory[0].status, 'pending')
+  await act(async () => setOccurrenceTransactionCleared(accountData.transactions[0].id, true))
+  assert.equal(JSON.parse(browser.localStorage.getItem('money-honey-debts')).debts[0].currentBalance, 875)
   await click(button(debtContainer.querySelector('[aria-label="Auto loan debt details"]'), 'Edit Debt'))
   form = debtContainer.querySelector('[aria-label="Edit debt form"] form')
   await changeValue(form.querySelector('[aria-label="Minimum payment · amount due each cycle (optional)"]'), '150')
@@ -4770,7 +4829,7 @@ test('Debt edits create and update one monthly bill; Bills records and reverses 
   assert.doesNotMatch(historyAfterCorrection.textContent, /Reversed|Cleared|Uncleared/)
 })
 
-test('Paying a linked bill reuses its transaction, updates principal automatically, and reverses both records', async () => {
+test('Paying an interest-bearing linked bill stays pending and does not assume principal', async () => {
   const recurringBills = JSON.parse(browser.localStorage.getItem('money-honey-bills'))
   recurringBills.bills[0].frequency = 'monthly'
   recurringBills.bills[0].amount = 24
@@ -4784,7 +4843,6 @@ test('Paying a linked bill reuses its transaction, updates principal automatical
       startingBalance: 200,
       currentBalance: 100,
       interestRate: 35,
-      paymentCalculationMethod: 'principal-only',
       accountId: 1,
       billId: 1,
       paymentHistory: []
@@ -4805,18 +4863,22 @@ test('Paying a linked bill reuses its transaction, updates principal automatical
   assert.equal(accountData.transactions[0].amount, -24)
   assert.equal(accountData.transactions[0].linkedOccurrenceId, `bill:1:${localDate()}`)
   assert.equal(accountData.transactions[0].linkedDebtId, 8)
-  assert.equal(debt.currentBalance, 76)
+  assert.equal(accountData.transactions[0].cleared, false)
+  assert.equal(debt.currentBalance, 100)
   assert.equal(debt.paymentHistory.length, 1)
+  assert.equal(debt.paymentHistory[0].status, 'pending')
+  assert.equal(debt.paymentHistory[0].principal, 0)
 
-  for (const cleared of [true, false]) {
-    accountData.transactions[0].cleared = cleared
-    browser.localStorage.setItem('money-honey-account-data', JSON.stringify(accountData))
-    debt = JSON.parse(browser.localStorage.getItem('money-honey-debts')).debts[0]
-    assert.equal(debt.currentBalance, 76)
-    assert.equal(debt.paymentHistory.length, 1)
-  }
+  await act(async () => setOccurrenceTransactionCleared(accountData.transactions[0].id, true))
   debt = JSON.parse(browser.localStorage.getItem('money-honey-debts')).debts[0]
-  assert.equal(debt.currentBalance, 76)
+  assert.equal(debt.currentBalance, 100)
+  assert.equal(debt.paymentHistory[0].status, 'completed')
+  assert.equal(debt.paymentHistory[0].balanceReviewRequired, true)
+  await act(async () => setOccurrenceTransactionCleared(accountData.transactions[0].id, false))
+  debt = JSON.parse(browser.localStorage.getItem('money-honey-debts')).debts[0]
+  assert.equal(readAccountData().transactions[0].cleared, false)
+  assert.equal(debt.currentBalance, 100)
+  assert.equal(debt.paymentHistory[0].status, 'pending')
   assert.equal(debt.paymentHistory.length, 1)
 
   await click(container.querySelector('[aria-label="Show Completed"]'))
@@ -4888,11 +4950,11 @@ test('Credit-card debt card opens the edit form directly with no payment managem
   storedDebts.debts[0].currentBalance = 0
   browser.localStorage.setItem('money-honey-debts', JSON.stringify(storedDebts))
   await act(async () => browser.dispatchEvent(new browser.Event('money-honey-debts-updated')))
-  await click(button(container, 'Paid Off 1'))
-  await click(button(await openEdit(), 'Archive Debt'))
-  assert.equal(container.querySelector('[aria-label="Debt row: Store card debt"]'), null)
-  await click(container.querySelector('[aria-label="Show Archived Debts"]'))
-  await click(button(await openEdit(), 'Restore Debt'))
+  assert.match(container.querySelector('[aria-label="Debt row: Store card debt"]').textContent, /Needs Review/)
+  assert.equal(container.querySelector('[aria-label^="Paid Off "]'), null)
+  const zeroBalanceForm = await openEdit()
+  assert.equal([...zeroBalanceForm.querySelectorAll('button')].some(item => item.textContent === 'Archive Debt'), false)
+  await click(button(zeroBalanceForm, 'Cancel'))
   assert.ok(container.querySelector('[aria-label="Debt row: Store card debt"]'))
 })
 
@@ -4911,18 +4973,23 @@ test('paid-off debts move into a collapsed group and return when edited without 
   }])
   const container = await render(Debt)
   const pendingBefore = structuredClone(loadDebts().find(debt => debt.id === 8))
-  assert.equal(button(container, 'Paid Off 1').getAttribute('aria-expanded'), 'false')
-  assert.equal(container.querySelector('[aria-label="Debt row: Pending plan"]'), null)
+  assert.equal(container.querySelector('.debt-paid-off-toggle'), null)
+  assert.match(container.querySelector('[aria-label="Debt row: Pending plan"]').textContent, /Needs Review/)
   assert.ok(container.querySelector('[aria-label="Debt row: Finished loan"]'))
   await act(async () => createDebtPayment(7, 'final', { total: 20, principal: 20, date: localDate(), accountId: 1 }))
+  const pendingTransaction = readAccountData().transactions.find(item => item.linkedDebtId === 7)
+  assert.equal(pendingTransaction.cleared, false)
+  assert.equal(loadDebts().find(debt => debt.id === 7).currentBalance, 20)
+  assert.ok(container.querySelector('[aria-label="Debt row: Finished loan"]'))
+  await act(async () => setOccurrenceTransactionCleared(pendingTransaction.id, true))
   const afterPayment = structuredClone(loadDebts())
   const accountsAfterPayment = readAccountData()
   assert.equal(container.querySelector('[aria-label="Debt row: Finished loan"]'), null)
-  assert.equal(button(container, 'Paid Off 2').getAttribute('aria-expanded'), 'false')
+  assert.equal(button(container, 'Paid Off 1').getAttribute('aria-expanded'), 'false')
   const summary = container.querySelector('[aria-label="Overall debt progress"]')
   assert.match(summary.textContent, /TOTAL DEBT REMAINING\s*\$0\.00/)
   assert.match(summary.textContent, /TOTAL PAID OFF\s*\$150\.00/)
-  await click(button(container, 'Paid Off 2'))
+  await click(button(container, 'Paid Off 1'))
   assert.ok(container.querySelector('[aria-label="Debt row: Pending plan"]'))
   assert.deepEqual(loadDebts().find(debt => debt.id === 8), pendingBefore)
   await click(container.querySelector('[aria-label="Debt row: Finished loan"]'))
@@ -4932,7 +4999,7 @@ test('paid-off debts move into a collapsed group and return when edited without 
   await changeValue(form.querySelector('[aria-label="Current balance · amount still owed"]'), '15')
   await submit(form)
   assert.ok(container.querySelector('[aria-label="Debt row: Finished loan"]'))
-  assert.equal(button(container, 'Paid Off 1').getAttribute('aria-expanded'), 'true')
+  assert.equal(container.querySelector('.debt-paid-off-toggle'), null)
   const restored = loadDebts().find(debt => debt.id === 7)
   assert.equal(restored.currentBalance, 15)
   assert.deepEqual(restored.paymentHistory, afterPayment.find(debt => debt.id === 7).paymentHistory)
@@ -5103,8 +5170,17 @@ test('paid-off debts can be deleted from the Paid Off dropdown', async () => {
     currentBalance: 0,
     interestRate: 0,
     minimumPayment: 0,
-    paymentHistory: []
+    paymentHistory: [{
+      id: 'verified-payoff', transactionId: 88, date: localDate(), total: 250,
+      principal: 250, interest: 0, fees: 0, status: 'completed'
+    }]
   }])
+  const accountData = readAccountData()
+  accountData.transactions.push({
+    id: 88, accountId: 1, name: 'Paid-off card', amount: -250, date: localDate(),
+    cleared: true, linkedDebtId: 88, linkedDebtPaymentId: 'verified-payoff'
+  })
+  saveAccountData(accountData.accounts, accountData.transactions)
   const container = await render(Debt)
   await click(button(container, 'Paid Off 1'))
   await click(container.querySelector('[aria-label="Debt row: Paid-off card"]'))

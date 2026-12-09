@@ -182,6 +182,38 @@ test('uncleared linked installments stay pending until cleared and reverse only 
   assert.equal(loadSavedAccountData(storage).transactions.length, 3)
 })
 
+test('unclearing preserves a manually verified balance after a cleared principal adjustment', () => {
+  const storage = createStorage()
+  saveAccountData([{ id: 1, name: 'Checking', openingBalance: 1000 }], [
+    { id: 11, accountId: 1, name: 'Debt payment', amount: -25, date: '2099-01-01', cleared: false }
+  ], storage)
+  saveDebts([installmentDebt({
+    startingBalance: 100, currentBalance: 100, interestRate: 0, billId: null,
+    paymentSchedule: undefined, paymentHistory: []
+  })], storage)
+  const payment = recordDebtPaymentFromTransaction(7, 11, {
+    principal: 25, interest: 0, fees: 0, principalAllocationExplicit: true
+  }, storage)
+  assert.equal(payment.status, 'pending')
+  assert.equal(loadDebts(storage)[0].currentBalance, 100)
+  assert.equal(loadSavedAccountData(storage).transactions[0].cleared, false)
+
+  setOccurrenceTransactionCleared(11, true, storage)
+  assert.equal(loadDebts(storage)[0].currentBalance, 75)
+  assert.equal(loadDebts(storage)[0].paymentHistory[0].status, 'completed')
+  assert.equal(loadDebts(storage)[0].paymentHistory[0].balanceAdjustmentApplied.amount, 25)
+
+  const manuallyVerified = loadDebts(storage)
+  manuallyVerified[0].currentBalance = 70
+  saveDebts(manuallyVerified, storage)
+  setOccurrenceTransactionCleared(11, false, storage)
+  const savedDebt = loadDebts(storage)[0]
+  assert.equal(savedDebt.currentBalance, 70)
+  assert.equal(savedDebt.paymentHistory[0].status, 'pending')
+  assert.equal(savedDebt.paymentHistory[0].balanceReviewRequired, true)
+  assert.equal(loadSavedAccountData(storage).transactions[0].cleared, false)
+})
+
 test('zero balance and completed history never replace a verified cleared transaction', () => {
   const schedule = createPaymentPlan([{ dueDate: '2099-01-01', amount: 100 }])
   const payment = {

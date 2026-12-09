@@ -169,8 +169,9 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
   const [assigneeName, setAssigneeName] = useState('')
   const [assigneeError, setAssigneeError] = useState('')
   const visibleDebts = debts.filter(debt => showArchived || !debt.archived)
-  const activeDebts = visibleDebts.filter(debt => debt.currentBalance !== 0)
-  const paidOffDebts = visibleDebts.filter(debt => debt.currentBalance === 0)
+  const linkedTransactions = accountData?.transactions ?? []
+  const activeDebts = visibleDebts.filter(debt => !isDebtPaidOff(debt, linkedTransactions))
+  const paidOffDebts = visibleDebts.filter(debt => isDebtPaidOff(debt, linkedTransactions))
   const debtSummary = calculateOverallDebtSummary(visibleDebts)
   const editingDebt = debts.find(debt => debt.id === editingDebtId) ?? null
   const editingDebtBill = editingDebt
@@ -780,8 +781,6 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
       </div>
     )
   }
-
-  const linkedTransactions = accountData?.transactions ?? []
 
   const control = {
     border: '1px solid #E9D6B7',
