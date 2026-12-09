@@ -4958,6 +4958,55 @@ test('Credit-card debt card opens the edit form directly with no payment managem
   assert.ok(container.querySelector('[aria-label="Debt row: Store card debt"]'))
 })
 
+test('zero-balance pending debt shows Pending Clearance and separate stored and cleared progress', async () => {
+  seedData()
+  const schedule = createPaymentPlan([
+    { dueDate: '2026-01-01', amount: 25, paid: true },
+    { dueDate: '2026-02-01', amount: 25, paid: true },
+    { dueDate: '2026-03-01', amount: 25 },
+    { dueDate: '2026-04-01', amount: 25 }
+  ])
+  const paymentHistory = schedule.installments.map((row, index) => ({
+    id: `payment-${index + 1}`,
+    transactionId: index + 1,
+    date: row.dueDate,
+    scheduledDueDate: row.dueDate,
+    installmentNumber: row.installmentNumber,
+    total: 25,
+    principal: 25,
+    status: index < 2 ? 'completed' : 'pending'
+  }))
+  const debt = {
+    id: 700, name: 'Afterpay plan', type: 'Other', startingBalance: 100, currentBalance: 0,
+    minimumPayment: null, interestRate: 0, accountId: 1, billId: null,
+    paymentHistory, paymentSchedule: schedule
+  }
+  const transactions = paymentHistory.map((payment, index) => ({
+    id: index + 1, accountId: 1, name: 'Afterpay plan', amount: -25, date: payment.date,
+    cleared: index < 2, linkedDebtId: debt.id, linkedDebtPaymentId: payment.id
+  }))
+  saveAccountData(readAccountData().accounts, transactions)
+  saveDebts([debt])
+  const savedAccountData = browser.localStorage.getItem('money-honey-account-data')
+  const savedDebtData = browser.localStorage.getItem('money-honey-debts')
+
+  const container = await render(Debt)
+  const card = container.querySelector('[aria-label="Debt row: Afterpay plan"]')
+  assert.match(card.textContent, /Pending Clearance/)
+  assert.equal(container.querySelector('.debt-paid-off-toggle'), null)
+
+  await click(card)
+  const details = container.querySelector('[aria-label="Afterpay plan debt details"]')
+  assert.match(details.textContent, /StatusPending Clearance/)
+  assert.match(details.textContent, /2 of 4 cleared/)
+  assert.match(details.textContent, /100% of balance paid off \(stored balance\)/)
+  assert.match(details.textContent, /Confirmed cleared principal\$50\.00 of \$100\.00 \(50%\)/)
+  assert.equal(details.querySelector('[aria-label="Afterpay plan payoff progress"]').getAttribute('aria-valuenow'), '100')
+  assert.equal(details.querySelector('[aria-label="Afterpay plan confirmed cleared principal progress"]').getAttribute('aria-valuenow'), '50')
+  assert.equal(browser.localStorage.getItem('money-honey-account-data'), savedAccountData)
+  assert.equal(browser.localStorage.getItem('money-honey-debts'), savedDebtData)
+})
+
 test('paid-off debts move into a collapsed group and return when edited without changing history', async () => {
   saveDebts([{
     id: 7, name: 'Finished loan', type: 'Other', startingBalance: 100, currentBalance: 20,

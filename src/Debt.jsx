@@ -30,13 +30,13 @@ import {
   getDebtScheduleStatus,
   getDebtProgress,
   getDebtRemainingPercent,
+  getDebtPrincipalPaid,
   getDebtTypes,
   getDebtPaymentScheduleConflicts,
   getDebtPostponementLockedDates,
   getDebtPostponementBlockReason,
   getRemainingDebtInstallments,
   getPostponableDebtPayments,
-  isDebtPaidOff,
   loadDebtData,
   loadDebts,
   renameDebtAssignee,
@@ -170,14 +170,26 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
   const [assigneeError, setAssigneeError] = useState('')
   const visibleDebts = debts.filter(debt => showArchived || !debt.archived)
   const linkedTransactions = accountData?.transactions ?? []
-  const activeDebts = visibleDebts.filter(debt => !isDebtPaidOff(debt, linkedTransactions))
-  const paidOffDebts = visibleDebts.filter(debt => isDebtPaidOff(debt, linkedTransactions))
+  const completionStatusByDebt = new Map(visibleDebts.map(debt => [
+    debt.id,
+    getDebtCompletionStatus(debt, linkedTransactions, bills)
+  ]))
+  const activeDebts = visibleDebts.filter(debt => completionStatusByDebt.get(debt.id) !== 'Completed')
+  const paidOffDebts = visibleDebts.filter(debt => completionStatusByDebt.get(debt.id) === 'Completed')
   const debtSummary = calculateOverallDebtSummary(visibleDebts)
   const editingDebt = debts.find(debt => debt.id === editingDebtId) ?? null
   const editingDebtBill = editingDebt
     ? bills.find(bill => bill.id === editingDebt.billId || bill.debtId === editingDebt.id)
     : null
   const selectedDebt = debts.find(debt => debt.id === selectedDebtId) ?? null
+  const selectedCompletionStatus = selectedDebt ? completionStatusByDebt.get(selectedDebt.id) : null
+  const selectedStoredBalanceProgress = selectedDebt ? getDebtProgress(selectedDebt) : 0
+  const selectedClearedPrincipal = selectedDebt
+    ? getDebtPrincipalPaid(selectedDebt, linkedTransactions)
+    : 0
+  const selectedClearedPrincipalProgress = selectedDebt?.startingBalance > 0
+    ? Math.min(100, Math.max(0, (selectedClearedPrincipal / selectedDebt.startingBalance) * 100))
+    : 0
   const selectedDebtBill = selectedDebt
     ? bills.find(bill => bill.id === selectedDebt.billId && bill.debtId === selectedDebt.id)
       ?? bills.find(bill => bill.debtId === selectedDebt.id)
@@ -725,7 +737,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
 
   async function setArchived(archived) {
     if (!editingDebt) return
-    if (archived && !isDebtPaidOff(editingDebt, accountData?.transactions ?? [])) return
+    if (archived && getDebtCompletionStatus(editingDebt, accountData?.transactions ?? [], bills) !== 'Completed') return
     if (archived && !window.confirm(`Archive ${editingDebt.name}? Its bill schedule and payment history will be preserved.`)) {
       return
     }
@@ -794,7 +806,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
   function renderDebtCard(debt) {
     const scheduleStatus = scheduleStatusByDebt.get(debt.id)
     const dueLabel = scheduleStatus.isDueToday ? 'Due Today' : `Due ${displayDate(scheduleStatus.nextDueDate)}`
-    const completionStatus = getDebtCompletionStatus(debt, linkedTransactions)
+    const completionStatus = completionStatusByDebt.get(debt.id)
     return (
       <button
         type="button"
@@ -1055,7 +1067,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
               )}
               {selectedDebt.accountLast4 && detailValue('Account Last 4 Digits', `••${selectedDebt.accountLast4}`)}
               {getDebtInstallmentProgress(selectedDebt, linkedTransactions) && detailValue('Installments', `${getDebtInstallmentProgress(selectedDebt, linkedTransactions).completed} of ${getDebtInstallmentProgress(selectedDebt, linkedTransactions).total} cleared`)}
-              {getDebtCompletionStatus(selectedDebt, linkedTransactions) && detailValue('Status', getDebtCompletionStatus(selectedDebt, linkedTransactions))}
+              {selectedCompletionStatus && detailValue('Status', selectedCompletionStatus)}
               {selectedDebt.purchaseCategory && detailValue('Purchase Category', selectedDebt.purchaseCategory)}
               {getDebtAssignee(selectedDebt) && detailValue('Assigned To', getDebtAssignee(selectedDebt))}
             </div>
@@ -1067,21 +1079,40 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
             <div style={{ marginTop: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', color: '#79502A', fontSize: 11 }}>
                 <strong>Payoff Progress</strong>
-                <span>{getDebtProgress(selectedDebt).toFixed(0)}% of balance paid off</span>
+                <span>{selectedStoredBalanceProgress.toFixed(0)}% of balance paid off (stored balance)</span>
               </div>
               <div
                 role="progressbar"
                 aria-label={`${selectedDebt.name} payoff progress`}
                 aria-valuemin="0"
                 aria-valuemax="100"
-                aria-valuenow={Math.round(getDebtProgress(selectedDebt))}
+                aria-valuenow={Math.round(selectedStoredBalanceProgress)}
                 style={{ height: 4, marginTop: 5, overflow: 'hidden', borderRadius: 99, background: '#F1E6D7' }}
               >
                 <div style={{
-                  width: `${getDebtProgress(selectedDebt)}%`,
+                  width: `${selectedStoredBalanceProgress}%`,
                   height: '100%',
                   borderRadius: 99,
                   background: '#6E9A72'
+                }} />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 7, color: '#79502A', fontSize: 10 }}>
+                <strong>Confirmed cleared principal</strong>
+                <span>{money(selectedClearedPrincipal)} of {money(selectedDebt.startingBalance)} ({selectedClearedPrincipalProgress.toFixed(0)}%)</span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label={`${selectedDebt.name} confirmed cleared principal progress`}
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow={Math.round(selectedClearedPrincipalProgress)}
+                style={{ height: 4, marginTop: 4, overflow: 'hidden', borderRadius: 99, background: '#F1E6D7' }}
+              >
+                <div style={{
+                  width: `${selectedClearedPrincipalProgress}%`,
+                  height: '100%',
+                  borderRadius: 99,
+                  background: '#4B7C83'
                 }} />
               </div>
             </div>
@@ -1622,7 +1653,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
                 >Delete Debt</button>
               )}
             </form>
-            {editingDebt && (editingDebt.archived || isDebtPaidOff(editingDebt, accountData?.transactions ?? [])) && (
+            {editingDebt && (editingDebt.archived || completionStatusByDebt.get(editingDebt.id) === 'Completed') && (
               <div style={{ marginTop: 16, paddingTop: 10, borderTop: '1px solid #E9D6B7' }}>
                 <button
                   type="button"
