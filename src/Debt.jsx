@@ -24,6 +24,7 @@ import {
   getDebtPaymentCalculationMethod,
   getDebtPaymentHistory,
   getDebtCompletionStatus,
+  isDebtPaidOff,
   getAvailableCredit,
   getDebtAssignee,
   getMatchingDebtBill,
@@ -174,8 +175,8 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
     debt.id,
     getDebtCompletionStatus(debt, linkedTransactions, bills)
   ]))
-  const activeDebts = visibleDebts.filter(debt => completionStatusByDebt.get(debt.id) !== 'Completed')
-  const paidOffDebts = visibleDebts.filter(debt => completionStatusByDebt.get(debt.id) === 'Completed')
+  const activeDebts = visibleDebts.filter(debt => !isDebtPaidOff(debt, linkedTransactions, bills))
+  const paidOffDebts = visibleDebts.filter(debt => isDebtPaidOff(debt, linkedTransactions, bills))
   const debtSummary = calculateOverallDebtSummary(visibleDebts)
   const editingDebt = debts.find(debt => debt.id === editingDebtId) ?? null
   const editingDebtBill = editingDebt
@@ -806,7 +807,6 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
   function renderDebtCard(debt) {
     const scheduleStatus = scheduleStatusByDebt.get(debt.id)
     const dueLabel = scheduleStatus.isDueToday ? 'Due Today' : `Due ${displayDate(scheduleStatus.nextDueDate)}`
-    const completionStatus = completionStatusByDebt.get(debt.id)
     return (
       <button
         type="button"
@@ -830,7 +830,6 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
               {debt.accountLast4 ? ` · ••${debt.accountLast4}` : ''}
               {getDebtAssignee(debt) ? ` · ${getDebtAssignee(debt)}` : ''}
               {getDebtInstallmentProgress(debt, linkedTransactions) ? ` · ${getDebtInstallmentProgress(debt, linkedTransactions).completed}/${getDebtInstallmentProgress(debt, linkedTransactions).total} installments` : ''}
-              {completionStatus ? ` · ${completionStatus}` : ''}
             </span>
             {scheduleStatus.isPastDue && (
               <span style={{ display: 'block', marginTop: 2, color: '#B5473C', fontSize: 10, fontWeight: 700, lineHeight: 1.2 }}>

@@ -345,6 +345,13 @@ export function getDebtCompletionStatus(debt, transactions = [], bills = []) {
 }
 
 export function isDebtPaidOff(debt, transactions = [], bills = []) {
+  if (!debt || Number(debt.currentBalance) !== 0) return false
+  if (transactions.some(transaction =>
+    isTransactionLinkedToDebt(transaction, debt) && transaction.cleared !== true
+  )) return false
+  const activePayments = (debt.paymentHistory ?? []).filter(payment => !payment.reversedAt)
+  if (activePayments.some(payment => payment.status === 'pending' || payment.status === 'scheduled')) return false
+  if (getDebtInstallmentProgress(debt, transactions)?.remaining > 0) return false
   return getDebtCompletionStatus(debt, transactions, bills) === 'Completed'
 }
 

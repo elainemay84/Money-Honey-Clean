@@ -19,6 +19,7 @@ import {
   deleteDebtAssignee,
   getDebtPaymentCalculationMethod,
   getDebtCompletionStatus,
+  isDebtPaidOff,
   getDebtPaymentHistory,
   getDebtPrincipalPaid,
   getDebtProgress,
@@ -304,6 +305,67 @@ test('zero balance with linked pending installments is Pending Clearance unless 
   }
   assert.equal(getDebtCompletionStatus(nonFiniteDebt, [transactions[2]]), 'Needs Review')
   assert.deepEqual({ debt, transactions }, original)
+})
+
+test('paid-off grouping requires zero balance and every required payment to be cleared', () => {
+  const schedule = createPaymentPlan([
+    { dueDate: '2020-01-01', amount: 50, paid: true },
+    { dueDate: '2020-02-01', amount: 50, paid: true }
+  ])
+  const paymentHistory = schedule.installments.map((row, index) => ({
+    id: `payment-${index + 1}`,
+    transactionId: index + 1,
+    date: row.dueDate,
+    scheduledDueDate: row.dueDate,
+    installmentNumber: row.installmentNumber,
+    total: 50,
+    principal: 50,
+    status: 'completed'
+  }))
+  const debt = installmentDebt({
+    currentBalance: 0,
+    interestRate: 0,
+    paymentSchedule: schedule,
+    paymentHistory
+  })
+  const transactions = paymentHistory.map((payment, index) => ({
+    id: index + 1,
+    date: payment.date,
+    amount: -50,
+    cleared: true,
+    linkedDebtId: debt.id,
+    linkedDebtPaymentId: payment.id
+  }))
+
+  assert.equal(isDebtPaidOff(debt, transactions), true)
+  assert.equal(isDebtPaidOff({ ...debt, currentBalance: 0.01 }, transactions), false)
+  assert.equal(isDebtPaidOff(debt, [transactions[0], { ...transactions[1], cleared: false }]), false)
+  assert.equal(isDebtPaidOff(debt, [...transactions, {
+    id: 3, amount: -5, cleared: false, linkedDebtId: debt.id
+  }]), false)
+
+  const pendingDebt = {
+    ...debt,
+    paymentHistory: [...paymentHistory, {
+      id: 'pending', transactionId: 3, total: 5, principal: 0, status: 'pending'
+    }]
+  }
+  assert.equal(isDebtPaidOff(pendingDebt, [...transactions, {
+    id: 3, amount: -5, cleared: false, linkedDebtId: debt.id, linkedDebtPaymentId: 'pending'
+  }]), false)
+  assert.equal(isDebtPaidOff({
+    ...debt,
+    paymentHistory: [...paymentHistory, {
+      id: 'scheduled', transactionId: 3, total: 5, principal: 0, status: 'scheduled'
+    }]
+  }, transactions), false)
+  assert.equal(isDebtPaidOff({
+    ...debt,
+    paymentSchedule: createPaymentPlan([
+      { dueDate: '2020-01-01', amount: 50, paid: true },
+      { dueDate: '2020-02-01', amount: 50, paid: false }
+    ])
+  }, transactions.slice(0, 1)), false)
 })
 
 test('interest-bearing automatic principal stays for review and legacy balances are not applied twice', () => {
