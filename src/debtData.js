@@ -18,6 +18,7 @@ import {
   updateScheduleOccurrence
 } from './billData.js'
 import { isFinancialDraft, withFinancialTransaction } from './financialTransaction.js'
+import { auditDebtIntegrity } from './debtIntegrityAudit.js'
 
 export const DEBT_STORAGE_KEY = 'money-honey-debts'
 export const DEBT_STORAGE_VERSION = 1
@@ -293,40 +294,58 @@ export function deleteDebtAssignee(name, storage = localStorage) {
   return changeDebtAssignee(name, null, storage)
 }
 
-export function getDebtCompletionStatus(debt, transactions = []) {
+export function getDebtCompletionStatus(debt, transactions = [], bills = []) {
   if (!debt) return null
-  const verifiedPayments = (debt.paymentHistory ?? []).filter(payment => {
-    if (payment.reversedAt) return false
-    const transaction = transactions.find(item =>
-      item.id === payment.transactionId
-      && item.linkedDebtId === debt.id
-      && item.linkedDebtPaymentId === payment.id
-    )
-    return transaction?.cleared === true && transaction.amount < 0
-  })
-  const pendingPayments = (debt.paymentHistory ?? []).some(payment => {
-    if (payment.reversedAt) return false
-    const transaction = transactions.find(item =>
-      item.id === payment.transactionId
-      && item.linkedDebtId === debt.id
-      && item.linkedDebtPaymentId === payment.id
-    )
-    return transaction && transaction.cleared !== true
-  }) || transactions.some(transaction => transaction.linkedDebtId === debt.id && transaction.cleared !== true)
+  const activePayments = (debt.paymentHistory ?? []).filter(payment => !payment.reversedAt)
+  const pendingPayments = activePayments.filter(payment => payment.status === 'pending'
+    && transactions.some(transaction =>
+      transaction.id === payment.transactionId
+      && transaction.linkedDebtId === debt.id
+      && transaction.linkedDebtPaymentId === payment.id
+      && transaction.amount < 0
+      && transaction.cleared !== true
+    ))
+  const verifiedPayments = activePayments.filter(payment => payment.status === 'completed'
+    && transactions.some(transaction =>
+      transaction.id === payment.transactionId
+      && transaction.linkedDebtId === debt.id
+      && transaction.linkedDebtPaymentId === payment.id
+      && transaction.amount < 0
+      && transaction.cleared === true
+    ))
   const progress = getDebtInstallmentProgress(debt, transactions)
   const balanceIsZero = Number(debt.currentBalance) <= 0
+  const pendingInstallments = pendingPayments.filter(payment => !payment.extraPayment)
+  const pendingCoversRemainingInstallments = !progress
+    || pendingInstallments.length === progress.remaining
+  const auditIssues = auditDebtIntegrity([debt], transactions, bills, getTodayDate())
+    .flatMap(result => result.issues)
+  const blockingIssues = auditIssues.filter(issue => {
+    if (issue.type === 'Future cleared transaction date needs review'
+      || issue.type === 'Future installment marked paid') return false
+    if (issue.type === 'Balance comparison needs review'
+      && balanceIsZero
+      && pendingCoversRemainingInstallments) return false
+    return true
+  })
+  if (blockingIssues.length > 0) return 'Needs Review'
+  if (balanceIsZero && pendingPayments.length > 0) {
+    if (progress && pendingCoversRemainingInstallments) return 'Pending Clearance'
+    if (!progress && verifiedPayments.length > 0) return 'Pending Clearance'
+    return 'Needs Review'
+  }
   if (progress) {
-    if (progress.completed === progress.total && balanceIsZero && !pendingPayments) return 'Completed'
+    if (progress.completed === progress.total && balanceIsZero) return 'Completed'
     if (progress.completed === progress.total || balanceIsZero) return 'Needs Review'
     return null
   }
   if (!balanceIsZero) return null
-  if (!verifiedPayments.length || pendingPayments) return 'Needs Review'
+  if (!verifiedPayments.length) return 'Needs Review'
   return 'Completed'
 }
 
-export function isDebtPaidOff(debt, transactions = []) {
-  return getDebtCompletionStatus(debt, transactions) === 'Completed'
+export function isDebtPaidOff(debt, transactions = [], bills = []) {
+  return getDebtCompletionStatus(debt, transactions, bills) === 'Completed'
 }
 
 function isTransactionLinkedToDebt(transaction, debt) {

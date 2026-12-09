@@ -242,6 +242,70 @@ test('zero balance and completed history never replace a verified cleared transa
   assert.equal(getDebtCompletionStatus({ ...debt, paymentHistory: [] }, []), 'Needs Review')
 })
 
+test('zero balance with linked pending installments is Pending Clearance unless another audit issue exists', () => {
+  const schedule = createPaymentPlan([
+    { dueDate: '2026-01-01', amount: 25, paid: true },
+    { dueDate: '2026-02-01', amount: 25, paid: true },
+    { dueDate: '2026-03-01', amount: 25 },
+    { dueDate: '2026-04-01', amount: 25 }
+  ])
+  const paymentHistory = schedule.installments.map((row, index) => ({
+    id: `payment-${index + 1}`,
+    transactionId: index + 1,
+    date: row.dueDate,
+    scheduledDueDate: row.dueDate,
+    installmentNumber: row.installmentNumber,
+    total: 25,
+    principal: 25,
+    status: index < 2 ? 'completed' : 'pending'
+  }))
+  const debt = installmentDebt({
+    startingBalance: 100,
+    currentBalance: 0,
+    interestRate: 0,
+    paymentSchedule: schedule,
+    paymentHistory
+  })
+  const transactions = paymentHistory.map((payment, index) => ({
+    id: index + 1,
+    amount: -25,
+    date: payment.date,
+    cleared: index < 2,
+    linkedDebtId: debt.id,
+    linkedDebtPaymentId: payment.id
+  }))
+  const original = structuredClone({ debt, transactions })
+
+  assert.equal(getDebtCompletionStatus(debt, transactions), 'Pending Clearance')
+  assert.deepEqual(getDebtInstallmentProgress(debt, transactions), { completed: 2, total: 4, remaining: 2 })
+
+  const mismatchedDebt = structuredClone(debt)
+  mismatchedDebt.paymentHistory[2].status = 'completed'
+  assert.equal(getDebtCompletionStatus(mismatchedDebt, transactions), 'Needs Review')
+
+  const brokenTransactions = structuredClone(transactions)
+  brokenTransactions[2].linkedDebtPaymentId = 'missing-payment'
+  assert.equal(getDebtCompletionStatus(debt, brokenTransactions), 'Needs Review')
+
+  const duplicatePayment = { ...paymentHistory[2], id: 'duplicate-payment', transactionId: 5 }
+  const duplicateDebt = { ...debt, paymentHistory: [...paymentHistory, duplicatePayment] }
+  const duplicateTransactions = [...transactions, {
+    ...transactions[2], id: 5, linkedDebtPaymentId: duplicatePayment.id
+  }]
+  assert.equal(getDebtCompletionStatus(duplicateDebt, duplicateTransactions), 'Needs Review')
+
+  const missingInstallmentDebt = { ...debt, paymentHistory: paymentHistory.slice(0, 3) }
+  assert.equal(getDebtCompletionStatus(missingInstallmentDebt, transactions.slice(0, 3)), 'Needs Review')
+
+  const nonFiniteDebt = {
+    ...debt,
+    paymentSchedule: null,
+    paymentHistory: [paymentHistory[2]]
+  }
+  assert.equal(getDebtCompletionStatus(nonFiniteDebt, [transactions[2]]), 'Needs Review')
+  assert.deepEqual({ debt, transactions }, original)
+})
+
 test('interest-bearing automatic principal stays for review and legacy balances are not applied twice', () => {
   const storage = createStorage()
   saveAccountData([{ id: 1, name: 'Checking', openingBalance: 1000 }], [
