@@ -184,6 +184,9 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
     : null
   const selectedDebt = debts.find(debt => debt.id === selectedDebtId) ?? null
   const selectedCompletionStatus = selectedDebt ? completionStatusByDebt.get(selectedDebt.id) : null
+  const selectedIsPaidOff = selectedDebt
+    ? isDebtPaidOff(selectedDebt, linkedTransactions, bills)
+    : false
   const selectedStoredBalanceProgress = selectedDebt ? getDebtProgress(selectedDebt) : 0
   const selectedClearedPrincipal = selectedDebt
     ? getDebtPrincipalPaid(selectedDebt, linkedTransactions)
@@ -806,6 +809,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
 
   function renderDebtCard(debt) {
     const scheduleStatus = scheduleStatusByDebt.get(debt.id)
+    const paidOff = isDebtPaidOff(debt, linkedTransactions, bills)
     const dueLabel = scheduleStatus.isDueToday ? 'Due Today' : `Due ${displayDate(scheduleStatus.nextDueDate)}`
     return (
       <button
@@ -826,12 +830,12 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
               {debt.name}{debt.archived ? ' · Archived' : ''}
             </strong>
             <span style={{ display: 'block', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#9B7955', fontSize: 10, lineHeight: 1.3 }}>
-              {debt.type} · {dueLabel}
+              {debt.type}{!paidOff ? ` · ${dueLabel}` : ''}
               {debt.accountLast4 ? ` · ••${debt.accountLast4}` : ''}
               {getDebtAssignee(debt) ? ` · ${getDebtAssignee(debt)}` : ''}
               {getDebtInstallmentProgress(debt, linkedTransactions) ? ` · ${getDebtInstallmentProgress(debt, linkedTransactions).completed}/${getDebtInstallmentProgress(debt, linkedTransactions).total} installments` : ''}
             </span>
-            {scheduleStatus.isPastDue && (
+            {!paidOff && scheduleStatus.isPastDue && (
               <span style={{ display: 'block', marginTop: 2, color: '#B5473C', fontSize: 10, fontWeight: 700, lineHeight: 1.2 }}>
                 Past Due since {displayDate(scheduleStatus.oldestOverdueDate)} · {money(scheduleStatus.overdueAmount)} overdue
               </span>
@@ -1055,7 +1059,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
             <div style={{ ...detailGrid, marginTop: 11 }}>
               {detailValue('Minimum Payment', selectedDebt.minimumPayment == null ? '—' : money(selectedDebt.minimumPayment))}
               {selectedDebt.paymentSchedule?.kind === 'pay-in-4' && detailValue('Next Scheduled Payment', selectedScheduleStatus.nextPaymentAmount == null ? '—' : money(selectedScheduleStatus.nextPaymentAmount))}
-              {detailValue('Next Payment Due', selectedDueLabel)}
+              {!selectedIsPaidOff && detailValue('Next Payment Due', selectedDueLabel)}
               {detailValue('Starting Balance', money(selectedDebt.startingBalance))}
               {detailValue('APR %', selectedDebt.interestRate == null ? '—' : `${selectedDebt.interestRate}%`)}
               {selectedDebt.type === 'Credit Card' && (
