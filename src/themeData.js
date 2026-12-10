@@ -126,12 +126,15 @@ export const THEME_STYLES = {
     buttonText: '#FFFFFF'
   },
   'moody-plum': {
-    radius: '17px',
-    shadow: '0 8px 22px rgba(91, 54, 91, 0.16)',
-    pattern: 'radial-gradient(ellipse at 18px 12px, rgba(142, 90, 131, 0.16) 0 2px, transparent 2.5px), radial-gradient(ellipse at 30px 28px, rgba(112, 74, 112, 0.1) 0 3px, transparent 3.5px), conic-gradient(from 25deg at 78% 24%, transparent 0 18%, rgba(181, 126, 158, 0.08) 19% 23%, transparent 24% 100%)',
-    patternSize: '44px 38px, 58px 52px, 76px 76px',
-    nav: '#5A3D58',
-    buttonText: '#FFF8FF'
+    radius: '14px',
+    shadow: '0 10px 24px rgba(0, 0, 0, 0.24)',
+    pattern: 'linear-gradient(rgba(32, 13, 25, 0.1), rgba(32, 13, 25, 0.22)), url("/themes/moody-plum/damask-texture.webp")',
+    patternSize: '100% 100%, cover',
+    nav: 'linear-gradient(145deg, #381424 0%, #200D19 100%)',
+    navActive: '#D3AD76',
+    navInactive: '#F5E9E5',
+    statusBar: '#200D19',
+    buttonText: '#F5E9E5'
   },
   midnight: {
     radius: '12px',
@@ -389,10 +392,10 @@ export const THEME_PRESETS = [
   {
     id: 'moody-plum',
     name: 'Moody Plum',
-    description: 'Soft lavender, dusty mauve, and plum',
-    colors: { background: '#E9DDF0', card: '#D8C5DC', accent: '#8E5A83', text: '#3D2140' },
-    headingFont: 'greatVibes',
-    bodyFont: 'quicksand'
+    description: 'Velvet plum, dusty rose, and champagne gold',
+    colors: { background: '#200D19', card: '#381424', accent: '#813653', text: '#F5E9E5' },
+    headingFont: 'cormorantGaramond',
+    bodyFont: 'workSans'
   },
   {
     id: 'funky-pop',
