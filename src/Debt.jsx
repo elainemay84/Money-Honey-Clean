@@ -6,7 +6,7 @@ import DebtScheduleFields from './DebtScheduleFields'
 import PaymentPlanFields from './PaymentPlanFields'
 import PayoffPlanner from './PayoffPlanner'
 import { getCategories, loadCategoryConfig } from './categoryData.js'
-import { defaultSchedule, generatePaymentPlan, getClearedDebtInstallmentNumbers, getDebtInstallmentProgress, getDebtScheduledPayments, getInstallmentStatus, getPaidInstallmentNumbers, inferPaymentFrequency, PAYMENT_FREQUENCY_OPTIONS, previewDebtPaymentPostponement, scheduleFromForm, sortPaymentPlanInstallments, validatePaymentSchedule } from './debtSchedule.js'
+import { defaultSchedule, generatePaymentPlan, getDebtInstallmentProgress, getDebtScheduledPayments, getPaidInstallmentNumbers, inferPaymentFrequency, PAYMENT_FREQUENCY_OPTIONS, previewDebtPaymentPostponement, scheduleFromForm, sortPaymentPlanInstallments, validatePaymentSchedule } from './debtSchedule.js'
 import { parseFinancialAmount } from './financialAmounts.js'
 import { resolveScannedMonthlyDates, resolveScannedPaymentYear } from './statementData.js'
 import { loadSavedAccountData } from './accountStorage.js'
@@ -22,7 +22,7 @@ import {
   deleteDebt,
   deleteDebtAssignee,
   getDebtPaymentCalculationMethod,
-  getDebtPaymentHistory,
+  getDebtPaidOffDiagnostics,
   getDebtCompletionStatus,
   isDebtPaidOff,
   getAvailableCredit,
@@ -194,46 +194,30 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
   const selectedClearedPrincipalProgress = selectedDebt?.startingBalance > 0
     ? Math.min(100, Math.max(0, (selectedClearedPrincipal / selectedDebt.startingBalance) * 100))
     : 0
-  const selectedDebtBill = selectedDebt
-    ? bills.find(bill => bill.id === selectedDebt.billId && bill.debtId === selectedDebt.id)
-      ?? bills.find(bill => bill.debtId === selectedDebt.id)
+  const selectedPayments = (selectedDebt?.paymentHistory ?? []).filter(payment => !payment.reversedAt)
+  const linkedPaymentTransaction = payment => linkedTransactions.find(transaction =>
+    transaction.id === payment.transactionId
+    && transaction.linkedDebtId === selectedDebt.id
+    && transaction.linkedDebtPaymentId === payment.id
+    && transaction.amount < 0)
+  const selectedPendingPayments = selectedPayments.filter(payment => {
+    const transaction = linkedPaymentTransaction(payment)
+    return transaction && transaction.cleared !== true
+  })
+  const visiblePaymentHistory = sortPaymentPlanInstallments(selectedPayments.filter(payment =>
+    linkedPaymentTransaction(payment)?.cleared === true)
+    .map(payment => ({ ...payment, dueDate: payment.date || payment.scheduledDueDate })))
+  const selectedDiagnostics = selectedDebt && selectedDebt.currentBalance === 0 && !selectedIsPaidOff
+    ? getDebtPaidOffDiagnostics(selectedDebt, linkedTransactions, bills)
     : null
-  const selectedPaymentHistory = selectedDebt ? getDebtPaymentHistory(selectedDebt, selectedDebtBill) : []
-  const latestSkippedPayments = new Map()
-  for (const payment of selectedPaymentHistory) {
-    if (payment.source === 'skip') latestSkippedPayments.set(payment.scheduledDueDate, payment)
-  }
-  const visiblePaymentHistory = selectedPaymentHistory.filter(payment =>
-    !payment.reversedAt
-    && (payment.source !== 'skip'
-      || (payment.skipped && latestSkippedPayments.get(payment.scheduledDueDate) === payment))
-  )
-  const selectedPaidNumbers = selectedDebt
-    ? getClearedDebtInstallmentNumbers(selectedDebt, accountData?.transactions ?? [])
-    : new Set()
-  const selectedReservedNumbers = selectedDebt ? getPaidInstallmentNumbers(selectedDebt) : new Set()
-  const selectedPendingPayments = selectedDebt
-    ? selectedDebt.paymentHistory.filter(payment => {
-      if (payment.reversedAt) return false
-      return (accountData?.transactions ?? []).some(transaction =>
-        transaction.id === payment.transactionId
-        && transaction.linkedDebtId === selectedDebt.id
-        && transaction.linkedDebtPaymentId === payment.id
-        && transaction.cleared !== true
-      )
-    })
-    : []
-  const selectedPendingInstallments = selectedDebt?.paymentSchedule?.kind === 'payment-plan'
-    ? sortPaymentPlanInstallments(selectedDebt.paymentSchedule.installments)
-      .filter(row => getInstallmentStatus(row) === 'pending'
-        && !selectedPaidNumbers.has(row.installmentNumber)
-        && !selectedPendingPayments.some(payment => payment.installmentNumber === row.installmentNumber))
-    : []
   const selectedHasInstallments = selectedDebt?.paymentSchedule?.kind === 'payment-plan'
     || selectedDebt?.paymentSchedule?.totalInstallments != null
   const selectedFutureInstallments = selectedHasInstallments
     ? sortPaymentPlanInstallments(getDebtScheduledPayments(selectedDebt)
-      .filter(row => !selectedReservedNumbers.has(row.installmentNumber) && row.dueDate >= getTodayDate()))
+      .filter(row => row.dueDate >= getTodayDate() && !selectedPayments.some(payment =>
+        (payment.status !== 'scheduled' || linkedPaymentTransaction(payment))
+        && (Number.isInteger(payment.installmentNumber) && payment.installmentNumber === row.installmentNumber
+          || selectedDebt.billId != null && payment.billOccurrenceId === `bill:${selectedDebt.billId}:${row.scheduledDate}`))))
     : []
   const scheduleStatusFor = debt => getDebtScheduleStatus(
     debt,
@@ -1119,6 +1103,21 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
                 }} />
               </div>
             </div>
+            {selectedDiagnostics && <details className="debt-future-payments debt-active-diagnostics" key={`diagnostics:${selectedDebt.id}`}>
+              <summary><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 5 7 7-7 7" /></svg>Why is this debt still active?</summary>
+              <p>Paid Off requires a zero balance, cleared linked transactions, and no required unpaid installments. Saved records also need to pass the completion checks.</p>
+              {selectedDiagnostics.reasons.length > 0 && <ul>
+                {selectedDiagnostics.reasons.map(reason => <li key={reason}>{reason}</li>)}
+              </ul>}
+              {(selectedDiagnostics.reviewPayments.length > 0 || selectedDiagnostics.missingIdentities.length > 0 || selectedDiagnostics.issues.length > 0) && <>
+                <p>Records and financial-integrity findings to review:</p>
+                <ul>
+                  {selectedDiagnostics.reviewPayments.map(payment => <li key={`balance:${payment.id}`}>Payment {payment.id} has a balance-review flag.</li>)}
+                  {selectedDiagnostics.missingIdentities.map(payment => <li key={`identity:${payment.id}`}>Payment {payment.id} has no verifiable installment identity.</li>)}
+                  {selectedDiagnostics.issues.map((issue, index) => <li key={`${issue.type}:${index}`}><strong>{issue.type}:</strong> {issue.detail}</li>)}
+                </ul>
+              </>}
+            </details>}
             {selectedHasInstallments && <details className="debt-future-payments" key={selectedDebt.id}>
               <summary>
                 <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1134,35 +1133,20 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
                 </li>)}
               </ul> : <p>No upcoming installments.</p>}
             </details>}
-            {(selectedPendingPayments.length > 0 || selectedPendingInstallments.length > 0) && <section aria-label="Pending payments" style={{ flexShrink: 0 }}>
+            {selectedPendingPayments.length > 0 && <section aria-label="Pending payments" style={{ flexShrink: 0 }}>
               <h3 style={{ margin: '12px 0 5px', color: '#79502A', fontSize: 13 }}>Pending Payments</h3>
               <div style={{ maxHeight: 'min(16dvh, 110px)', overflowY: 'auto', overscrollBehavior: 'contain' }}>
                 {selectedPendingPayments.map(payment => <p key={`pending:${payment.id}`} style={{ margin: '6px 0', fontSize: 12 }}>
-                  {displayDate(payment.date || payment.scheduledDueDate)} · {money(payment.total)} · Pending
-                </p>)}
-                {selectedPendingInstallments.map(row => <p key={row.installmentNumber} style={{ margin: '6px 0', fontSize: 12 }}>
-                  {displayDate(row.dueDate)} · {money(row.amount)} · Pending on statement (not completed)
+                  {displayDate(payment.date || payment.scheduledDueDate)}{payment.extraPayment ? ' · Extra Payment' : ''} · {money(payment.total)} · Pending
                 </p>)}
               </div>
             </section>}
             <h3 style={{ margin: '12px 0 5px', color: '#79502A', fontSize: 13 }}>Payment History</h3>
             <div aria-label="Payment History" style={{ minHeight: 0, maxHeight: 'min(30dvh, 220px)', overflowY: 'auto', overscrollBehavior: 'contain' }}>
               {visiblePaymentHistory.length ? visiblePaymentHistory.map(payment => {
-                const skip = payment.source === 'skip'
-                const transaction = linkedTransactions.find(item =>
-                  item.id === payment.transactionId
-                  && item.linkedDebtId === selectedDebt.id
-                  && item.linkedDebtPaymentId === payment.id
-                  && item.amount < 0
-                )
-                const status = skip ? 'Skipped' : transaction
-                  ? transaction.cleared === true ? 'Completed' : 'Pending'
-                  : payment.source === 'statement'
-                    ? 'Needs Review'
-                    : payment.status === 'scheduled' ? 'Scheduled' : 'Needs Review'
-                const paymentDate = skip ? payment.scheduledDueDate : payment.date || payment.scheduledDueDate
+                const paymentDate = payment.date || payment.scheduledDueDate
                 return (
-                  <div key={`${payment.source}:${payment.id}`} style={{
+                  <div key={payment.id} style={{
                     padding: '5px 0',
                     borderTop: '1px solid #F1E6D7',
                     fontSize: 12
@@ -1181,13 +1165,13 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
                     </div>
                     <div style={{
                       marginTop: 1,
-                      color: status === 'Completed' ? '#478358' : '#9B7955',
+                      color: '#478358',
                       fontSize: 10
-                    }}>{status}</div>
+                    }}>Completed</div>
                   </div>
                 )
               }) : (
-                <p style={{ margin: '3px 0 0', color: '#9B7955', fontSize: 12 }}>No payments recorded.</p>
+                <p style={{ margin: '3px 0 0', color: '#9B7955', fontSize: 12 }}>No verified cleared payments.</p>
               )}
             </div>
             <button

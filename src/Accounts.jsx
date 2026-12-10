@@ -1180,7 +1180,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
         </div>
       </section>
 
-      <section style={{ ...card, padding: '10px 12px' }}>
+      <section className="account-transactions" style={{ ...card }}>
         <div className="page-heading-row" style={{
           display: 'flex',
           alignItems: 'center',
@@ -1330,7 +1330,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
       <button
         type="button"
         aria-label="Add transaction"
-        className="theme-primary-action theme-add-button theme-floating-add theme-add-fixed"
+        className="theme-primary-action theme-add-button theme-floating-add theme-add-fixed account-add-fixed"
         title="Add Transaction"
         onClick={() => {
           setEditingTransactionId(null)

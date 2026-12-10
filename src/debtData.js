@@ -5,7 +5,7 @@ import {
   loadSavedAccountData,
   saveAccountData
 } from './accountStorage.js'
-import { getDebtInstallmentProgress, getDebtScheduledPayments, getNextScheduledDebtPayment, getPaidInstallmentNumbers, isScheduleDate, previewDebtPaymentPostponement, sortPaymentPlanInstallments, validatePaymentSchedule } from './debtSchedule.js'
+import { getClearedDebtInstallmentNumbers, getDebtInstallmentProgress, getDebtScheduledPayments, getNextScheduledDebtPayment, getPaidInstallmentNumbers, isScheduleDate, previewDebtPaymentPostponement, sortPaymentPlanInstallments, validatePaymentSchedule } from './debtSchedule.js'
 import {
   createBillId,
   BILL_STORAGE_KEY,
@@ -353,6 +353,36 @@ export function isDebtPaidOff(debt, transactions = [], bills = []) {
   if (activePayments.some(payment => payment.status === 'pending' || payment.status === 'scheduled')) return false
   if (getDebtInstallmentProgress(debt, transactions)?.remaining > 0) return false
   return getDebtCompletionStatus(debt, transactions, bills) === 'Completed'
+}
+
+export function getDebtPaidOffDiagnostics(debt, transactions = [], bills = [], today = getTodayDate()) {
+  const payments = (debt.paymentHistory ?? []).filter(payment => !payment.reversedAt)
+  const linkedUncleared = transactions.filter(transaction =>
+    isTransactionLinkedToDebt(transaction, debt) && transaction.cleared !== true)
+  const unpaidPayments = payments.filter(payment => payment.status === 'scheduled' || payment.status === 'pending')
+  const progress = getDebtInstallmentProgress(debt, transactions)
+  const planRows = debt.paymentSchedule?.kind === 'payment-plan' ? debt.paymentSchedule.installments : []
+  const verifiedPayments = payments.filter(payment => payment.status === 'completed' && transactions.some(transaction =>
+    transaction.id === payment.transactionId && transaction.linkedDebtId === debt.id
+    && transaction.linkedDebtPaymentId === payment.id && transaction.amount < 0 && transaction.cleared === true))
+  const reasons = []
+  if (linkedUncleared.length) reasons.push(`${linkedUncleared.length} linked Accounts transaction(s) are uncleared.`)
+  if (unpaidPayments.length) reasons.push(`${unpaidPayments.length} payment record(s) remain Scheduled or Pending.`)
+  if (progress?.remaining > 0) reasons.push(`${progress.remaining} of ${progress.total} required installment(s) are not verified cleared.`)
+  const pendingRows = planRows.filter(row => !row.paid && row.status === 'pending')
+  if (pendingRows.length) reasons.push(`${pendingRows.length} installment(s) are marked Pending on the saved schedule.`)
+  const clearedNumbers = getClearedDebtInstallmentNumbers(debt, transactions)
+  const futureRows = progress ? getDebtScheduledPayments(debt).filter(row =>
+    row.dueDate >= today && !clearedNumbers.has(row.installmentNumber)) : []
+  if (progress?.remaining > 0 && futureRows.length) reasons.push(`${futureRows.length} scheduled installment(s) have future or current due dates; check their payment links.`)
+  if (!progress && !verifiedPayments.length) reasons.push('No Completed payment has a verified cleared Accounts transaction.')
+  const reviewPayments = payments.filter(payment => debtPaymentNeedsBalanceReview(debt, payment))
+  const slots = planRows.length ? planRows : progress ? getDebtScheduledPayments(debt) : []
+  const missingIdentities = progress ? payments.filter(payment => !payment.extraPayment && payment.status !== 'scheduled'
+    && !(Number.isInteger(payment.installmentNumber) && payment.installmentNumber > 0 && payment.installmentNumber <= progress.total)
+    && !(debt.billId != null && slots.some(row => payment.billOccurrenceId === `bill:${debt.billId}:${row.scheduledDate}`))) : []
+  const issues = auditDebtIntegrity([debt], transactions, bills, today).flatMap(result => result.issues)
+  return { reasons, reviewPayments, missingIdentities, issues }
 }
 
 function isTransactionLinkedToDebt(transaction, debt) {
