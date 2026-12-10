@@ -1718,6 +1718,19 @@ code {
   margin-top: 6px;
 }
 
+.report-card {
+  color: var(--theme-text, #493320);
+}
+
+.report-row-button {
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+}
+
 .app-shell.theme-moody-plum {
   --mh-plum-900: #200D19;
   --mh-plum-800: #381424;
@@ -1863,7 +1876,8 @@ body:has(.app-shell.theme-moody-plum),
 }
 
 .app-shell.theme-moody-plum :is(main > p, main > h1, main > h2),
-.app-shell.theme-moody-plum .debt-audit {
+.app-shell.theme-moody-plum .debt-audit,
+.app-shell.theme-moody-plum .report-card {
   color: var(--mh-ivory-100) !important;
 }
 
@@ -2060,7 +2074,7 @@ body:has(.app-shell.theme-moody-plum),
 }
 
 .app-shell.theme-moody-plum main > section button[aria-pressed]:not(.theme-preview):not(.profile-action-button):not(.bills-segmented-option):not(:disabled),
-.app-shell.theme-moody-plum main button:not(.theme-preview):not(.profile-action-button):not(.bills-segmented-option):not(.theme-status-action):not(.theme-status-action-recorded):not(.theme-danger-action):not(.theme-primary-action):not(:disabled):not([style*='transparent']):not([style*='rgb(155, 70, 62)']) {
+.app-shell.theme-moody-plum main button:not(.report-row-button):not(.theme-preview):not(.profile-action-button):not(.bills-segmented-option):not(.theme-status-action):not(.theme-status-action-recorded):not(.theme-danger-action):not(.theme-primary-action):not(:disabled):not([style*='transparent']):not([style*='rgb(155, 70, 62)']) {
   border: 1px solid var(--mh-gold-400) !important;
   border-radius: 12px !important;
   background: linear-gradient(145deg, #57213E 0%, #381424 55%, #28101F 100%) !important;

@@ -7,7 +7,9 @@ const breakdownButtonStyle = {
   width: '100%',
   padding: '7px 0',
   border: 0,
+  borderRadius: 0,
   background: 'transparent',
+  boxShadow: 'none',
   color: 'inherit',
   font: 'inherit',
   textAlign: 'left',
@@ -15,29 +17,35 @@ const breakdownButtonStyle = {
 }
 
 export function BreakdownButton({ children, style, ...props }) {
-  return <button type="button" {...props} style={{ ...breakdownButtonStyle, ...style }}>{children}</button>
+  const { className, ...buttonProps } = props
+  return <button type="button" {...buttonProps} className={`report-row-button${className ? ` ${className}` : ''}`} style={{ ...breakdownButtonStyle, ...style }}>{children}</button>
 }
 
 export function BreakdownChevron({ expanded }) {
-  return <span aria-hidden="true" style={{ fontSize: 12, opacity: 0.7 }}>{expanded ? '▴' : '▾'}</span>
+  return <span aria-hidden="true" style={{ display: 'inline-flex', flex: '0 0 16px', justifyContent: 'center', fontSize: 12, opacity: 0.7 }}>{expanded ? '▴' : '▾'}</span>
 }
 
 export default function ReportBreakdown({ entries, subtotal, unmatchedRefundTotal = 0, onEditTransaction }) {
   const sorted = [...entries].sort((a, b) => String(b.transaction.date).localeCompare(String(a.transaction.date)))
 
   return (
-    <div style={{ padding: '0 0 6px 12px', fontSize: 12 }}>
+    <div style={{ boxSizing: 'border-box', padding: '0 4px 8px 24px', fontSize: 12 }}>
       {sorted.length === 0 ? (
         <p style={{ margin: '4px 0', opacity: 0.8 }}>No transactions.</p>
       ) : (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
           {sorted.map(({ transaction, cents }) => (
-            <li key={transaction.id} style={{ borderTop: '1px solid var(--theme-border, #EADBC8)' }}>
+            <li key={transaction.id} style={{
+              borderTopWidth: 1,
+              borderTopStyle: 'solid',
+              borderTopColor: 'var(--theme-divider, var(--theme-border, #EADBC8))'
+            }}>
               <button
                 type="button"
+                className="report-row-button"
                 data-breakdown-transaction={transaction.id}
                 onClick={() => onEditTransaction?.({ transactionId: transaction.id, accountId: transaction.accountId })}
-                style={{ ...breakdownButtonStyle, justifyContent: 'space-between' }}
+                style={{ ...breakdownButtonStyle, justifyContent: 'space-between', padding: '8px 0' }}
               >
                 <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                   <span style={{ display: 'block' }}>{transaction.name || 'Transaction'}</span>
@@ -50,12 +58,20 @@ export default function ReportBreakdown({ entries, subtotal, unmatchedRefundTota
         </ul>
       )}
       {unmatchedRefundTotal > 0 && (
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '5px 0', opacity: 0.8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '7px 0', opacity: 0.8 }}>
           <span>Unmatched refunds excluded</span>
           <span>+{money(unmatchedRefundTotal)}</span>
         </div>
       )}
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '5px 0', borderTop: '1px solid var(--theme-border, #EADBC8)' }}>
+      <div style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        gap: 8,
+        padding: '8px 0 0',
+        borderTopWidth: 1,
+        borderTopStyle: 'solid',
+        borderTopColor: 'var(--theme-divider, var(--theme-border, #EADBC8))'
+      }}>
         <span>Subtotal</span>
         <strong>{money(subtotal)}</strong>
       </div>

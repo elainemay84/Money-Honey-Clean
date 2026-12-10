@@ -5,19 +5,12 @@ import {
   getSpendingByCategory
 } from './reportData.js'
 import ReportBreakdown, { BreakdownButton, BreakdownChevron } from './ReportBreakdown.jsx'
+import { reportCardStyle } from './reportStyles.js'
 
 const RADIUS = 44
 const STROKE = 15
 
 const money = amount => amount.toLocaleString('en-US', { style: 'currency', currency: 'USD' })
-
-const card = {
-  background: '#FFFFFF',
-  padding: 14,
-  borderRadius: 16,
-  marginBottom: 10,
-  boxShadow: '0 3px 14px #76552212'
-}
 
 function formatPercent(item) {
   return item.percent === 0 ? '<1%' : `${item.percent}%`
@@ -32,11 +25,11 @@ export default function SpendingByCategoryReport({ transactions, categories, acc
   const allCategories = getSpendingByCategory({ transactions, month, categories, accounts, maxSlices: Infinity }).items
 
   return (
-    <section aria-labelledby="spending-by-category-title" style={card}>
+    <section className="report-card" aria-labelledby="spending-by-category-title" style={reportCardStyle}>
       <h2 id="spending-by-category-title" style={{ margin: '0 0 8px', fontSize: 16 }}>Spending by Category</h2>
 
       {report.items.length === 0 ? (
-        <p style={{ margin: '6px 0 4px', textAlign: 'center', color: '#79502A', fontSize: 13 }}>
+        <p style={{ margin: '6px 0 4px', textAlign: 'center', color: 'var(--theme-secondary-text, #79502A)', fontSize: 13 }}>
           No spending recorded for {label}.
         </p>
       ) : (
@@ -89,19 +82,27 @@ export default function SpendingByCategoryReport({ transactions, categories, acc
                 <li
                   key={key}
                   data-report-row={item.category}
-                  style={{ borderTop: '1px solid var(--theme-border, #EADBC8)' }}
+                  style={{
+                    borderTopWidth: 1,
+                    borderTopStyle: 'solid',
+                    borderTopColor: 'var(--theme-divider, var(--theme-border, #EADBC8))'
+                  }}
                 >
-                  <BreakdownButton aria-expanded={isExpanded} onClick={() => onToggleBreakdown(key)}>
+                  <BreakdownButton
+                    aria-expanded={isExpanded}
+                    onClick={() => onToggleBreakdown(key)}
+                    style={{ gap: 7, padding: '9px 4px' }}
+                  >
                     <span
                       aria-hidden="true"
                       data-report-swatch={item.category}
-                      style={{ flex: '0 0 10px', width: 10, height: 10, borderRadius: '50%', background: colors[index] }}
+                      style={{ flex: '0 0 10px', width: 10, height: 10, borderRadius: '50%', background: colors[index], marginLeft: 1 }}
                     />
                     <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textAlign: 'left', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {item.isGroup ? `${item.category} (${item.count})` : item.category}
                     </span>
-                    <strong>{money(item.amount)}</strong>
-                    <span style={{ flex: '0 0 36px', textAlign: 'right', fontSize: 12 }}>{formatPercent(item)}</span>
+                    <strong style={{ flexShrink: 0, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{money(item.amount)}</strong>
+                    <span style={{ flex: '0 0 36px', textAlign: 'right', fontSize: 12, fontVariantNumeric: 'tabular-nums' }}>{formatPercent(item)}</span>
                     <BreakdownChevron expanded={isExpanded} />
                   </BreakdownButton>
                   {isExpanded && (

@@ -102,7 +102,7 @@ test('Themes back button returns to Settings without resetting the selected them
   assert.equal(browser.document.documentElement.style.getPropertyValue('--app-background'), '#171C24')
 })
 
-test('debt audit is read-only and opens the relevant debt and transaction for review', async () => {
+test('Settings no longer offers the Debt Integrity Audit or changes existing financial records', async () => {
   const schedule = createPaymentPlan([
     { dueDate: '2099-01-01', amount: 25, paid: true },
     { dueDate: '2099-02-01', amount: 25, paid: false }
@@ -122,22 +122,9 @@ test('debt audit is read-only and opens the relevant debt and transaction for re
   const container = await renderApp()
   await click(findNavigationItem(container, 'More'))
   await click(findButton(container, 'Settings'))
-  await click(findButton(container, 'Debt Integrity Audit'))
-  assert.match(container.textContent, /Loan.*Balance comparison needs review/s)
-  assert.match(container.textContent, /Schedule total differs/)
-  assert.match(container.textContent, /Future installment marked paid/)
-  assert.match(container.textContent, /Payment linked to a different debt/)
-  assert.deepEqual(keys.map(key => browser.localStorage.getItem(key)), before)
-  await click(findButton(container, 'Review debt'))
-  assert.ok(container.querySelector('[aria-label="Debt details"]') || findButton(container, 'Edit Debt'))
-  assert.deepEqual(keys.map(key => browser.localStorage.getItem(key)), before)
-  await click(findNavigationItem(container, 'More'))
-  await click(findButton(container, 'Settings'))
-  await click(findButton(container, 'Debt Integrity Audit'))
-  await click(findButton(container, 'Review transaction #10'))
-  assert.ok(container.querySelector('[aria-label="Transaction date"]'))
-  await click(findButton(container, 'Cancel'))
-  assert.match(container.textContent, /Debt Integrity Audit/)
+  assert.equal(findButton(container, 'Debt Integrity Audit'), undefined)
+  assert.match(container.textContent, /Themes & Fonts/)
+  assert.match(container.textContent, /Backup & Transfer/)
   assert.deepEqual(keys.map(key => browser.localStorage.getItem(key)), before)
 })
 

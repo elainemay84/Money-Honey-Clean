@@ -345,12 +345,6 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
       description: 'Edit categories, stores, and payees.'
     },
     {
-      key: 'debt-audit',
-      icon: '!',
-      title: 'Debt Integrity Audit',
-      description: 'Review possible debt and payment discrepancies.'
-    },
-    {
       key: 'backup',
       icon: '☁',
       title: 'Backup & Transfer',
