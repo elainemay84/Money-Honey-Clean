@@ -2791,7 +2791,8 @@ test('compact overview pairs account identity with unchanged balances and opens 
   for (const account of accounts.filter(item => !item.archived)) {
     await click(container.querySelector(`[data-account-id="${account.id}"]`))
     assert.equal(container.querySelector('.account-detail-page-header h1').textContent, 'Transactions')
-    assert.equal(container.querySelector('.account-detail-page-header .page-header-subtitle').textContent, account.name)
+    assert.equal(container.querySelector('.account-detail-page-header .page-header-subtitle'), null)
+    assert.equal(container.querySelector('.account-transactions-title'), null)
     assert.ok(container.querySelector('[aria-label="Add transaction"]'))
     assert.equal(container.querySelector('.accounts-overview'), null)
     assert.equal(container.querySelector('.account-overview-card'), null)
@@ -2800,7 +2801,7 @@ test('compact overview pairs account identity with unchanged balances and opens 
   }
 })
 
-test('account detail summary keeps the Transactions title and account name while preserving all balances', async () => {
+test('account detail summary keeps only the Transactions title while preserving all balances', async () => {
   browser.localStorage.setItem('money-honey-account-data', JSON.stringify({
     version: 1,
     accounts: [{
@@ -2816,7 +2817,8 @@ test('account detail summary keeps the Transactions title and account name while
   const before = browser.localStorage.getItem('money-honey-account-data')
   await click(container.querySelector('[data-account-id="1"]'))
   assert.equal(container.querySelector('.account-detail-page-header .page-header-main-title').textContent, 'Transactions')
-  assert.equal(container.querySelector('.account-detail-page-header .page-header-subtitle').textContent, 'Investments')
+  assert.equal(container.querySelector('.account-detail-page-header .page-header-subtitle'), null)
+  assert.equal(container.querySelector('.account-transactions-title'), null)
   const summary = container.querySelector('[aria-label="Account balances"]')
   assert.deepEqual([...summary.querySelectorAll('p')].map(element => element.textContent), ['BALANCE', 'AVAILABLE', 'UNCLEARED'])
   assert.deepEqual([...summary.querySelectorAll('.account-summary-value')].map(element => element.textContent), [
@@ -3007,7 +3009,7 @@ test('Home Main Account goes directly to its register, otherwise Accounts, witho
   await click(button(container, 'Open quick add menu'))
   await click(button(container, 'Main Account'))
   assert.equal(container.querySelector('.account-detail-page-header h1').textContent, 'Transactions')
-  assert.equal(container.querySelector('.account-detail-page-header .page-header-subtitle').textContent, 'Savings')
+  assert.equal(container.querySelector('.account-detail-page-header .page-header-subtitle'), null)
   assert.equal(container.querySelector('.accounts-overview'), null)
   assert.ok(container.querySelector('[data-transaction-id="9"]'))
   assert.deepEqual(readAccountData(), before)
@@ -3545,7 +3547,7 @@ test('saving a duplicate creates an uncleared independent ID, recalculates balan
   assert.equal(browser.localStorage.getItem('money-honey-debts'), debtBefore)
   assert.equal(container.querySelector('[role="dialog"]'), null)
   assert.equal(container.querySelector('.account-detail-page-header h1').textContent, 'Transactions')
-  assert.equal(container.querySelector('.account-detail-page-header .page-header-subtitle').textContent, 'Checking')
+  assert.equal(container.querySelector('.account-detail-page-header .page-header-subtitle'), null)
   assert.deepEqual([...container.querySelectorAll('.account-summary-value')].map(item => item.textContent), [
     '$950.00', '$910.00', '$40.00'
   ])
@@ -3590,7 +3592,7 @@ test('an income refund duplicate preserves category type and can change all fiel
   assert.deepEqual(data.transactions.filter(item => item.id !== duplicate.id), before.transactions)
   assert.equal(editFinished, 0)
   assert.equal(container.querySelector('.account-detail-page-header h1').textContent, 'Transactions')
-  assert.equal(container.querySelector('.account-detail-page-header .page-header-subtitle').textContent, 'Savings')
+  assert.equal(container.querySelector('.account-detail-page-header .page-header-subtitle'), null)
   assert.deepEqual([...container.querySelectorAll('.account-summary-value')].map(item => item.textContent), [
     '$210.00', '$180.00', '$30.00'
   ])

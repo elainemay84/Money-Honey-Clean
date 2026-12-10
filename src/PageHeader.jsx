@@ -13,7 +13,7 @@ export default function PageHeader({ backLabel, onBack, children, subtitle = nul
           <ResponsiveText className="page-header-main-title">{children}</ResponsiveText>
           <small className="page-header-subtitle">{subtitle}</small>
         </div>
-      ) : <ResponsiveText>{children}</ResponsiveText>}
+      ) : <ResponsiveText className="page-header-main-title">{children}</ResponsiveText>}
       {action ? <div className="page-header-action">{action}</div> : null}
     </div>
   )
