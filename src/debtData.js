@@ -15,6 +15,7 @@ import {
   getTodayDate,
   loadBillData,
   saveBillData,
+  endBillSchedule,
   updateScheduleOccurrence
 } from './billData.js'
 import { isFinancialDraft, withFinancialTransaction } from './financialTransaction.js'
@@ -156,6 +157,191 @@ export function getAvailableCredit(debt) {
 
 function roundMoney(amount) {
   return Math.round((amount + Number.EPSILON) * 100) / 100
+}
+
+function moneyCents(amount) {
+  return Math.round((amount + Number.EPSILON) * 100)
+}
+
+function amountFromCents(amount) {
+  return amount / 100
+}
+
+function getDebtPayoffMarkers(debt) {
+  return (debt?.paymentHistory ?? []).filter(payment =>
+    !payment.reversedAt && (payment.payoffId != null || payment.payoff === true)
+  )
+}
+
+export function getVerifiedDebtPayoff(debt, transactions = []) {
+  const markers = getDebtPayoffMarkers(debt)
+  if (markers.length !== 1) return null
+  const payment = markers[0]
+  const payoffId = payment.payoffId
+  const linkedTransactions = transactions.filter(transaction =>
+    payoffId != null && transaction.linkedDebtPayoffId === payoffId
+    || transaction.id === payment.transactionId
+  )
+  if (linkedTransactions.length !== 1) return null
+  const transaction = linkedTransactions[0]
+  const totalCents = moneyCents(payment.total)
+  const expectedBreakdown = Number.isSafeInteger(payment.payoffDetails?.remainingBalanceCents)
+    ? getPayoffBreakdown(totalCents, payment.payoffDetails.remainingBalanceCents)
+    : null
+  const statusMatches = payment.status === (transaction.cleared === true ? 'completed' : 'pending')
+
+  if (typeof payoffId !== 'string'
+    || !payoffId
+    || payment.payoff !== true
+    || payment.payoffDebtId !== debt.id
+    || transaction.id !== payment.transactionId
+    || transaction.linkedDebtId !== debt.id
+    || transaction.linkedDebtPaymentId !== payment.id
+    || transaction.linkedDebtPayoffId !== payoffId
+    || transaction.transactionType !== 'debt-payment'
+    || transaction.debtPaymentStatus !== payment.status
+    || !Number.isInteger(payment.payoffAccountId)
+    || transaction.accountId !== payment.payoffAccountId
+    || transaction.cleared !== (payment.status === 'completed')
+    || !Number.isFinite(payment.total)
+    || totalCents <= 0
+    || !Number.isFinite(payment.principal)
+    || payment.principal < 0
+    || !Number.isFinite(payment.interest ?? 0)
+    || !Number.isFinite(payment.fees ?? 0)
+    || !Number.isFinite(payment.payoffCredit ?? 0)
+    || moneyCents(transaction.amount) !== -totalCents
+    || !statusMatches
+    || !Number.isSafeInteger(payment.payoffDetails?.balanceBeforeCents)
+    || !Number.isSafeInteger(payment.payoffDetails?.remainingBalanceCents)
+    || payment.payoffDetails.differenceCents
+      !== totalCents - payment.payoffDetails.remainingBalanceCents
+    || !expectedBreakdown
+    || moneyCents(payment.principal) !== moneyCents(expectedBreakdown.principal)
+    || moneyCents(payment.interest ?? 0) !== moneyCents(expectedBreakdown.interest)
+    || moneyCents(payment.fees ?? 0) !== moneyCents(expectedBreakdown.fees)
+    || moneyCents(payment.payoffCredit ?? 0) !== moneyCents(expectedBreakdown.payoffCredit)
+    || moneyCents(debt.currentBalance) !== 0) return null
+
+  return { payment, transaction }
+}
+
+function hasActiveDebtPayoff(debt, transactions = []) {
+  return Boolean(getVerifiedDebtPayoff(debt, transactions))
+}
+
+function assertVerifiedDebtPayoff(debt, transactions = []) {
+  const markers = getDebtPayoffMarkers(debt)
+  if (!markers.length) return null
+  if (markers.length !== 1) {
+    throw new Error('This debt has multiple active payoff records. Resolve the links before changing it.')
+  }
+  const payoff = getVerifiedDebtPayoff(debt, transactions)
+  if (!payoff) {
+    throw new Error('The payoff transaction does not match its saved debt, payment, account, amount, or status links.')
+  }
+  return payoff
+}
+
+export function getDebtPayoffEstimate(debt, transactions = []) {
+  if (!debt || !Number.isFinite(debt.currentBalance) || debt.currentBalance < 0) {
+    throw new Error('The debt balance is invalid and cannot be paid off safely.')
+  }
+  if (getDebtPayoffMarkers(debt).length) {
+    assertVerifiedDebtPayoff(debt, transactions)
+    throw new Error('A payoff is already recorded for this debt.')
+  }
+
+  const activePayments = (debt.paymentHistory ?? []).filter(payment => !payment.reversedAt)
+  const pendingPayments = activePayments.filter(payment => payment.status === 'pending')
+  const pendingByTransaction = new Map()
+
+  for (const payment of pendingPayments) {
+    const transaction = transactions.find(item => item.id === payment.transactionId)
+    if (!transaction
+      || transaction.linkedDebtId !== debt.id
+      || transaction.linkedDebtPaymentId !== payment.id
+      || transaction.amount >= 0
+      || transaction.cleared !== false
+      || !Number.isFinite(payment.principal)
+      || payment.principal < 0
+      || !Number.isFinite(payment.total)
+      || moneyCents(Math.abs(transaction.amount)) !== moneyCents(payment.total)) {
+      throw new Error('An existing Pending payment cannot be verified. Resolve its transaction link before paying off this debt.')
+    }
+    if (pendingByTransaction.has(transaction.id)) {
+      throw new Error('An existing Pending transaction has multiple debt payment records. Review it before paying off this debt.')
+    }
+    const applied = payment.balanceAdjustmentApplied
+    if (applied != null && (
+      !Number.isFinite(applied.amount)
+      || applied.amount < 0
+      || moneyCents(applied.amount) !== moneyCents(payment.principal)
+    )) {
+      throw new Error('An existing Pending payment has an invalid balance adjustment. Review it before paying off this debt.')
+    }
+    pendingByTransaction.set(transaction.id, { payment, transaction })
+  }
+
+  for (const transaction of transactions) {
+    if (transaction.linkedDebtId !== debt.id || transaction.cleared === true) continue
+    const linked = pendingByTransaction.get(transaction.id)
+    if (!linked
+      || transaction.linkedDebtPaymentId !== linked.payment.id
+      || transaction.amount >= 0) {
+      throw new Error('An uncleared transaction linked to this debt cannot be verified. Resolve it before paying off this debt.')
+    }
+  }
+
+  const pendingPrincipalCents = pendingPayments.reduce(
+    (sum, payment) => sum + moneyCents(payment.principal),
+    0
+  )
+  const appliedPendingPaymentIds = pendingPayments
+    .filter(payment => payment.balanceAdjustmentApplied != null)
+    .map(payment => payment.id)
+  const alreadyAppliedPendingPrincipalCents = pendingPayments
+    .filter(payment => payment.balanceAdjustmentApplied != null)
+    .reduce((sum, payment) => sum + moneyCents(payment.balanceAdjustmentApplied.amount), 0)
+  const balanceCents = moneyCents(debt.currentBalance)
+  const unappliedPendingPrincipalCents = pendingPayments
+    .filter(payment => payment.balanceAdjustmentApplied == null)
+    .reduce((sum, payment) => sum + moneyCents(payment.principal), 0)
+  const remainingBalanceCents = balanceCents - unappliedPendingPrincipalCents
+  if (remainingBalanceCents < 0) {
+    throw new Error('Verified Pending payments exceed the saved debt balance. Review the debt before paying it off.')
+  }
+
+  const scheduledPaymentIds = activePayments
+    .filter(payment => payment.status === 'scheduled' && payment.transactionId == null)
+    .map(payment => payment.id)
+  if (activePayments.some(payment =>
+    payment.status === 'scheduled' && payment.transactionId != null
+  )) {
+    throw new Error('A scheduled payment already has a transaction. Review it before paying off this debt.')
+  }
+
+  const pendingPaymentIds = pendingPayments.map(payment => payment.id)
+  return {
+    balanceCents,
+    pendingPrincipalCents,
+    alreadyAppliedPendingPrincipalCents,
+    remainingBalanceCents,
+    pendingPaymentIds,
+    appliedPendingPaymentIds,
+    scheduledPaymentIds,
+    signature: JSON.stringify({
+      balanceCents,
+      pendingPayments: pendingPayments.map(payment => [
+        payment.id,
+        payment.transactionId,
+        moneyCents(payment.principal),
+        payment.status,
+        payment.balanceAdjustmentApplied == null
+          ? null : moneyCents(payment.balanceAdjustmentApplied.amount)
+      ])
+    })
+  }
 }
 
 function normalizeAllocation(total, allocation) {
@@ -346,6 +532,24 @@ export function getDebtCompletionStatus(debt, transactions = [], bills = []) {
 
 export function isDebtPaidOff(debt, transactions = [], _bills = []) {
   if (!debt || Number(debt.currentBalance) !== 0) return false
+  const activePayoff = getVerifiedDebtPayoff(debt, transactions)
+  if (getDebtPayoffMarkers(debt).length && !activePayoff) return false
+  if (activePayoff) {
+    const cancelledScheduledIds = new Set(activePayoff.payment.payoffDetails?.scheduledPaymentIds ?? [])
+    if (activePayoff.transaction.cleared !== true
+      || transactions.some(transaction =>
+        isTransactionLinkedToDebt(transaction, debt)
+        && transaction.id !== activePayoff.transaction.id
+        && transaction.cleared !== true
+      )
+      || (debt.paymentHistory ?? []).some(payment =>
+        !payment.reversedAt
+        && payment.id !== activePayoff.payment.id
+        && (payment.status === 'pending'
+          || payment.status === 'scheduled' && !cancelledScheduledIds.has(payment.id))
+      )) return false
+    return true
+  }
   if (transactions.some(transaction =>
     isTransactionLinkedToDebt(transaction, debt) && transaction.cleared !== true
   )) return false
@@ -646,6 +850,18 @@ function addDays(date, days) {
 }
 
 export function getDebtScheduleStatus(debt, bills, transactions = [], today = new Date().toLocaleDateString('en-CA')) {
+  if (hasActiveDebtPayoff(debt, transactions)) {
+    return {
+      nextDueDate: '',
+      nextScheduledDate: '',
+      nextPaymentAmount: null,
+      overdueAmount: 0,
+      overdueCount: 0,
+      oldestOverdueDate: null,
+      isPastDue: false,
+      isDueToday: false
+    }
+  }
   const savedBill = bills.find(item => item.id === debt.billId && item.debtId === debt.id)
     ?? bills.find(item => item.debtId === debt.id)
     ?? bills.find(item => item.id === debt.billId && item.debtId == null)
@@ -1007,7 +1223,7 @@ function updateDebtSchedule(bill, debt, managed, transactions = []) {
 export function getDebtForecastBills(bills, debts, transactions = []) {
   let result = [...bills]
   for (const debt of debts) {
-    if (debt.archived || !debtHasPaymentSchedule(debt)) continue
+    if (debt.archived || hasActiveDebtPayoff(debt, transactions) || !debtHasPaymentSchedule(debt)) continue
     const linked = result.find(bill =>
       bill.id === debt.billId && (bill.debtId == null || bill.debtId === debt.id)
     ) ?? result.find(bill => bill.debtId === debt.id)
@@ -1043,6 +1259,7 @@ export function synchronizeDebtBills(storage = localStorage, choices = {}, debtI
 
   debts = debts.map(debt => {
     if (debtIds && !debtIds.includes(debt.id)) return debt
+    if (hasActiveDebtPayoff(debt, transactions)) return debt
     if (bills.filter(bill => bill.debtId === debt.id).length > 1) {
       throw new Error(`Multiple bills reference ${debt.name}. Review the links before synchronizing.`)
     }
@@ -1516,6 +1733,27 @@ export function setDebtTransactionCleared(transactionId, cleared, storage = loca
     if (!Number.isFinite(payment.principal) || payment.principal < 0) {
       throw new Error('The recorded principal is invalid. Review the payment before changing its status.')
     }
+    const payoff = assertVerifiedDebtPayoff(debt, accountData.transactions)
+    if (payoff?.payment.id === payment.id) {
+      payment.status = cleared ? 'completed' : 'pending'
+      transaction.cleared = cleared
+      transaction.debtPaymentStatus = payment.status
+      commitLinkedTransactionData({ accountData, debts }, storage)
+      return transaction
+    }
+    if (payoff?.payment.payoffDetails?.pendingPaymentIds?.includes(payment.id)) {
+      if (transaction.amount >= 0
+        || !Number.isFinite(payment.total)
+        || moneyCents(Math.abs(transaction.amount)) !== moneyCents(payment.total)
+        || transaction.cleared !== (payment.status === 'completed')) {
+        throw new Error('The Pending payment no longer matches its saved payoff snapshot.')
+      }
+      payment.status = cleared ? 'completed' : 'pending'
+      transaction.cleared = cleared
+      transaction.debtPaymentStatus = payment.status
+      commitLinkedTransactionData({ accountData, debts }, storage)
+      return transaction
+    }
     if (cleared) {
       if (payment.status === 'pending' || payment.status === 'scheduled') applyClearedDebtPrincipal(debt, payment)
       else if (!payment.balanceAdjustmentApplied && payment.principal > 0) {
@@ -1617,6 +1855,245 @@ function commitLinkedTransactionData({ accountData, debts, bills }, storage) {
     if (bills) window.dispatchEvent(new Event('money-honey-bills-updated'))
   }
   return debts
+}
+
+function copyJson(value) {
+  return value == null ? value : JSON.parse(JSON.stringify(value))
+}
+
+function getPayoffBreakdown(totalCents, balanceCents) {
+  const principalCents = Math.min(totalCents, balanceCents)
+  const differenceCents = totalCents - principalCents
+  return {
+    principal: amountFromCents(principalCents),
+    interest: 0,
+    fees: amountFromCents(Math.max(0, differenceCents)),
+    payoffCredit: amountFromCents(Math.max(0, balanceCents - totalCents))
+  }
+}
+
+function captureBillScheduleState(bill) {
+  const fields = ['active', 'archived', 'scheduleDisposition', 'endedOn', 'payoffCancelledBy']
+  return Object.fromEntries(fields.map(key => [
+    key,
+    { present: Object.hasOwn(bill, key), value: bill[key] }
+  ]))
+}
+
+function restorePayoffBillState(bills, payment) {
+  const details = payment.payoffDetails
+  if (!details?.billCancelledByPayoff) return
+  const billId = details?.billId
+  if (billId == null) throw new Error('The saved payoff Bill link is unavailable.')
+  const bill = bills.find(item => item.id === billId)
+  if (!bill || bill.payoffCancelledBy !== payment.id) {
+    throw new Error('The Bill schedule no longer carries this payoff cancellation link.')
+  }
+  const snapshot = details.billScheduleState ?? {}
+  const restored = { ...bill }
+  for (const [key, state] of Object.entries(snapshot)) {
+    if (state.present) restored[key] = state.value
+    else delete restored[key]
+  }
+  bills.splice(bills.indexOf(bill), 1, restored)
+}
+
+function restoreDebtPayoffState(debt, payment, transactions, bills) {
+  const details = payment.payoffDetails
+  if (!details
+    || !Number.isSafeInteger(details.balanceBeforeCents)
+    || !Number.isSafeInteger(details.remainingBalanceCents)
+    || !Array.isArray(details.pendingPaymentIds)
+    || !Array.isArray(details.appliedPendingPaymentIds)) {
+    throw new Error('The saved payoff restoration data is unavailable.')
+  }
+
+  const alreadyAppliedPaymentIds = new Set(details.appliedPendingPaymentIds ?? [])
+  let restoredBalanceCents = details.balanceBeforeCents
+  for (const paymentId of details.pendingPaymentIds ?? []) {
+    const pending = debt.paymentHistory.find(item => item.id === paymentId && !item.reversedAt)
+    if (!pending || !['pending', 'completed'].includes(pending.status)) {
+      throw new Error('A Pending payment in the payoff snapshot is missing or has an invalid status.')
+    }
+    const transaction = transactions.find(item =>
+      item.id === pending.transactionId
+      && item.linkedDebtId === debt.id
+      && item.linkedDebtPaymentId === pending.id
+    )
+    if (!transaction
+      || transaction.amount >= 0
+      || !Number.isFinite(pending.principal)
+      || pending.principal < 0
+      || moneyCents(Math.abs(transaction.amount)) !== moneyCents(pending.total)
+      || transaction.cleared !== (pending.status === 'completed')) {
+      throw new Error('A cleared Pending payment in the payoff snapshot cannot be verified for restoration.')
+    }
+    if (pending.status === 'completed' && !alreadyAppliedPaymentIds.has(paymentId)) {
+      restoredBalanceCents -= moneyCents(pending.principal)
+    }
+  }
+  if (restoredBalanceCents < 0) {
+    throw new Error('Restoring this payoff would create a negative debt balance.')
+  }
+  debt.currentBalance = amountFromCents(restoredBalanceCents)
+  if (details.paymentSchedulePresent) debt.paymentSchedule = copyJson(details.paymentSchedule)
+  else delete debt.paymentSchedule
+  restorePayoffBillState(bills, payment)
+}
+
+function reverseVerifiedDebtPayoff(debt, payment, transaction, transactions, bills, reason) {
+  const payoff = assertVerifiedDebtPayoff(debt, transactions)
+  if (!payoff
+    || payoff.payment.id !== payment.id
+    || payoff.transaction.id !== transaction.id) {
+    throw new Error('The payoff transaction does not match the saved payoff record.')
+  }
+  restoreDebtPayoffState(debt, payment, transactions, bills)
+  const reversedAt = new Date().toISOString()
+  const reversedPayment = {
+    ...payment,
+    reversedAt,
+    corrections: [...(payment.corrections ?? []), {
+      total: payment.total,
+      principal: payment.principal,
+      date: payment.date,
+      changedAt: reversedAt,
+      reason
+    }]
+  }
+  debt.paymentHistory = debt.paymentHistory.map(item =>
+    item.id === payment.id ? reversedPayment : item
+  )
+  updateBalanceReviewFlag(debt)
+  return reversedPayment
+}
+
+export function recordDebtPayoff(debtId, details, storage = localStorage) {
+  if (!isFinancialDraft(storage)) {
+    return withFinancialTransaction(storage, draft => recordDebtPayoff(debtId, details, draft))
+  }
+
+  const debtData = loadDebtData(storage)
+  const debts = debtData.debts
+  const debt = debts.find(item => item.id === debtId)
+  if (!debt) throw new Error('The selected debt is no longer available.')
+
+  const accountData = loadSavedAccountData(storage)
+  if (!accountData) throw new Error('No saved account is available for this payoff.')
+  const hasSavedBills = storage.getItem(BILL_STORAGE_KEY) !== null
+  const billData = hasSavedBills
+    ? loadBillData([], storage)
+    : { bills: [], incomes: [] }
+  const estimate = getDebtPayoffEstimate(debt, accountData.transactions)
+
+  if (hasActiveDebtPayoff(debt)) {
+    throw new Error('A payoff has already been recorded for this debt.')
+  }
+  if (details.expectedSignature && details.expectedSignature !== estimate.signature) {
+    throw new Error('The debt or its Pending payments changed while the payoff form was open. Reopen it before confirming.')
+  }
+  if (debt.currentBalance <= 0) throw new Error('This debt no longer has an outstanding balance.')
+
+  const totalCents = moneyCents(Number(details.amount))
+  if (!Number.isSafeInteger(totalCents) || totalCents <= 0) {
+    throw new Error('Enter a payoff amount greater than zero.')
+  }
+  if (totalCents !== estimate.remainingBalanceCents && details.confirmedDifference !== true) {
+    throw new Error('Confirm the lender payoff difference before recording it.')
+  }
+  const amount = amountFromCents(totalCents)
+  if (!isScheduleDate(details.date)) throw new Error('Choose a valid payoff date.')
+  if (!Number.isInteger(details.accountId)
+    || !accountData.accounts.some(account => account.id === details.accountId && !account.archived)) {
+    throw new Error('Choose an active account for this payoff.')
+  }
+
+  const billMatches = billData.bills.filter(bill =>
+    bill.id === debt.billId || bill.debtId === debt.id
+  )
+  if (billMatches.length > 1) {
+    throw new Error('Multiple Bills are linked to this debt. Resolve the duplicate before paying it off.')
+  }
+  const linkedBill = billMatches[0] ?? null
+  if (linkedBill?.debtId != null && linkedBill.debtId !== debt.id) {
+    throw new Error('The linked Bill belongs to a different debt.')
+  }
+  const transactionId = accountData.transactions.reduce((max, item) => Math.max(max, item.id), 0) + 1
+  const sequence = accountData.transactions.reduce(
+    (max, item) => Math.max(max, item.sequence ?? item.id),
+    0
+  ) + 1
+  if (!Number.isSafeInteger(transactionId) || !Number.isSafeInteger(sequence)) {
+    throw new Error('No safe transaction identifier is available for this payoff.')
+  }
+  let paymentSequence = debt.paymentHistory.reduce(
+    (max, payment) => Math.max(max, payment.sequence ?? 0),
+    0
+  ) + 1
+  let paymentId = `${debt.id}:${paymentSequence}`
+  while (debt.paymentHistory.some(payment => payment.id === paymentId)) {
+    paymentId = `${debt.id}:${++paymentSequence}`
+  }
+
+  const breakdown = getPayoffBreakdown(totalCents, estimate.remainingBalanceCents)
+  const payoffId = `payoff:${debt.id}:${paymentId}`
+  const payment = {
+    id: paymentId,
+    sequence: paymentSequence,
+    transactionId,
+    date: details.date,
+    total: amount,
+    ...breakdown,
+    payoffId,
+    payoffDebtId: debt.id,
+    payoffAccountId: details.accountId,
+    payoff: true,
+    payoffDetails: {
+      balanceBeforeCents: estimate.balanceCents,
+      remainingBalanceCents: estimate.remainingBalanceCents,
+      pendingPaymentIds: estimate.pendingPaymentIds,
+      appliedPendingPaymentIds: estimate.appliedPendingPaymentIds,
+      scheduledPaymentIds: estimate.scheduledPaymentIds,
+      paymentSchedulePresent: Object.hasOwn(debt, 'paymentSchedule'),
+      paymentSchedule: copyJson(debt.paymentSchedule),
+      billId: linkedBill?.id ?? null,
+      billScheduleState: linkedBill ? captureBillScheduleState(linkedBill) : null,
+      billCancelledByPayoff: Boolean(linkedBill && !linkedBill.scheduleDisposition),
+      differenceCents: totalCents - estimate.remainingBalanceCents
+    },
+    status: 'pending'
+  }
+  const transaction = {
+    id: transactionId,
+    sequence,
+    accountId: details.accountId,
+    name: `Debt payoff · ${debt.name}`,
+    amount: -amount,
+    date: details.date,
+    cleared: false,
+    category: 'Debt Payments',
+    linkedDebtId: debt.id,
+    linkedDebtPaymentId: paymentId,
+    linkedDebtPayoffId: payoffId,
+    transactionType: 'debt-payment',
+    debtPaymentStatus: 'pending'
+  }
+
+  debt.paymentHistory = [...debt.paymentHistory, payment]
+  debt.currentBalance = 0
+  accountData.transactions.push(transaction)
+  let bills = null
+  if (linkedBill && !linkedBill.scheduleDisposition) {
+    const ended = endBillSchedule(linkedBill, 'ended', getTodayDate())
+    bills = {
+      bills: billData.bills.map(item => item.id === linkedBill.id
+        ? { ...ended, payoffCancelledBy: payment.id }
+        : item),
+      incomes: billData.incomes
+    }
+  }
+  commitLinkedTransactionData({ accountData, debts, bills }, storage)
+  return { payment, transaction }
 }
 
 export function applyPrincipalOnlyToReviewPayments(debt) {
@@ -1857,7 +2334,12 @@ export function recordDebtPaymentFromTransaction(
 export function setDebtPaymentLinkForTransaction(
   transactionId,
   debtId,
-  { extraPayment = false, installmentNumber = null } = {},
+  {
+    extraPayment = false,
+    installmentNumber = null,
+    confirmedPayoffDifference = false,
+    originalTransactions = null
+  } = {},
   storage = localStorage
 ) {
   const accountData = loadSavedAccountData(storage)
@@ -1887,11 +2369,31 @@ export function setDebtPaymentLinkForTransaction(
   ) ?? existingDebt?.paymentHistory.find(payment =>
     payment.transactionId === transactionId && !payment.reversedAt
   )
+  const persistedTransactions = originalTransactions ?? accountData.transactions
+  const activePayoff = existingDebt
+    ? assertVerifiedDebtPayoff(existingDebt, persistedTransactions)
+    : null
+  if (activePayoff?.payment.payoffDetails?.pendingPaymentIds?.includes(existingPayment?.id)) {
+    if (debtId !== existingDebt.id
+      || (installmentNumber != null || extraPayment)
+      || !Number.isFinite(existingPayment.total)
+      || moneyCents(Math.abs(transaction.amount)) !== moneyCents(existingPayment.total)) {
+      throw new Error('A Pending payment included in an active payoff cannot be reassigned or have its amount changed.')
+    }
+  }
+  if ((existingPayment?.payoffId != null || existingPayment?.payoff === true)
+    && existingDebt.id !== debtId) {
+    throw new Error('A payoff transaction cannot be unlinked from its debt. Delete or reverse the payoff instead.')
+  }
 
   if (existingDebt && existingPayment && existingDebt.id === debtId) {
     if (transaction.linkedDebtId !== existingDebt.id || transaction.linkedDebtPaymentId !== existingPayment.id
       || existingPayment.transactionId !== transactionId) {
       throw new Error('The debt payment links do not match. Review them before editing the payment.')
+    }
+    if ((existingPayment.payoffId != null || existingPayment.payoff === true)
+      && (installmentNumber != null || extraPayment)) {
+      throw new Error('A payoff transaction cannot be assigned to an installment.')
     }
     if (installmentNumber != null || extraPayment) {
       const currentOccurrence = getLinkedBillOccurrence(transaction, {})
@@ -1915,7 +2417,9 @@ export function setDebtPaymentLinkForTransaction(
         transaction.linkedOccurrenceId = existingPayment.billOccurrenceId
       }
     }
-    return reconcileDebtPaymentForTransaction(transactionId, storage, { accountData, debts })
+    return reconcileDebtPaymentForTransaction(transactionId, storage, {
+      accountData, debts, confirmedPayoffDifference, originalTransactions: persistedTransactions
+    })
   }
 
   if (existingDebt && existingPayment && !existingPayment.reversedAt) {
@@ -2038,7 +2542,8 @@ export function deleteTransactionWithDebtAccounting(
     || !Number.isFinite(payment.principal) || payment.principal < 0)) {
     throw new Error('The debt payment links or principal are invalid. Review them before deleting the transaction.')
   }
-  const billData = storage.getItem(BILL_STORAGE_KEY) === null
+  const hasSavedBills = storage.getItem(BILL_STORAGE_KEY) !== null
+  const billData = !hasSavedBills
     ? { bills: [], incomes: [] }
     : loadBillData([], storage)
   const hasBillLink = transaction.linkedBillOccurrenceId != null
@@ -2057,23 +2562,36 @@ export function deleteTransactionWithDebtAccounting(
   let bills = null
 
   for (const { debt, payment } of linkedPayments) {
-    reverseClearedDebtPrincipal(debt, payment)
-    debt.paymentHistory = transaction.cleared
-      ? debt.paymentHistory.map(item => item.id === payment.id
-        ? {
-          ...item,
-          reversedAt: new Date().toISOString(),
-          corrections: [...(item.corrections ?? []), {
-            total: payment.total,
-            principal: payment.principal,
-            date: payment.date,
-            changedAt: new Date().toISOString(),
-            reason: 'Cleared transaction deleted'
-          }]
-        }
-        : item)
-      : debt.paymentHistory.filter(item => item.id !== payment.id)
-    updateBalanceReviewFlag(debt)
+    const payoff = assertVerifiedDebtPayoff(debt, accountData.transactions)
+    if (payoff?.payment.id !== payment.id
+      && payoff?.payment.payoffDetails?.pendingPaymentIds?.includes(payment.id)) {
+      throw new Error('A Pending payment included in an active payoff cannot be deleted. Reverse the payoff first.')
+    }
+    if (payoff?.payment.id === payment.id) {
+      reverseVerifiedDebtPayoff(
+        debt, payment, transaction, accountData.transactions, billData.bills,
+        transaction.cleared ? 'Cleared payoff transaction deleted' : 'Pending payoff transaction deleted'
+      )
+      if (hasSavedBills) bills = { bills: billData.bills, incomes: billData.incomes }
+    } else {
+      reverseClearedDebtPrincipal(debt, payment)
+      debt.paymentHistory = transaction.cleared
+        ? debt.paymentHistory.map(item => item.id === payment.id
+          ? {
+            ...item,
+            reversedAt: new Date().toISOString(),
+            corrections: [...(item.corrections ?? []), {
+              total: payment.total,
+              principal: payment.principal,
+              date: payment.date,
+              changedAt: new Date().toISOString(),
+              reason: 'Cleared transaction deleted'
+            }]
+          }
+          : item)
+        : debt.paymentHistory.filter(item => item.id !== payment.id)
+      updateBalanceReviewFlag(debt)
+    }
   }
 
   const preserveClearedDebtBill = Boolean(transaction.cleared && hasDebtLink && hasBillLink)
@@ -2205,6 +2723,26 @@ export function reverseDebtPayment(paymentId, storage = localStorage) {
     throw new Error('The recorded principal is invalid. Review it before reversing.')
   }
 
+  const payoff = assertVerifiedDebtPayoff(debt, accountData.transactions)
+  if (payoff?.payment.id === payment.id) {
+    const hasSavedBills = storage.getItem(BILL_STORAGE_KEY) !== null
+    const billData = !hasSavedBills
+      ? { bills: [], incomes: [] }
+      : loadBillData([], storage)
+    reverseVerifiedDebtPayoff(
+      debt, payment, transaction, accountData.transactions, billData.bills,
+      'Debt payoff reversed'
+    )
+    accountData.transactions = accountData.transactions.filter(item => item.id !== transaction.id)
+    commitLinkedTransactionData({
+      accountData, debts, bills: hasSavedBills ? billData : null
+    }, storage)
+    return { debt, payment, transaction }
+  }
+  if (payoff?.payment.payoffDetails?.pendingPaymentIds?.includes(payment.id)) {
+    throw new Error('A Pending payment included in an active payoff cannot be reversed. Reverse the payoff first.')
+  }
+
   accountData.transactions = accountData.transactions.filter(item => item.id !== transaction.id)
   debt.paymentHistory = debt.paymentHistory.map(item => item.id === paymentId
     ? { ...item, reversedAt: new Date().toISOString() }
@@ -2220,9 +2758,18 @@ export function removeDebtPaymentForTransaction(transactionId, storage = localSt
   const debts = loadDebts(storage)
   const matches = debts.flatMap(debt => debt.paymentHistory
     .filter(payment => payment.transactionId === transactionId && !payment.reversedAt))
+  const transactions = loadSavedAccountData(storage)?.transactions ?? []
   if (matches.length > 1) throw new Error('This transaction has multiple debt payment records. Review them before undoing it.')
   if (matches.some(payment => !Number.isFinite(payment.principal) || payment.principal < 0)) {
     throw new Error('The recorded principal is invalid. Review it before undoing the payment.')
+  }
+  for (const debt of debts) {
+    const payment = matches.find(item => debt.paymentHistory.some(saved => saved.id === item.id && !saved.reversedAt))
+    if (!payment) continue
+    const payoff = assertVerifiedDebtPayoff(debt, transactions)
+    if (payoff?.payment.payoffDetails?.pendingPaymentIds?.includes(payment.id)) {
+      throw new Error('A Pending payment included in an active payoff cannot be removed. Reverse the payoff first.')
+    }
   }
   let changed = false
   const nextDebts = debts.map(debt => {
@@ -2247,12 +2794,143 @@ export function reconcileDebtPaymentForTransaction(transactionId, storage = loca
   const accountData = pending?.accountData ?? loadSavedAccountData(storage)
   if (!accountData) return null
   const transaction = accountData.transactions.find(item => item.id === transactionId)
-  if (!transaction?.linkedDebtPaymentId) return null
+  const payoffPayment = debts.flatMap(debt => debt.paymentHistory
+    .filter(payment => payment.transactionId === transactionId
+      && !payment.reversedAt
+      && (payment.payoffId != null || payment.payoff === true))
+    .map(payment => ({ debt, payment })))[0]
+  if (!transaction) {
+    if (payoffPayment) throw new Error('The saved payoff transaction is missing.')
+    return null
+  }
+  if (!transaction.linkedDebtPaymentId) {
+    if (payoffPayment || transaction.linkedDebtPayoffId != null) {
+      throw new Error('The payoff transaction is missing its debt payment link.')
+    }
+    return null
+  }
   const debt = debts.find(item => item.id === transaction.linkedDebtId)
   const payment = debt?.paymentHistory.find(item =>
     item.id === transaction.linkedDebtPaymentId && !item.reversedAt
   )
-  if (!debt || !payment) return null
+  if (!debt || !payment) {
+    if (payoffPayment || transaction.linkedDebtPayoffId != null) {
+      throw new Error('The payoff transaction links do not match its saved payment.')
+    }
+    return null
+  }
+
+  const payoffMarkers = getDebtPayoffMarkers(debt)
+  const isPayoffPayment = payment.payoffId != null
+    || payment.payoff === true
+    || transaction.linkedDebtPayoffId != null
+  if (isPayoffPayment) {
+    const originalTransactions = pending?.originalTransactions
+      ?? loadSavedAccountData(storage)?.transactions
+      ?? []
+    const originalTransaction = originalTransactions.find(item => item.id === transactionId)
+    const verifiedOriginal = getVerifiedDebtPayoff(debt, originalTransactions)
+    const uniquePayoffLinks = transactions => {
+      const byId = transactions.filter(item => item.id === payment.transactionId)
+      const byPayment = transactions.filter(item => item.linkedDebtPaymentId === payment.id)
+      const byDebtPayment = transactions.filter(item =>
+        item.linkedDebtId === debt.id && item.linkedDebtPaymentId === payment.id
+      )
+      const byPayoff = transactions.filter(item => item.linkedDebtPayoffId === payment.payoffId)
+      return byId.length === 1 && byPayment.length === 1 && byDebtPayment.length === 1
+        && byPayoff.length === 1 && byId[0] === byPayment[0]
+        && byPayment[0] === byDebtPayment[0] && byDebtPayment[0] === byPayoff[0]
+    }
+    if (payoffMarkers.length !== 1
+      || payoffMarkers[0].id !== payment.id
+      || typeof payment.payoffId !== 'string'
+      || !payment.payoffId
+      || payment.payoffDebtId !== debt.id
+      || !verifiedOriginal
+      || verifiedOriginal.payment.id !== payment.id
+      || verifiedOriginal.transaction.id !== transactionId
+      || !originalTransaction
+      || originalTransaction !== verifiedOriginal.transaction
+      || !uniquePayoffLinks(originalTransactions)
+      || !uniquePayoffLinks(accountData.transactions)
+      || transaction.id !== payment.transactionId
+      || transaction.linkedDebtId !== debt.id
+      || transaction.linkedDebtPaymentId !== payment.id
+      || transaction.linkedDebtPayoffId !== payment.payoffId
+      || transaction.accountId !== payment.payoffAccountId
+      || transaction.transactionType !== 'debt-payment'
+      || transaction.debtPaymentStatus !== payment.status
+      || transaction.cleared !== (payment.status === 'completed')
+      || originalTransaction.id !== transaction.id
+      || originalTransaction.linkedDebtId !== transaction.linkedDebtId
+      || originalTransaction.linkedDebtPaymentId !== transaction.linkedDebtPaymentId
+      || originalTransaction.linkedDebtPayoffId !== transaction.linkedDebtPayoffId
+      || originalTransaction.accountId !== transaction.accountId
+      || originalTransaction.transactionType !== transaction.transactionType
+      || originalTransaction.debtPaymentStatus !== transaction.debtPaymentStatus
+      || originalTransaction.cleared !== transaction.cleared
+      || moneyCents(debt.currentBalance) !== 0
+      || !Number.isSafeInteger(payment.payoffDetails?.remainingBalanceCents)
+      || !Number.isFinite(payment.total)
+      || moneyCents(payment.principal)
+        + moneyCents(payment.interest ?? 0)
+        + moneyCents(payment.fees ?? 0) !== moneyCents(payment.total)) {
+      throw new Error('The saved payoff links or breakdown do not match this transaction.')
+    }
+    if (!Number.isFinite(transaction.amount) || transaction.amount >= 0) {
+      throw new Error('A payoff must remain an expense transaction.')
+    }
+    const totalCents = moneyCents(Math.abs(transaction.amount))
+    if (!Number.isSafeInteger(totalCents) || totalCents <= 0) {
+      throw new Error('The payoff amount must remain greater than zero.')
+    }
+    if (totalCents !== payment.payoffDetails.remainingBalanceCents
+      && !pending?.confirmedPayoffDifference) {
+      throw new Error('Confirm the lender payoff difference before editing the payoff amount.')
+    }
+    const corrections = [...(payment.corrections ?? [])]
+    if (payment.total !== amountFromCents(totalCents) || payment.date !== transaction.date) {
+      corrections.push({
+        total: payment.total,
+        principal: payment.principal,
+        interest: payment.interest ?? 0,
+        fees: payment.fees ?? 0,
+        payoffCredit: payment.payoffCredit ?? 0,
+        date: payment.date,
+        changedAt: new Date().toISOString()
+      })
+    }
+    const breakdown = getPayoffBreakdown(
+      totalCents,
+      payment.payoffDetails.remainingBalanceCents
+    )
+    payment.total = amountFromCents(totalCents)
+    payment.date = transaction.date
+    Object.assign(payment, breakdown)
+    payment.payoffDetails.differenceCents =
+      totalCents - payment.payoffDetails.remainingBalanceCents
+    payment.corrections = corrections
+    transaction.debtPaymentStatus = payment.status
+    commitLinkedTransactionData({ accountData, debts }, storage)
+    return { debt, payment, changed: true }
+  }
+
+  const activePayoff = assertVerifiedDebtPayoff(debt, accountData.transactions)
+  if (activePayoff?.payment.payoffDetails?.pendingPaymentIds?.includes(payment.id)) {
+    if (transaction.id !== payment.transactionId
+      || transaction.linkedDebtId !== debt.id
+      || transaction.linkedDebtPaymentId !== payment.id
+      || transaction.amount >= 0
+      || !Number.isFinite(payment.total)
+      || moneyCents(Math.abs(transaction.amount)) !== moneyCents(payment.total)) {
+      throw new Error('A Pending payment included in an active payoff cannot have its amount or links changed.')
+    }
+    payment.date = transaction.date
+    payment.status = transaction.cleared ? 'completed' : 'pending'
+    transaction.debtPaymentStatus = payment.status
+    commitLinkedTransactionData({ accountData, debts }, storage)
+    return { debt, payment, changed: true }
+  }
 
   if (transaction.amount >= 0) {
     reverseClearedDebtPrincipal(debt, payment)

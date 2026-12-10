@@ -22,6 +22,8 @@ import {
   deleteDebt,
   deleteDebtAssignee,
   getDebtPaymentCalculationMethod,
+  getDebtPayoffEstimate,
+  getVerifiedDebtPayoff,
   getDebtCompletionStatus,
   isDebtPaidOff,
   getAvailableCredit,
@@ -42,6 +44,7 @@ import {
   saveDebts,
   saveAndSynchronizeDebts,
   postponeDebtPayment,
+  recordDebtPayoff,
   validateDebt
 } from './debtData.js'
 
@@ -72,7 +75,11 @@ function scheduledIdentityKeys(debt, row) {
 
 function getDebtPaymentHistoryRows(debt, transactions, today = getTodayDate()) {
   if (!debt) return []
-  const payments = (debt.paymentHistory ?? []).filter(payment => !payment.reversedAt)
+  const activePayoff = getVerifiedDebtPayoff(debt, transactions)
+  const cancelledPaymentIds = new Set(activePayoff?.payment.payoffDetails?.scheduledPaymentIds ?? [])
+  const payments = (debt.paymentHistory ?? []).filter(payment =>
+    !payment.reversedAt && !cancelledPaymentIds.has(payment.id)
+  )
   const schedule = debt.paymentSchedule
   const scheduledRows = schedule?.kind === 'payment-plan'
     ? schedule.installments.flatMap((row, index) => {
@@ -88,7 +95,9 @@ function getDebtPaymentHistoryRows(debt, transactions, today = getTodayDate()) {
     : schedule?.totalInstallments != null
       ? getDebtScheduledPayments(debt, 600)
       : []
-  const upcomingRows = scheduledRows.filter(row => row.dueDate >= today)
+  const upcomingRows = activePayoff
+    ? []
+    : scheduledRows.filter(row => row.dueDate >= today)
   const rows = []
   const usedPaymentIds = new Set()
   const usedTransactionIds = new Set()
@@ -311,6 +320,8 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
   const [planReviewConfirmed, setPlanReviewConfirmed] = useState(false)
   const [editingDebtId, setEditingDebtId] = useState(null)
   const [formValues, setFormValues] = useState(blankDebt)
+  const [payoffForm, setPayoffForm] = useState(null)
+  const [payoffError, setPayoffError] = useState('')
   const [postponeScheduledDate, setPostponeScheduledDate] = useState('')
   const [postponeDate, setPostponeDate] = useState('')
   const [postponeFollowing, setPostponeFollowing] = useState(true)
@@ -463,6 +474,55 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
         : withFinancialTransaction(localStorage, operation)
     } finally {
       saving.current = false
+    }
+  }
+
+  function openPayoffForm(debt) {
+    try {
+      const estimate = getDebtPayoffEstimate(debt, linkedTransactions)
+      const activeAccounts = (accountData?.accounts ?? []).filter(account => !account.archived)
+      const preferredAccount = activeAccounts.find(account => account.id === debt.accountId)
+        ?? activeAccounts[0]
+      setPayoffForm({
+        debtId: debt.id,
+        amount: (estimate.remainingBalanceCents / 100).toFixed(2),
+        date: getTodayDate(),
+        accountId: preferredAccount ? String(preferredAccount.id) : '',
+        expectedSignature: estimate.signature,
+        remainingBalanceCents: estimate.remainingBalanceCents
+      })
+      setPayoffError('')
+    } catch (error) {
+      setPayoffError(error.message)
+      setPayoffForm(null)
+    }
+  }
+
+  async function submitPayoff(event) {
+    event.preventDefault()
+    if (!payoffForm || saving.current) return
+    try {
+      const amount = parseFinancialAmount(payoffForm.amount, 'Payoff amount')
+      const totalCents = Math.round(amount * 100)
+      const differenceConfirmed = totalCents !== payoffForm.remainingBalanceCents
+      if (differenceConfirmed && !window.confirm(
+        `This payoff differs from the remaining balance by ${money(Math.abs(totalCents - payoffForm.remainingBalanceCents) / 100)}. The difference will be recorded as a lender ${totalCents > payoffForm.remainingBalanceCents ? 'fee' : 'credit'} in this payoff entry. Continue?`
+      )) return
+      await runFinancialOperation(draft => recordDebtPayoff(payoffForm.debtId, {
+        amount,
+        date: payoffForm.date,
+        accountId: Number(payoffForm.accountId),
+        expectedSignature: payoffForm.expectedSignature,
+        confirmedDifference: differenceConfirmed
+      }, draft))
+      const data = loadDebtData(readStorage)
+      setDebts(data.debts)
+      setAccountData(loadSavedAccountData(readStorage))
+      setBills(readStorage.getItem(BILL_STORAGE_KEY) === null ? [] : loadBillData([], readStorage).bills)
+      setPayoffForm(null)
+      setPayoffError('')
+    } catch (error) {
+      setPayoffError(error.message)
     }
   }
 
@@ -1251,6 +1311,72 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
                 )}
               </div>
             </section>
+            {payoffError && !payoffForm && (
+              <div role="alert" style={{ marginTop: 8, color: '#B5473C', fontSize: 12 }}>
+                {payoffError}
+              </div>
+            )}
+            {payoffForm ? (
+              <form onSubmit={submitPayoff} style={{ display: 'grid', gap: 9, marginTop: 12 }}>
+                <label style={formLabel}>
+                  Payoff Amount
+                  <input
+                    aria-label="Payoff Amount"
+                    inputMode="decimal"
+                    value={payoffForm.amount}
+                    onChange={event => setPayoffForm(current => ({ ...current, amount: event.target.value }))}
+                    style={inputStyle}
+                    required
+                  />
+                </label>
+                <label style={formLabel}>
+                  Payment Date
+                  <input
+                    aria-label="Payment Date"
+                    type="date"
+                    value={payoffForm.date}
+                    onChange={event => setPayoffForm(current => ({ ...current, date: event.target.value }))}
+                    style={inputStyle}
+                    required
+                  />
+                </label>
+                <label style={formLabel}>
+                  Pay From Account
+                  <select
+                    aria-label="Pay From Account"
+                    value={payoffForm.accountId}
+                    onChange={event => setPayoffForm(current => ({ ...current, accountId: event.target.value }))}
+                    style={inputStyle}
+                    required
+                  >
+                    <option value="" disabled>Choose an account</option>
+                    {(accountData?.accounts ?? []).filter(account => !account.archived).map(account => (
+                      <option key={account.id} value={account.id}>{account.name}</option>
+                    ))}
+                  </select>
+                </label>
+                {payoffError && (
+                  <div role="alert" style={{ color: '#B5473C', fontSize: 12 }}>{payoffError}</div>
+                )}
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    type="submit"
+                    style={{ ...control, flex: 1, minHeight: 42, border: 'none', background: '#6E9A72', color: '#FFFFFF', fontWeight: 'bold' }}
+                  >Confirm Payoff</button>
+                  <button
+                    type="button"
+                    onClick={() => { setPayoffForm(null); setPayoffError('') }}
+                    style={{ ...control, flex: 1, minHeight: 42 }}
+                  >Cancel</button>
+                </div>
+              </form>
+            ) : selectedDebt.currentBalance > 0 ? (
+              <button
+                type="button"
+                onClick={() => openPayoffForm(selectedDebt)}
+                style={{ ...control, flexShrink: 0, width: '100%', marginTop: 12, minHeight: 42, background: '#6E9A72', color: '#FFFFFF', border: 'none', fontWeight: 'bold' }}
+              >Pay Off Balance</button>
+            ) : null}
             <button
               type="button"
               onClick={() => openEditDebt(selectedDebt)}

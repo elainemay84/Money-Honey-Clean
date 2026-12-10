@@ -336,6 +336,42 @@ test('Payment History keeps ordinary debts compact and lists finite plan install
   assert.match(completedHistory.textContent, /Completed/)
 })
 
+test('Debt Details records one pending payoff from the selected account and hides the canceled schedule rows', async () => {
+  const firstDate = shiftDate(localDate(), 10)
+  saveDebts([{
+    id: 7, name: 'Payoff loan', type: 'Other', startingBalance: 100,
+    currentBalance: 100, accountId: 1, interestRate: 0,
+    paymentHistory: [],
+    paymentSchedule: createPaymentPlan([
+      { dueDate: firstDate, amount: 50, installmentNumber: 1 },
+      { dueDate: shiftDate(firstDate, 14), amount: 50, installmentNumber: 2 }
+    ])
+  }])
+  const container = await render(Debt)
+  await click(container.querySelector('[aria-label="Debt row: Payoff loan"]'))
+  const details = container.querySelector('[aria-label="Payoff loan debt details"]')
+  assert.ok(button(details, 'Pay Off Balance'))
+  await click(button(details, 'Pay Off Balance'))
+  const form = details.querySelector('form')
+  assert.ok(form)
+  assert.equal(form.querySelector('[aria-label="Payoff Amount"]').value, '100.00')
+  assert.equal(form.querySelector('[aria-label="Pay From Account"]').value, '1')
+  await submit(form)
+
+  const savedDebt = loadDebts()[0]
+  const savedTransactions = readAccountData().transactions
+  assert.equal(savedDebt.currentBalance, 0)
+  assert.equal(savedDebt.paymentHistory.length, 1)
+  assert.equal(savedDebt.paymentHistory[0].status, 'pending')
+  assert.equal(savedTransactions.length, 1)
+  assert.equal(savedTransactions[0].amount, -100)
+  assert.equal(savedTransactions[0].accountId, 1)
+  assert.equal(savedTransactions[0].cleared, false)
+  assert.equal(details.querySelector('[aria-label="Pay Off Balance"]'), null)
+  assert.equal(details.querySelector('[aria-label="Payment History"]').querySelectorAll('[role="listitem"]').length, 1)
+  assert.match(details.querySelector('[aria-label="Payment History"]').textContent, /Pending/)
+})
+
 test('real Wayfair image OCR populates all Add Payment Plan amounts, survives rerenders and saves exact cents', { timeout: 30000 }, async () => {
   saveDebts([{
     id: 7, name: 'Existing debt', type: 'Other', startingBalance: 100, currentBalance: 100,
