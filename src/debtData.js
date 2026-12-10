@@ -243,7 +243,11 @@ function assertVerifiedDebtPayoff(debt, transactions = []) {
   return payoff
 }
 
-export function getDebtPayoffEstimate(debt, transactions = []) {
+export function getDebtPayoffEstimate(
+  debt,
+  transactions = [],
+  { replacedPendingPaymentIds = [] } = {}
+) {
   if (!debt || !Number.isFinite(debt.currentBalance) || debt.currentBalance < 0) {
     throw new Error('The debt balance is invalid and cannot be paid off safely.')
   }
@@ -293,14 +297,31 @@ export function getDebtPayoffEstimate(debt, transactions = []) {
     }
   }
 
+  if (!Array.isArray(replacedPendingPaymentIds)) {
+    throw new Error('The confirmed future payment selections are invalid.')
+  }
+  const futurePendingPayments = pendingPayments.flatMap(payment => {
+    const linked = pendingByTransaction.get(payment.transactionId)
+    return linked.transaction.date > getTodayDate()
+      ? [{ payment, transaction: linked.transaction }]
+      : []
+  })
+  const futurePendingPaymentIds = new Set(futurePendingPayments.map(({ payment }) => payment.id))
+  const replacedPendingIds = new Set(replacedPendingPaymentIds)
+  if (replacedPendingIds.size !== replacedPendingPaymentIds.length
+    || [...replacedPendingIds].some(id => !futurePendingPaymentIds.has(id))) {
+    throw new Error('A future Pending payment selection no longer matches this debt.')
+  }
+
   const pendingPrincipalCents = pendingPayments.reduce(
     (sum, payment) => sum + moneyCents(payment.principal),
     0
   )
-  const appliedPendingPaymentIds = pendingPayments
+  const retainedPendingPayments = pendingPayments.filter(payment => !replacedPendingIds.has(payment.id))
+  const appliedPendingPaymentIds = retainedPendingPayments
     .filter(payment => payment.balanceAdjustmentApplied != null)
     .map(payment => payment.id)
-  const alreadyAppliedPendingPrincipalCents = pendingPayments
+  const alreadyAppliedPendingPrincipalCents = retainedPendingPayments
     .filter(payment => payment.balanceAdjustmentApplied != null)
     .reduce((sum, payment) => sum + moneyCents(payment.balanceAdjustmentApplied.amount), 0)
   const balanceCents = moneyCents(debt.currentBalance)
@@ -311,6 +332,10 @@ export function getDebtPayoffEstimate(debt, transactions = []) {
   if (remainingBalanceCents < 0) {
     throw new Error('Verified Pending payments exceed the saved debt balance. Review the debt before paying it off.')
   }
+  const replacedPendingPrincipalCents = futurePendingPayments
+    .filter(({ payment }) => replacedPendingIds.has(payment.id))
+    .reduce((sum, { payment }) => sum + moneyCents(payment.principal), 0)
+  const payoffBalanceCents = remainingBalanceCents + replacedPendingPrincipalCents
 
   const scheduledPaymentIds = activePayments
     .filter(payment => payment.status === 'scheduled' && payment.transactionId == null)
@@ -321,20 +346,22 @@ export function getDebtPayoffEstimate(debt, transactions = []) {
     throw new Error('A scheduled payment already has a transaction. Review it before paying off this debt.')
   }
 
-  const pendingPaymentIds = pendingPayments.map(payment => payment.id)
+  const pendingPaymentIds = retainedPendingPayments.map(payment => payment.id)
   return {
     balanceCents,
     pendingPrincipalCents,
     alreadyAppliedPendingPrincipalCents,
-    remainingBalanceCents,
+    remainingBalanceCents: payoffBalanceCents,
     pendingPaymentIds,
     appliedPendingPaymentIds,
     scheduledPaymentIds,
+    futurePendingPayments,
     signature: JSON.stringify({
       balanceCents,
       pendingPayments: pendingPayments.map(payment => [
         payment.id,
         payment.transactionId,
+        pendingByTransaction.get(payment.transactionId).transaction.date,
         moneyCents(payment.principal),
         payment.status,
         payment.balanceAdjustmentApplied == null
@@ -1908,6 +1935,35 @@ function restoreDebtPayoffState(debt, payment, transactions, bills) {
     throw new Error('The saved payoff restoration data is unavailable.')
   }
 
+  const replacedPayments = details.replacedPendingPaymentSnapshots ?? []
+  if (!Array.isArray(replacedPayments)) {
+    throw new Error('The saved future payment restoration data is unavailable.')
+  }
+  const restoredPaymentIds = new Set()
+  const restoredTransactionIds = new Set()
+  for (const snapshot of replacedPayments) {
+    const originalPayment = snapshot?.payment
+    const originalTransaction = snapshot?.transaction
+    if (!originalPayment
+      || !originalTransaction
+      || originalPayment.status !== 'pending'
+      || originalPayment.transactionId !== originalTransaction.id
+      || originalTransaction.linkedDebtId !== debt.id
+      || originalTransaction.linkedDebtPaymentId !== originalPayment.id
+      || originalTransaction.cleared !== false
+      || originalTransaction.amount >= 0
+      || !Number.isFinite(originalPayment.total)
+      || moneyCents(Math.abs(originalTransaction.amount)) !== moneyCents(originalPayment.total)
+      || restoredPaymentIds.has(originalPayment.id)
+      || restoredTransactionIds.has(originalTransaction.id)
+      || debt.paymentHistory.some(item => item.id === originalPayment.id)
+      || transactions.some(item => item.id === originalTransaction.id)) {
+      throw new Error('A replaced future payment cannot be safely restored.')
+    }
+    restoredPaymentIds.add(originalPayment.id)
+    restoredTransactionIds.add(originalTransaction.id)
+  }
+
   const alreadyAppliedPaymentIds = new Set(details.appliedPendingPaymentIds ?? [])
   let restoredBalanceCents = details.balanceBeforeCents
   for (const paymentId of details.pendingPaymentIds ?? []) {
@@ -1931,6 +1987,10 @@ function restoreDebtPayoffState(debt, payment, transactions, bills) {
     if (pending.status === 'completed' && !alreadyAppliedPaymentIds.has(paymentId)) {
       restoredBalanceCents -= moneyCents(pending.principal)
     }
+  }
+  for (const snapshot of replacedPayments) {
+    debt.paymentHistory.push(copyJson(snapshot.payment))
+    transactions.push(copyJson(snapshot.transaction))
   }
   if (restoredBalanceCents < 0) {
     throw new Error('Restoring this payoff would create a negative debt balance.')
@@ -1992,13 +2052,27 @@ export function recordDebtPayoff(debtId, details, storage = localStorage) {
   if (details.expectedSignature && details.expectedSignature !== estimate.signature) {
     throw new Error('The debt or its Pending payments changed while the payoff form was open. Reopen it before confirming.')
   }
+  const futurePaymentDecisions = details.futurePaymentDecisions ?? {}
+  if (!futurePaymentDecisions || typeof futurePaymentDecisions !== 'object'
+    || Array.isArray(futurePaymentDecisions)
+    || Object.keys(futurePaymentDecisions).length !== estimate.futurePendingPayments.length
+    || estimate.futurePendingPayments.some(({ payment }) =>
+      !['scheduled-not-sent', 'sent'].includes(futurePaymentDecisions[payment.id]))) {
+    throw new Error('Confirm whether each future Pending payment was sent before paying off this debt.')
+  }
+  const replacedPendingPaymentIds = estimate.futurePendingPayments
+    .filter(({ payment }) => futurePaymentDecisions[payment.id] === 'scheduled-not-sent')
+    .map(({ payment }) => payment.id)
+  const payoffEstimate = getDebtPayoffEstimate(debt, accountData.transactions, {
+    replacedPendingPaymentIds
+  })
   if (debt.currentBalance <= 0) throw new Error('This debt no longer has an outstanding balance.')
 
   const totalCents = moneyCents(Number(details.amount))
   if (!Number.isSafeInteger(totalCents) || totalCents <= 0) {
     throw new Error('Enter a payoff amount greater than zero.')
   }
-  if (totalCents !== estimate.remainingBalanceCents && details.confirmedDifference !== true) {
+  if (totalCents !== payoffEstimate.remainingBalanceCents && details.confirmedDifference !== true) {
     throw new Error('Confirm the lender payoff difference before recording it.')
   }
   const amount = amountFromCents(totalCents)
@@ -2035,8 +2109,14 @@ export function recordDebtPayoff(debtId, details, storage = localStorage) {
     paymentId = `${debt.id}:${++paymentSequence}`
   }
 
-  const breakdown = getPayoffBreakdown(totalCents, estimate.remainingBalanceCents)
+  const breakdown = getPayoffBreakdown(totalCents, payoffEstimate.remainingBalanceCents)
   const payoffId = `payoff:${debt.id}:${paymentId}`
+  const replacedPendingPaymentSnapshots = estimate.futurePendingPayments
+    .filter(({ payment: pending }) => replacedPendingPaymentIds.includes(pending.id))
+    .map(({ payment: pending, transaction: originalTransaction }) => ({
+      payment: copyJson(pending),
+      transaction: copyJson(originalTransaction)
+    }))
   const payment = {
     id: paymentId,
     sequence: paymentSequence,
@@ -2049,17 +2129,18 @@ export function recordDebtPayoff(debtId, details, storage = localStorage) {
     payoffAccountId: details.accountId,
     payoff: true,
     payoffDetails: {
-      balanceBeforeCents: estimate.balanceCents,
-      remainingBalanceCents: estimate.remainingBalanceCents,
-      pendingPaymentIds: estimate.pendingPaymentIds,
-      appliedPendingPaymentIds: estimate.appliedPendingPaymentIds,
-      scheduledPaymentIds: estimate.scheduledPaymentIds,
+      balanceBeforeCents: payoffEstimate.balanceCents,
+      remainingBalanceCents: payoffEstimate.remainingBalanceCents,
+      pendingPaymentIds: payoffEstimate.pendingPaymentIds,
+      appliedPendingPaymentIds: payoffEstimate.appliedPendingPaymentIds,
+      scheduledPaymentIds: payoffEstimate.scheduledPaymentIds,
+      replacedPendingPaymentSnapshots,
       paymentSchedulePresent: Object.hasOwn(debt, 'paymentSchedule'),
       paymentSchedule: copyJson(debt.paymentSchedule),
       billId: linkedBill?.id ?? null,
       billScheduleState: linkedBill ? captureBillScheduleState(linkedBill) : null,
       billCancelledByPayoff: Boolean(linkedBill && !linkedBill.scheduleDisposition),
-      differenceCents: totalCents - estimate.remainingBalanceCents
+      differenceCents: totalCents - payoffEstimate.remainingBalanceCents
     },
     status: 'pending'
   }
@@ -2079,8 +2160,17 @@ export function recordDebtPayoff(debtId, details, storage = localStorage) {
     debtPaymentStatus: 'pending'
   }
 
-  debt.paymentHistory = [...debt.paymentHistory, payment]
+  const replacedPaymentIds = new Set(replacedPendingPaymentIds)
+  debt.paymentHistory = [
+    ...debt.paymentHistory.filter(item => !replacedPaymentIds.has(item.id)),
+    payment
+  ]
   debt.currentBalance = 0
+  accountData.transactions = accountData.transactions.filter(item =>
+    !estimate.futurePendingPayments.some(({ payment: pending, transaction: original }) =>
+      replacedPaymentIds.has(pending.id) && item.id === original.id
+    )
+  )
   accountData.transactions.push(transaction)
   let bills = null
   if (linkedBill && !linkedBill.scheduleDisposition) {

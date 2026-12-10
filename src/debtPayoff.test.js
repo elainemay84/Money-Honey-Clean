@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { calculateAccountBalances } from './accountBalances.js'
 import { saveAccountData, loadSavedAccountData, setOccurrenceTransactionCleared } from './accountStorage.js'
-import { getBillOccurrencesInRange, loadBillData, saveBillData } from './billData.js'
+import { getBillOccurrencesInRange, getTodayDate, loadBillData, saveBillData } from './billData.js'
 import { createPaymentPlan } from './debtSchedule.js'
 import { auditDebtIntegrity } from './debtIntegrityAudit.js'
+import { createBackupSnapshot, parseBackup, restoreBackup } from './backupData.js'
 import {
   deleteTransactionWithDebtAccounting,
   getDebtPayoffEstimate,
@@ -91,6 +92,30 @@ function seed(storage, { pending = false, previousCompleted = false } = {}) {
   ] }, storage)
 }
 
+function addFuturePending(storage, { paymentId = 'future-pending', transactionId = 2, amount = 20 } = {}) {
+  const date = new Date(`${getTodayDate()}T00:00:00.000Z`)
+  date.setUTCDate(date.getUTCDate() + 10)
+  const futureDate = date.toISOString().slice(0, 10)
+  const occurrenceId = `bill:11:${futureDate}`
+  const transaction = {
+    id: transactionId, sequence: transactionId, accountId: 1, name: 'Scheduled future payment',
+    amount: -amount, date: futureDate, cleared: false,
+    linkedDebtId: 7, linkedDebtPaymentId: paymentId,
+    linkedBillOccurrenceId: occurrenceId, linkedOccurrenceType: 'bill', linkedOccurrenceId: occurrenceId,
+    transactionType: 'debt-payment', debtPaymentStatus: 'pending'
+  }
+  const accountData = loadSavedAccountData(storage)
+  saveAccountData(accountData.accounts, [...accountData.transactions, transaction], storage)
+  const debts = loadDebts(storage)
+  debts.find(debt => debt.id === 7).paymentHistory.push({
+    id: paymentId, transactionId, date: futureDate,
+    total: amount, principal: amount, interest: 0, fees: 0, status: 'pending',
+    scheduledDueDate: futureDate, installmentNumber: 1, billOccurrenceId: occurrenceId
+  })
+  saveDebts(debts, storage)
+  return { transaction, payment: debts.find(debt => debt.id === 7).paymentHistory.at(-1) }
+}
+
 function preparePayoffEdit() {
   const storage = createStorage()
   seed(storage)
@@ -111,6 +136,16 @@ function preparePayoffEdit() {
     }
   }
 }
+
+test('a payoff estimate preserves cleared historical payments without subtracting them again', () => {
+  const storage = createStorage()
+  seed(storage, { previousCompleted: true })
+
+  const estimate = getDebtPayoffEstimate(loadDebts(storage)[0], loadSavedAccountData(storage).transactions)
+
+  assert.equal(estimate.remainingBalanceCents, 10000)
+  assert.deepEqual(estimate.futurePendingPayments, [])
+})
 
 test('payoff records one exact Pending transaction and accounts for verified pending principal once', () => {
   const storage = createStorage()
@@ -150,6 +185,94 @@ test('payoff records one exact Pending transaction and accounts for verified pen
   assert.throws(() => recordDebtPayoff(7, {
     amount: 80, date: '2026-12-10', accountId: 2
   }, storage), /already recorded/)
+})
+
+test('future Pending payments require a sent-status decision and only confirmed unpaid payments are replaced', () => {
+  const storage = createStorage()
+  seed(storage)
+  const original = addFuturePending(storage)
+  const beforeBill = structuredClone(loadBillData([], storage).bills.find(item => item.id === 11))
+  const debt = loadDebts(storage)[0]
+  const transactions = loadSavedAccountData(storage).transactions
+  const estimate = getDebtPayoffEstimate(debt, transactions)
+  const unpaidEstimate = getDebtPayoffEstimate(debt, transactions, {
+    replacedPendingPaymentIds: [original.payment.id]
+  })
+  assert.equal(estimate.remainingBalanceCents, 8000)
+  assert.equal(unpaidEstimate.remainingBalanceCents, 10000)
+
+  assert.throws(() => recordDebtPayoff(7, {
+    amount: 100, date: getTodayDate(), accountId: 1,
+    expectedSignature: estimate.signature
+  }, storage), /Confirm whether each future Pending payment was sent/)
+
+  const payoff = recordDebtPayoff(7, {
+    amount: 100, date: getTodayDate(), accountId: 1,
+    expectedSignature: estimate.signature,
+    futurePaymentDecisions: { [original.payment.id]: 'scheduled-not-sent' }
+  }, storage)
+  const savedDebt = loadDebts(storage)[0]
+  const savedTransactions = loadSavedAccountData(storage).transactions
+  const savedBill = loadBillData([], storage).bills.find(item => item.id === 11)
+  assert.equal(savedTransactions.length, 1)
+  assert.equal(savedTransactions[0].id, payoff.transaction.id)
+  assert.equal(savedTransactions[0].amount, -100)
+  assert.deepEqual(savedDebt.paymentHistory.map(item => item.id), [payoff.payment.id])
+  assert.deepEqual(payoff.payment.payoffDetails.replacedPendingPaymentSnapshots, [{
+    payment: original.payment,
+    transaction: original.transaction
+  }])
+  assert.equal(savedBill.scheduleDisposition, 'ended')
+  assert.equal(getBillOccurrencesInRange([savedBill], original.transaction.date, original.transaction.date, savedTransactions).length, 0)
+  assert.equal(loadDebts(storage).find(item => item.id === 8).currentBalance, 40)
+  assert.equal(loadBillData([], storage).bills.find(item => item.id === 12).active, true)
+  assert.equal(isDebtPaidOff(savedDebt, savedTransactions), false)
+
+  const backup = createBackupSnapshot(storage)
+  const refreshedStorage = createStorage()
+  restoreBackup(parseBackup(JSON.stringify(backup), refreshedStorage).backup, refreshedStorage)
+  assert.deepEqual(createBackupSnapshot(refreshedStorage).data, backup.data)
+  assert.deepEqual(loadDebts(refreshedStorage)[0].paymentHistory.at(-1).payoffDetails.replacedPendingPaymentSnapshots, [{
+    payment: original.payment,
+    transaction: original.transaction
+  }])
+  setOccurrenceTransactionCleared(payoff.transaction.id, true, refreshedStorage)
+  assert.equal(isDebtPaidOff(loadDebts(refreshedStorage)[0], loadSavedAccountData(refreshedStorage).transactions), true)
+  reverseDebtPayment(payoff.payment.id, refreshedStorage)
+
+  const restoredDebt = loadDebts(refreshedStorage)[0]
+  const restoredTransactions = loadSavedAccountData(refreshedStorage).transactions
+  const restoredBill = loadBillData([], refreshedStorage).bills.find(item => item.id === 11)
+  assert.equal(restoredDebt.currentBalance, 100)
+  assert.deepEqual(restoredDebt.paymentHistory.find(item => item.id === original.payment.id), original.payment)
+  assert.deepEqual(restoredTransactions, [original.transaction])
+  assert.deepEqual(restoredBill, beforeBill)
+  const accountBalances = calculateAccountBalances(1000, restoredTransactions)
+  assert.equal(accountBalances.clearedBalance, 1000)
+  assert.equal(accountBalances.projectedBalance, 980)
+  assert.equal(accountBalances.unclearedBalance, -20)
+  assert.throws(() => reverseDebtPayment(payoff.payment.id, refreshedStorage), /missing or has an ambiguous reference/)
+  assert.deepEqual(loadSavedAccountData(refreshedStorage).transactions, [original.transaction])
+})
+
+test('future Pending payments confirmed as sent stay active until both payments clear', () => {
+  const storage = createStorage()
+  seed(storage)
+  const original = addFuturePending(storage)
+  const estimate = getDebtPayoffEstimate(loadDebts(storage)[0], loadSavedAccountData(storage).transactions)
+  const payoff = recordDebtPayoff(7, {
+    amount: 80, date: getTodayDate(), accountId: 1,
+    expectedSignature: estimate.signature,
+    futurePaymentDecisions: { [original.payment.id]: 'sent' }
+  }, storage)
+
+  assert.equal(loadSavedAccountData(storage).transactions.length, 2)
+  assert.equal(loadDebts(storage)[0].paymentHistory.length, 2)
+  assert.equal(isDebtPaidOff(loadDebts(storage)[0], loadSavedAccountData(storage).transactions), false)
+  setOccurrenceTransactionCleared(payoff.transaction.id, true, storage)
+  assert.equal(isDebtPaidOff(loadDebts(storage)[0], loadSavedAccountData(storage).transactions), false)
+  setOccurrenceTransactionCleared(original.transaction.id, true, storage)
+  assert.equal(isDebtPaidOff(loadDebts(storage)[0], loadSavedAccountData(storage).transactions), true)
 })
 
 test('a payoff edit verifies the original transaction before updating its exact breakdown', () => {
