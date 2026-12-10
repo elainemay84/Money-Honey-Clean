@@ -1722,6 +1722,7 @@ code {
   --mh-plum-900: #200D19;
   --mh-plum-800: #381424;
   --mh-plum-700: #57213E;
+  --mh-plum-card-base: #28101F;
   --mh-berry-600: #813653;
   --mh-rose-400: #B96D8D;
   --mh-gold-400: #D3AD76;
@@ -1733,16 +1734,28 @@ code {
   --theme-border: var(--theme-card-border) !important;
   --theme-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.05);
   --theme-status-text: var(--mh-ivory-100) !important;
-  --theme-card-surface: linear-gradient(145deg, #57213E 0%, #381424 55%, #28101F 100%);
   --theme-card-gap: 10px;
   --theme-card-padding: 14px;
   isolation: isolate;
   position: relative;
-  background-repeat: no-repeat !important;
+  background: transparent !important;
   color-scheme: dark;
   min-height: 100svh;
   box-sizing: border-box;
   overflow-x: clip;
+}
+
+/* Keep the same viewport-sized texture on short and long pages. */
+.app-shell.theme-moody-plum::before {
+  content: '';
+  position: fixed;
+  z-index: -2;
+  inset: 0;
+  background-color: var(--app-status-background);
+  background-image: var(--theme-pattern);
+  background-size: var(--theme-pattern-size);
+  background-repeat: no-repeat;
+  pointer-events: none;
 }
 
 body:has(.app-shell.theme-moody-plum),
@@ -1990,17 +2003,24 @@ body:has(.app-shell.theme-moody-plum),
   color: var(--mh-ivory-100) !important;
 }
 
+.app-shell.theme-moody-plum.theme-customized .bills-list {
+  /* Long lists otherwise stretch the first gradient stop across the screen. */
+  background-color: var(--mh-plum-card-base) !important;
+  background-size: 100% min(100%, 100svh) !important;
+  background-repeat: no-repeat !important;
+}
+
 .app-shell.theme-moody-plum .bill-list-month {
   box-sizing: border-box;
   min-width: 0;
   margin-bottom: 4px !important;
-  padding: 7px 4px !important;
+  padding: 4px !important;
 }
 
 .app-shell.theme-moody-plum .bill-list-month-heading {
   align-items: baseline !important;
-  margin-bottom: 8px !important;
-  padding: 7px 4px !important;
+  margin-bottom: 4px !important;
+  padding: 4px !important;
   border: 0 !important;
   border-bottom: 1px solid var(--theme-divider, rgba(211, 173, 118, 0.25)) !important;
   border-radius: 0 !important;
