@@ -72,6 +72,27 @@ function codeSequence(...codes) {
   return () => queue.shift()
 }
 
+test('profile action screens expose themed safeguards without changing data', async () => {
+  seedData()
+  const before = storageSnapshot()
+
+  for (const kind of ['reset', 'delete']) {
+    const { container } = await render(DeleteConfirmation, {
+      kind,
+      generateCode: codeSequence(kind === 'reset' ? '4821' : '1357')
+    })
+    assert.ok(container.querySelector('.profile-action-screen'))
+    assert.ok(container.querySelector('form.profile-action-card'))
+    assert.ok(container.querySelector('.profile-action-warning'))
+    assert.ok(container.querySelector('.profile-action-success'))
+    assert.ok(container.querySelector('.profile-action-code'))
+    assert.ok(container.querySelector('.profile-action-input'))
+    assert.equal(container.querySelector('.profile-action-button-danger').disabled, true)
+  }
+
+  assert.equal(storageSnapshot(), before)
+})
+
 async function render(Component, props = {}) {
   const container = browser.document.createElement('div')
   browser.document.body.append(container)

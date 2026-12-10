@@ -186,9 +186,63 @@ test('Moody Plum uses the dark plum palette while Midnight keeps its distinct st
   assert.equal(getThemeStyle('moody-plum').statusBar, '#200D19')
   assert.equal(getThemeStyle('moody-plum').navActive, '#D3AD76')
   assert.match(getThemeStyle('moody-plum').pattern, /damask-texture\.webp/)
+  assert.equal(getThemeStyle('moody-plum').clearedTransactionBackground, '#301522')
+  assert.equal(getThemeStyle('moody-plum').unclearedTransactionBackground, '#57213E')
+  assert.equal(getThemeStyle('moody-plum').transactionIncomeText, '#A7D5AA')
+  assert.equal(getThemeStyle('moody-plum').transactionPendingText, '#F2CF7D')
+  assert.equal(getThemeStyle('moody-plum').secondaryText, '#CBB2C0')
+  assert.equal(getThemeStyle('moody-plum').warningText, '#FF9B92')
+  assert.equal(getThemeStyle('moody-plum').cardPadding, '14px')
+  assert.equal(getThemeStyle('moody-plum').cardGap, '10px')
+  assert.equal(getThemeStyle('moody-plum').dividerColor, 'rgba(211, 173, 118, 0.25)')
+  assert.equal(getThemeStyle('moody-plum').cardBorder, 'rgba(211, 173, 118, 0.65)')
+  assert.equal(getThemeStyle('honey-classic').clearedTransactionBackground, undefined)
+  assert.equal(getThemeStyle('honey-classic').unclearedTransactionBackground, undefined)
   assert.equal(midnight.headingFont, 'poiretOne')
   assert.equal(midnight.colors.background, '#171C24')
   assert.notEqual(moodyPlum.colors.background, midnight.colors.background)
+})
+
+test('Moody Plum transaction income text meets contrast on cleared and uncleared rows', () => {
+  const luminance = hex => hex.slice(1).match(/../g).map(channel => {
+    const value = Number.parseInt(channel, 16) / 255
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+  }).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0)
+  const style = getThemeStyle('moody-plum')
+  for (const background of [style.clearedTransactionBackground, style.unclearedTransactionBackground]) {
+    const values = [luminance(background), luminance(style.transactionIncomeText)]
+    const contrast = (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05)
+    assert.ok(contrast >= 4.5, `${style.transactionIncomeText} on ${background}: ${contrast.toFixed(2)}:1`)
+  }
+})
+
+test('Moody Plum semantic text colors meet contrast on transaction and card surfaces', () => {
+  const luminance = hex => hex.slice(1).match(/../g).map(channel => {
+    const value = Number.parseInt(channel, 16) / 255
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+  }).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0)
+  const ratio = (foreground, background) => {
+    const values = [luminance(foreground), luminance(background)]
+    return (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05)
+  }
+  const style = getThemeStyle('moody-plum')
+  const cardSurfaces = ['#57213E', '#381424', '#28101F']
+
+  for (const background of [
+    style.clearedTransactionBackground,
+    style.unclearedTransactionBackground,
+    ...cardSurfaces
+  ]) {
+    for (const foreground of [
+      style.transactionIncomeText,
+      style.transactionPendingText,
+      style.secondaryText,
+      style.warningText,
+      '#F5E9E5'
+    ]) {
+      assert.ok(ratio(foreground, background) >= 4.5, `${foreground} on ${background}`)
+    }
+  }
 })
 
 test('named presets use their requested heading and body font pairings', () => {

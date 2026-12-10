@@ -1257,7 +1257,7 @@ export default function Bills({ statementExtractor, indexedSession = null } = {}
                 aria-label={`${group.label} ${flow === 'out' ? 'bills' : 'income'}`}
                 style={{ boxSizing: 'border-box', minWidth: 0, padding: '0 8px' }}
               >
-                <div style={{
+                <div className="bill-list-month-heading" style={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',

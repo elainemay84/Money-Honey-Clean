@@ -1307,7 +1307,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
                 }} />
               </div>
             </div>
-            <section style={{ flexShrink: 0 }}>
+            <section className="debt-payment-history" style={{ flexShrink: 0 }}>
               <h3 style={{ margin: '12px 0 5px', color: '#79502A', fontSize: 13 }}>Payment History</h3>
               <div
                 role="list"
@@ -1318,6 +1318,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
                   <div
                     key={payment.key}
                     role="listitem"
+                    className="debt-payment-history-row"
                     style={{
                       padding: '5px 0',
                       borderTop: '1px solid #F1E6D7',
@@ -1335,7 +1336,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
                         <time dateTime={payment.date} style={{ display: 'block', fontWeight: 700 }}>
                           {displayDate(payment.date)}{payment.extraPayment ? ' · Extra Payment' : ''}
                         </time>
-                        <div style={{
+                        <div className="debt-payment-history-status" data-status={payment.status} style={{
                           marginTop: 1,
                           color: payment.status === 'Completed' ? '#478358' : payment.status === 'Pending' ? '#9B612B' : '#9B7955',
                           fontSize: 10
