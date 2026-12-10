@@ -347,6 +347,9 @@ test('Debt Details records one pending payoff from the selected account and hide
       { dueDate: shiftDate(firstDate, 14), amount: 50, installmentNumber: 2 }
     ])
   }])
+  createDebtPayment(7, 'scheduled-payoff-payment', {
+    total: 50, principal: 50, date: firstDate, accountId: 1
+  })
   const container = await render(Debt)
   await click(container.querySelector('[aria-label="Debt row: Payoff loan"]'))
   const details = container.querySelector('[aria-label="Payoff loan debt details"]')
@@ -356,6 +359,11 @@ test('Debt Details records one pending payoff from the selected account and hide
   assert.ok(form)
   assert.equal(form.querySelector('[aria-label="Payoff Amount"]').value, '100.00')
   assert.equal(form.querySelector('[aria-label="Pay From Account"]').value, '1')
+  const confirmButton = button(form, 'Confirm Payoff')
+  assert.equal(confirmButton.disabled, true)
+  await changeValue(form.querySelector('[aria-label="Status of future payment scheduled-payoff-payment"]'), 'scheduled-not-sent')
+  assert.match(form.textContent, /Your full payoff will replace 1 future scheduled payment\./)
+  assert.equal(confirmButton.disabled, false)
   await submit(form)
 
   const savedDebt = loadDebts()[0]

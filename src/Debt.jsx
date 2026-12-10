@@ -480,22 +480,55 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
   function openPayoffForm(debt) {
     try {
       const estimate = getDebtPayoffEstimate(debt, linkedTransactions)
+      const futurePaymentIds = estimate.futurePendingPayments.map(({ payment }) => payment.id)
+      const payoffEstimate = getDebtPayoffEstimate(debt, linkedTransactions, {
+        replacedPendingPaymentIds: futurePaymentIds
+      })
       const activeAccounts = (accountData?.accounts ?? []).filter(account => !account.archived)
       const preferredAccount = activeAccounts.find(account => account.id === debt.accountId)
         ?? activeAccounts[0]
       setPayoffForm({
         debtId: debt.id,
-        amount: (estimate.remainingBalanceCents / 100).toFixed(2),
+        amount: (payoffEstimate.remainingBalanceCents / 100).toFixed(2),
         date: getTodayDate(),
         accountId: preferredAccount ? String(preferredAccount.id) : '',
         expectedSignature: estimate.signature,
-        remainingBalanceCents: estimate.remainingBalanceCents
+        remainingBalanceCents: payoffEstimate.remainingBalanceCents,
+        futurePendingPayments: estimate.futurePendingPayments.map(({ payment, transaction }) => ({
+          id: payment.id,
+          name: transaction.name,
+          amount: payment.total,
+          date: transaction.date
+        })),
+        futurePaymentDecisions: Object.fromEntries(futurePaymentIds.map(id => [id, '']))
       })
       setPayoffError('')
     } catch (error) {
       setPayoffError(error.message)
       setPayoffForm(null)
     }
+  }
+
+  function updatePayoffPendingDecision(paymentId, decision) {
+    if (!payoffForm) return
+    const debt = debts.find(item => item.id === payoffForm.debtId)
+    if (!debt) return
+    const futurePaymentDecisions = {
+      ...payoffForm.futurePaymentDecisions,
+      [paymentId]: decision
+    }
+    const replacedPendingPaymentIds = payoffForm.futurePendingPayments
+      .filter(payment => futurePaymentDecisions[payment.id] !== 'sent')
+      .map(payment => payment.id)
+    const estimate = getDebtPayoffEstimate(debt, linkedTransactions, {
+      replacedPendingPaymentIds
+    })
+    setPayoffForm(current => current ? {
+      ...current,
+      amount: (estimate.remainingBalanceCents / 100).toFixed(2),
+      remainingBalanceCents: estimate.remainingBalanceCents,
+      futurePaymentDecisions
+    } : current)
   }
 
   async function submitPayoff(event) {
@@ -513,6 +546,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
         date: payoffForm.date,
         accountId: Number(payoffForm.accountId),
         expectedSignature: payoffForm.expectedSignature,
+        futurePaymentDecisions: payoffForm.futurePaymentDecisions,
         confirmedDifference: differenceConfirmed
       }, draft))
       const data = loadDebtData(readStorage)
@@ -1318,6 +1352,43 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
             )}
             {payoffForm ? (
               <form onSubmit={submitPayoff} style={{ display: 'grid', gap: 9, marginTop: 12 }}>
+                {payoffForm.futurePendingPayments.length > 0 && (
+                  <fieldset style={{ border: '1px solid #E0D6C9', borderRadius: 8, padding: 10 }}>
+                    <legend style={{ color: '#765F4D', fontSize: 12, fontWeight: 'bold' }}>
+                      Future Pending payments
+                    </legend>
+                    <p style={{ margin: '0 0 8px', color: '#765F4D', fontSize: 12 }}>
+                      Confirm each payment was scheduled and not sent, or was already sent and must remain.
+                    </p>
+                    {payoffForm.futurePendingPayments.map(payment => (
+                      <label key={payment.id} style={{ ...formLabel, marginBottom: 8 }}>
+                        {payment.name} · {money(payment.amount)} · {displayDate(payment.date)}
+                        <select
+                          aria-label={`Status of future payment ${payment.id}`}
+                          value={payoffForm.futurePaymentDecisions[payment.id]}
+                          onChange={event => updatePayoffPendingDecision(payment.id, event.target.value)}
+                          style={inputStyle}
+                          required
+                        >
+                          <option value="" disabled>Confirm payment status</option>
+                          <option value="scheduled-not-sent">Scheduled, not sent — replace</option>
+                          <option value="sent">Already sent — keep</option>
+                        </select>
+                      </label>
+                    ))}
+                    {(() => {
+                      const replacementCount = Object.values(payoffForm.futurePaymentDecisions)
+                        .filter(decision => decision === 'scheduled-not-sent').length
+                      return replacementCount > 0
+                        ? (
+                          <p role="status" style={{ margin: 0, color: '#765F4D', fontSize: 12 }}>
+                            Your full payoff will replace {replacementCount} future scheduled payment{replacementCount === 1 ? '' : 's'}.
+                          </p>
+                        )
+                        : null
+                    })()}
+                  </fieldset>
+                )}
                 <label style={formLabel}>
                   Payoff Amount
                   <input
@@ -1361,6 +1432,8 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button
                     type="submit"
+                    disabled={payoffForm.futurePendingPayments.some(payment =>
+                      !['scheduled-not-sent', 'sent'].includes(payoffForm.futurePaymentDecisions[payment.id]))}
                     style={{ ...control, flex: 1, minHeight: 42, border: 'none', background: '#6E9A72', color: '#FFFFFF', fontWeight: 'bold' }}
                   >Confirm Payoff</button>
                   <button
