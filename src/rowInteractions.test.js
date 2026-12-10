@@ -541,7 +541,7 @@ test('Loveseat scan reviews all six statuses, saves history without transactions
   assertDueBills(billsAfterStatementPaid)
 })
 
-test('debt details separate cleared and uncleared linked payments and diagnose unverified records', async () => {
+test('debt details show linked payment statuses in Payment History without changing records', async () => {
   const schedule = createPaymentPlan([
     { dueDate: '2026-05-01', amount: 25 },
     { dueDate: '2026-06-01', amount: 30 },
@@ -571,24 +571,20 @@ test('debt details separate cleared and uncleared linked payments and diagnose u
   assert.equal(container.querySelector('.debt-paid-off-toggle'), null)
   assert.ok(container.querySelector('[aria-label="Debt row: Clearing status plan"]'))
   await click(container.querySelector('[aria-label="Debt row: Clearing status plan"]'))
-  const rows = [...container.querySelector('[aria-label="Payment History"]').children]
-  assert.equal(rows.length, 1)
-  assert.match(rows[0].textContent, /\$30\.00.*Completed/)
-  const pending = container.querySelector('[aria-label="Pending payments"]')
-  assert.match(pending.textContent, /\$25\.00.*Pending/)
-  assert.equal(pending.children[1].children.length, 1)
-  const diagnostic = container.querySelector('.debt-active-diagnostics')
-  assert.equal(diagnostic.open, false)
-  assert.match(diagnostic.textContent, /1 linked Accounts transaction\(s\) are uncleared/)
-  assert.match(diagnostic.textContent, /Completed payment is not verified cleared/)
-  assert.match(diagnostic.textContent, /Debt payment transaction link needs review/)
-  diagnostic.open = true
-  assert.match(container.textContent, /StatusNeeds Review/)
+  const history = container.querySelector('[aria-label="Payment History"]')
+  assert.deepEqual([...history.querySelectorAll('[role="listitem"]')].map(row => [
+    row.querySelector('time').nextElementSibling.textContent,
+    row.querySelector('strong').textContent
+  ]), [
+    ['Pending', '$25.00'],
+    ['Completed', '$30.00']
+  ])
+  assert.equal(container.querySelector('[aria-label="Pending payments"]'), null)
   assert.deepEqual(loadDebts(), debtsBefore)
   assert.deepEqual(readAccountData(), accountsBefore)
 })
 
-test('zero-balance diagnostics use saved installment identities, review flags and audit findings without changing records', async () => {
+test('zero-balance debt details keep integrity findings read-only', async () => {
   const date = shiftDate(localDate(), 30)
   saveDebts([{
     id: 78, name: 'Unverified plan', type: 'Other', startingBalance: 60, currentBalance: 0,
@@ -611,19 +607,11 @@ test('zero-balance diagnostics use saved installment identities, review flags an
     browser.localStorage.getItem('money-honey-bills')]
   const container = await render(Debt)
   await click(container.querySelector('[aria-label="Debt row: Unverified plan"]'))
-  const diagnostic = container.querySelector('.debt-active-diagnostics')
-  assert.ok(diagnostic)
-  assert.equal(diagnostic.open, false)
-  diagnostic.open = true
-  assert.match(diagnostic.textContent, /3 of 3 required installment/)
-  assert.match(diagnostic.textContent, /marked Pending on the saved schedule/)
-  assert.match(diagnostic.textContent, /scheduled installment.*future or current due dates/)
-  assert.match(diagnostic.textContent, /Payment installment identity needs review/)
-  assert.match(diagnostic.textContent, /balance-review flag/)
-  assert.match(diagnostic.textContent, /Scheduled installment marked paid without cleared transaction/)
-  const future = container.querySelector('[aria-label="Future payments"]')
-  assert.equal(future.querySelectorAll('li').length, 1)
-  assert.equal(future.querySelector('time').dateTime, date)
+  const history = container.querySelector('[aria-label="Payment History"]')
+  const statuses = [...history.querySelectorAll('[role="listitem"]')]
+    .map(row => row.querySelector('time').nextElementSibling.textContent)
+  assert.equal(statuses.filter(status => status === 'Completed').length, 1)
+  assert.equal(statuses.filter(status => status === 'Scheduled').length, 2)
   assert.deepEqual([browser.localStorage.getItem('money-honey-debts'), browser.localStorage.getItem('money-honey-account-data'),
     browser.localStorage.getItem('money-honey-bills')], before)
 })
@@ -3811,8 +3799,8 @@ test('regular transaction can link, edit, and delete an extra debt payment witho
   assert.deepEqual(JSON.parse(backup.data['money-honey-debts']).debts[0].paymentHistory, debt.paymentHistory)
   const debtView = await render(Debt)
   await click(debtView.querySelector('[aria-label="Debt row: Auto loan"]'))
-  const history = debtView.querySelector('[aria-label="Pending payments"]')
-  assert.equal(history.querySelectorAll('p').length, 1)
+  const history = debtView.querySelector('[aria-label="Payment History"]')
+  assert.equal(history.querySelectorAll('[role="listitem"]').length, 1)
   assert.match(history.textContent, new RegExp(`${displayDate(transaction.date)}.*Extra Payment.*\\$100\\.00`))
   assert.match(history.textContent, /Pending/)
   assert.doesNotMatch(history.textContent, /Money Honey|Bills \/ Accounts|Review balance|Paid /)
@@ -3873,7 +3861,7 @@ test('future debt transactions select installments, remain visible, and clear an
   assert.equal(getDebtInstallmentProgress(loadDebts()[0], readAccountData().transactions).completed, 0)
   const debtView = await render(Debt)
   await click(debtView.querySelector('[aria-label="Debt row: Budget plan"]'))
-  assert.match(debtView.querySelector('[aria-label="Pending payments"]').textContent, /Pending/)
+  assert.match(debtView.querySelector('[aria-label="Payment History"]').textContent, /Pending/)
   let row = container.querySelector(`[data-transaction-id="${transaction.id}"]`)
   await click(button(row, 'Mark cleared'))
   assert.equal(readAccountData().transactions.find(item => item.id === transaction.id).cleared, true)
@@ -5065,11 +5053,12 @@ test('zero-balance debt with pending payments stays active without diagnostic cl
 
   await click(card)
   const details = container.querySelector('[aria-label="Afterpay plan debt details"]')
-  assert.doesNotMatch(details.textContent, /Needs Review|Pending Clearance|Why is this debt still active|Confirmed cleared principal/)
-  assert.equal(details.querySelector('.debt-active-diagnostics'), null)
+  assert.doesNotMatch(details.textContent, /Needs Review|Pending Clearance|Confirmed cleared principal/)
   assert.equal(details.querySelectorAll('[role="progressbar"]').length, 1)
-  assert.match(details.querySelector('[aria-label="Pending payments"]').textContent, /Pending/)
-  assert.match(details.querySelector('[aria-label="Payment History"]').textContent, /Completed/)
+  const history = details.querySelector('[aria-label="Payment History"]')
+  const statuses = [...history.querySelectorAll('[role="listitem"]')]
+    .map(row => row.querySelector('time').nextElementSibling.textContent)
+  assert.deepEqual(statuses, ['Completed', 'Completed', 'Pending', 'Pending'])
   assert.equal(details.querySelector('[aria-label="Afterpay plan payoff progress"]').getAttribute('aria-valuenow'), '100')
   assert.equal(browser.localStorage.getItem('money-honey-account-data'), savedAccountData)
   assert.equal(browser.localStorage.getItem('money-honey-debts'), savedDebtData)
