@@ -1355,42 +1355,63 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
               </div>
             )}
             {payoffForm ? (
-              <form onSubmit={submitPayoff} style={{ display: 'grid', gap: 9, marginTop: 12 }}>
+              <form onSubmit={submitPayoff} style={{ display: 'grid', gap: 7, marginTop: 12 }}>
                 {payoffForm.futurePendingPayments.length > 0 && (
-                  <fieldset style={{ border: '1px solid #E0D6C9', borderRadius: 8, padding: 10 }}>
-                    <legend style={{ color: '#765F4D', fontSize: 12, fontWeight: 'bold' }}>
-                      Future Pending payments
+                  <fieldset style={{
+                    border: '1px solid var(--theme-border, #E9D6B7)',
+                    borderRadius: 'var(--theme-radius, 8px)',
+                    padding: 8,
+                    margin: 0,
+                    minWidth: 0,
+                    background: 'var(--theme-card, #FFFDF8)',
+                    color: 'var(--theme-text, #493320)'
+                  }}>
+                    <legend style={{ color: 'var(--theme-text, #493320)', fontSize: 12, fontWeight: 'bold' }}>
+                      Upcoming Payments
                     </legend>
-                    <p style={{ margin: '0 0 8px', color: '#765F4D', fontSize: 12 }}>
-                      Confirm each payment was scheduled and not sent, or was already sent and must remain.
-                    </p>
                     {payoffForm.futurePendingPayments.map(payment => (
-                      <label key={payment.id} style={{ ...formLabel, marginBottom: 8 }}>
-                        {payment.name} · {money(payment.amount)} · {displayDate(payment.date)}
+                      <div key={payment.id} style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'minmax(0, 1fr) auto minmax(86px, 0.8fr)',
+                        alignItems: 'center',
+                        gap: 8,
+                        marginBottom: 6,
+                        fontSize: 12
+                      }}>
+                        <span style={{ minWidth: 0, whiteSpace: 'nowrap' }}>{displayDate(payment.date)}</span>
+                        <strong style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                          {money(payment.amount)}
+                        </strong>
                         <select
-                          aria-label={`Status of future payment ${payment.id}`}
+                          aria-label={`Decision for upcoming payment ${payment.id}`}
                           value={payoffForm.futurePaymentDecisions[payment.id]}
                           onChange={event => updatePayoffPendingDecision(payment.id, event.target.value)}
-                          style={inputStyle}
+                          style={{
+                            ...inputStyle,
+                            minHeight: 40,
+                            padding: '6px 8px',
+                            border: '1px solid var(--theme-border, #E9D6B7)',
+                            borderRadius: 'var(--theme-radius, 10px)',
+                            background: 'var(--theme-card, #FFFDF8)',
+                            color: 'var(--theme-text, #493320)',
+                            font: 'inherit',
+                            fontSize: 12
+                          }}
                           required
                         >
-                          <option value="" disabled>Confirm payment status</option>
-                          <option value="scheduled-not-sent">Scheduled, not sent — replace</option>
-                          <option value="sent">Already sent — keep</option>
+                          <option value="" disabled>Choose</option>
+                          <option value="scheduled-not-sent">Replace</option>
+                          <option value="sent">Keep</option>
                         </select>
-                      </label>
+                      </div>
                     ))}
-                    {(() => {
-                      const replacementCount = Object.values(payoffForm.futurePaymentDecisions)
-                        .filter(decision => decision === 'scheduled-not-sent').length
-                      return replacementCount > 0
-                        ? (
-                          <p role="status" style={{ margin: 0, color: '#765F4D', fontSize: 12 }}>
-                            Your full payoff will replace {replacementCount} future scheduled payment{replacementCount === 1 ? '' : 's'}.
-                          </p>
-                        )
-                        : null
-                    })()}
+                    <p role="status" style={{ margin: '4px 0 0', color: 'var(--theme-text, #493320)', fontSize: 12 }}>
+                      {(() => {
+                        const replacementCount = Object.values(payoffForm.futurePaymentDecisions)
+                          .filter(decision => decision === 'scheduled-not-sent').length
+                        return `Replacing ${replacementCount} upcoming payment${replacementCount === 1 ? '' : 's'}.`
+                      })()}
+                    </p>
                   </fieldset>
                 )}
                 <label style={formLabel}>
