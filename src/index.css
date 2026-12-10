@@ -1691,6 +1691,12 @@ code {
   --mh-rose-400: #B96D8D;
   --mh-gold-400: #D3AD76;
   --mh-ivory-100: #F5E9E5;
+  --theme-text: var(--mh-ivory-100) !important;
+  --theme-secondary-text: #CBB2C0 !important;
+  --theme-muted-text: #CBB2C0 !important;
+  --theme-modal-text: var(--mh-ivory-100) !important;
+  --theme-button-text: var(--mh-ivory-100) !important;
+  --theme-separator-text: var(--mh-gold-400) !important;
   --theme-border: var(--mh-gold-400) !important;
   --theme-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.05);
   --theme-status-text: var(--mh-ivory-100) !important;
@@ -1975,6 +1981,12 @@ body:has(.app-shell.theme-moody-plum),
 
 .app-shell.theme-moody-plum main [style*='rgb(184, 117, 34)'] {
   color: var(--mh-gold-400) !important;
+}
+
+.app-shell.theme-moody-plum [style*='color: rgb(32, 13, 25)'],
+.app-shell.theme-moody-plum [style*='color: rgb(56, 20, 36)'],
+.app-shell.theme-moody-plum [style*='color: rgb(87, 33, 62)'] {
+  color: var(--mh-ivory-100) !important;
 }
 
 .app-shell.theme-moody-plum input,
