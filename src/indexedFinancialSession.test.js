@@ -4,14 +4,17 @@ import { IDBFactory, IDBObjectStore } from 'fake-indexeddb'
 import { ACCOUNT_STORAGE_KEY, loadSavedAccountData, saveAccountData, setOccurrenceTransactionCleared } from './accountStorage.js'
 import { createBackupSnapshot, parseBackup, restoreBackup } from './backupData.js'
 import {
+  BILL_STORAGE_KEY,
   getBillOccurrencesInRange,
+  getTodayDate,
   groupBillOccurrencesByUrgency,
+  loadBillData,
   loadPaySchedule,
   saveBillData,
   savePaySchedule
 } from './billData.js'
 import { loadBudgetSettings, loadBudgets, saveBudgetSettings, saveBudgets } from './budgetData.js'
-import { DEBT_STORAGE_KEY, calculateOverallDebtSummary, loadDebts, saveDebts, setDebtPaymentLinkForTransaction } from './debtData.js'
+import { DEBT_STORAGE_KEY, calculateOverallDebtSummary, getDebtPayoffEstimate, isDebtPaidOff, loadDebts, recordDebtPayoff, saveDebts, setDebtPaymentLinkForTransaction } from './debtData.js'
 import { createPaymentPlan, getDebtInstallmentProgress } from './debtSchedule.js'
 import { initializeIndexedFinancialSession } from './indexedFinancialSession.js'
 import { loadPayoffPlan, savePayoffPlan } from './payoffPlannerData.js'
@@ -37,6 +40,63 @@ function fixture() {
     interestRate: 0, accountId: 1, paymentHistory: [], paymentSchedule: schedule }], storage)
   setDebtPaymentLinkForTransaction(1, 1, { installmentNumber: 1 }, storage)
   return storage
+}
+
+function linkedBillPayoffFixture() {
+  const storage = memoryStorage()
+  const today = getTodayDate()
+  const shift = (date, days) => {
+    const result = new Date(`${date}T00:00:00.000Z`)
+    result.setUTCDate(result.getUTCDate() + days)
+    return result.toISOString().slice(0, 10)
+  }
+  const futureDate = shift(today, 10)
+  const historicalDate = shift(today, -20)
+  const occurrenceId = `bill:11:${futureDate}`
+  saveAccountData([
+    { id: 1, name: 'Checking', openingBalance: 1000, archived: false },
+    { id: 2, name: 'Bills', openingBalance: 500, archived: false }
+  ], [
+    { id: 1, sequence: 1, accountId: 1, name: 'Scheduled debt payment', amount: -100,
+      date: futureDate, cleared: false, linkedDebtId: 7, linkedDebtPaymentId: 'future-pending',
+      linkedBillOccurrenceId: occurrenceId, linkedOccurrenceType: 'bill',
+      linkedOccurrenceId: occurrenceId, transactionType: 'debt-payment', debtPaymentStatus: 'pending' },
+    { id: 2, sequence: 2, accountId: 1, name: 'Historical debt payment', amount: -10,
+      date: historicalDate, cleared: true, linkedDebtId: 7, linkedDebtPaymentId: 'historical',
+      transactionType: 'debt-payment', debtPaymentStatus: 'completed' },
+    { id: 3, sequence: 3, accountId: 1, name: 'Unrelated bill', amount: -15,
+      date: historicalDate, cleared: true },
+    { id: 4, sequence: 4, accountId: 1, name: 'Unrelated income', amount: 25,
+      date: historicalDate, cleared: true }
+  ], storage)
+  saveDebts([{
+    id: 7, name: 'Payoff loan', type: 'Other', startingBalance: 510, currentBalance: 500,
+    accountId: 1, billId: 11, interestRate: 0,
+    paymentHistory: [
+      { id: 'historical', transactionId: 2, date: historicalDate, total: 10, principal: 10,
+        interest: 0, fees: 0, status: 'completed',
+        balanceAdjustmentApplied: { amount: 10, balanceBefore: 510, balanceAfter: 500 } },
+      { id: 'future-pending', transactionId: 1, date: futureDate, total: 100, principal: 100,
+        interest: 0, fees: 0, status: 'pending', scheduledDueDate: futureDate,
+        billOccurrenceId: occurrenceId }
+    ]
+  }], storage)
+  saveBillData({ bills: [
+    { id: 11, name: 'Payoff loan bill', debtId: 7, amount: 100, dueDate: futureDate,
+      frequency: 'monthly', accountId: 1, active: true, archived: false,
+      paymentHistory: [
+        { dueDate: historicalDate, transactionId: 2, paid: true },
+        { dueDate: futureDate, transactionId: 1, paid: true }
+      ] },
+    { id: 12, name: 'Unrelated bill', amount: 15, dueDate: futureDate,
+      frequency: 'monthly', accountId: 1,
+      paymentHistory: [{ dueDate: historicalDate, transactionId: 3, paid: true }] }
+  ], incomes: [
+    { id: 13, name: 'Unrelated income', amount: 25, dueDate: futureDate,
+      frequency: 'monthly', accountId: 1,
+      paymentHistory: [{ dueDate: historicalDate, transactionId: 4, status: 'received' }] }
+  ] }, storage)
+  return { storage, futureDate, historicalDate }
 }
 
 test('linked payment commit keeps returned transaction, stored balance, progress and reopened data consistent', async () => {
@@ -200,6 +260,31 @@ test('invalid initialization leaves legacy untouched and allows retry after expl
   session.close()
 })
 
+test('a pre-existing dangling Bill reference is identified and preserved for recovery', async () => {
+  const legacy = fixture()
+  const billData = loadBillData([], legacy)
+  billData.bills.push({
+    id: 9,
+    name: 'Unrelated broken bill',
+    amount: 25,
+    dueDate: '2098-01-01',
+    frequency: 'monthly',
+    paymentHistory: [{ dueDate: '2098-01-01', transactionId: 777 }]
+  })
+  saveBillData(billData, legacy)
+  const before = createBackupSnapshot(legacy).data
+  const options = { name: 'broken-bill-reference', indexedDB: new IDBFactory(), legacyStorage: legacy }
+
+  await assert.rejects(
+    initializeIndexedFinancialSession(options),
+    /missing transaction 777 in Bill "Unrelated broken bill" \(ID 9\)/
+  )
+  assert.deepEqual(createBackupSnapshot(legacy).data, before)
+  const staged = await openStagedFinancialStore(options)
+  assert.equal(await staged.read(), null)
+  staged.close()
+})
+
 test('explicit refresh reads verified committed data and never overwrites legacy conflicts', async () => {
   const legacy = fixture()
   const original = createBackupSnapshot(legacy).data
@@ -223,6 +308,65 @@ test('explicit refresh reads verified committed data and never overwrites legacy
   await assert.rejects(second.transaction(() => {}), /Legacy financial data changed/)
   first.close()
   second.close()
+})
+
+test('linked Bill payoff rollback, retry, refresh, clearing, and backup persistence stay atomic', async () => {
+  const { storage: legacy, futureDate, historicalDate } = linkedBillPayoffFixture()
+  const legacyBefore = createBackupSnapshot(legacy).data
+  const options = { name: 'linked-bill-payoff', indexedDB: new IDBFactory(), legacyStorage: legacy }
+  const session = await initializeIndexedFinancialSession(options)
+  const staleSession = await initializeIndexedFinancialSession(options)
+  const debt = loadDebts(session.storage)[0]
+  const estimate = getDebtPayoffEstimate(debt, loadSavedAccountData(session.storage).transactions)
+  const details = {
+    amount: 500,
+    date: getTodayDate(),
+    accountId: 2,
+    expectedSignature: estimate.signature,
+    futurePaymentDecisions: { 'future-pending': 'scheduled-not-sent' }
+  }
+  const before = createBackupSnapshot(session.storage).data
+
+  await assert.rejects(session.transaction(draft => {
+    recordDebtPayoff(7, details, draft)
+    const billData = JSON.parse(draft.getItem(BILL_STORAGE_KEY))
+    billData.incomes[0].paymentHistory.push({
+      dueDate: futureDate,
+      transactionId: 777
+    })
+    draft.setItem(BILL_STORAGE_KEY, JSON.stringify(billData))
+  }), /missing transaction 777 in Income "Unrelated income" \(ID 13\)/)
+  assert.deepEqual(createBackupSnapshot(session.storage).data, before)
+
+  const payoff = await session.transaction(draft => recordDebtPayoff(7, details, draft))
+  assert.equal(payoff.transaction.amount, -500)
+  assert.equal(loadSavedAccountData(session.storage).transactions.some(item => item.id === 1), false)
+  assert.deepEqual(loadDebts(session.storage)[0].paymentHistory.map(item => item.id), ['historical', payoff.payment.id])
+  assert.deepEqual(loadBillData([], session.storage).bills[0].paymentHistory, [
+    { dueDate: historicalDate, transactionId: 2, paid: true }
+  ])
+  assert.equal(isDebtPaidOff(loadDebts(session.storage)[0], loadSavedAccountData(session.storage).transactions), false)
+  await assert.rejects(session.transaction(draft => recordDebtPayoff(7, details, draft)), /already recorded/)
+  assert.equal(loadSavedAccountData(session.storage).transactions.filter(item => item.linkedDebtPayoffId).length, 1)
+
+  await staleSession.refresh()
+  assert.equal(loadDebts(staleSession.storage)[0].paymentHistory.at(-1).status, 'pending')
+  assert.equal(loadBillData([], staleSession.storage).bills[0].paymentHistory.length, 1)
+  await session.transaction(draft => setOccurrenceTransactionCleared(payoff.transaction.id, true, draft))
+  await staleSession.refresh()
+  assert.equal(isDebtPaidOff(loadDebts(staleSession.storage)[0], loadSavedAccountData(staleSession.storage).transactions), true)
+
+  const persisted = createBackupSnapshot(session.storage).data
+  assert.deepEqual(createBackupSnapshot(legacy).data, legacyBefore)
+  session.close()
+  staleSession.close()
+  const reopened = await initializeIndexedFinancialSession(options)
+  assert.deepEqual(createBackupSnapshot(reopened.storage).data, persisted)
+  const restored = memoryStorage()
+  restoreBackup(parseBackup(JSON.stringify(createBackupSnapshot(reopened.storage)), restored).backup, restored)
+  assert.deepEqual(createBackupSnapshot(restored).data, persisted)
+  assert.equal(loadSavedAccountData(reopened.storage).transactions.filter(item => item.linkedDebtPayoffId).length, 1)
+  reopened.close()
 })
 
 test('all backup records are validated before first migration write without changing their bytes', async () => {

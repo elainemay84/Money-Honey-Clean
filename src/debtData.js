@@ -1925,6 +1925,73 @@ function restorePayoffBillState(bills, payment) {
   bills.splice(bills.indexOf(bill), 1, restored)
 }
 
+function updateReplacedPendingBillReferences(billData, replacements, linkedBill) {
+  const removedEntries = []
+  for (const { payment, transaction } of replacements) {
+    if (transaction.linkedIncomeOccurrenceId != null
+      || transaction.legacyLinkedIncomeOccurrenceId != null
+      || transaction.linkedOccurrenceType === 'income') {
+      throw new Error(`Future payment ${payment.id} is also linked to an Income occurrence. Review its links before paying off this debt.`)
+    }
+
+    const occurrenceIds = [
+      transaction.linkedBillOccurrenceId,
+      transaction.linkedOccurrenceType === 'bill' ? transaction.linkedOccurrenceId : null,
+      payment.billOccurrenceId
+    ].filter(value => value != null)
+    if (new Set(occurrenceIds).size > 1) {
+      throw new Error(`Future payment ${payment.id} has conflicting Bill occurrence links. Review its links before paying off this debt.`)
+    }
+    const occurrenceId = occurrenceIds[0]
+    const occurrenceMatch = typeof occurrenceId === 'string'
+      ? /^bill:(\d+):(\d{4}-\d{2}-\d{2})$/.exec(occurrenceId)
+      : null
+    if (occurrenceId != null && !occurrenceMatch) {
+      throw new Error(`Future payment ${payment.id} has an invalid Bill occurrence link. Review its links before paying off this debt.`)
+    }
+    if (occurrenceMatch
+      && (!linkedBill || Number(occurrenceMatch[1]) !== linkedBill.id)) {
+      throw new Error(`Future payment ${payment.id} is linked to a different Bill schedule. Review its links before paying off this debt.`)
+    }
+
+    const billReferences = billData.bills.flatMap(bill =>
+      (bill.paymentHistory ?? [])
+        .map(entry => entry.transactionId === transaction.id ? { bill, entry } : null)
+        .filter(Boolean)
+    )
+    const incomeReference = billData.incomes.some(income =>
+      income.paymentHistory?.some(entry => entry.transactionId === transaction.id)
+    )
+    if (incomeReference) {
+      throw new Error(`Future payment ${payment.id} is also referenced by an Income payment. Review its links before paying off this debt.`)
+    }
+    if (!billReferences.length) continue
+
+    const expectedBillId = occurrenceMatch ? Number(occurrenceMatch[1]) : linkedBill?.id
+    const expectedDate = occurrenceMatch?.[2] ?? payment.scheduledDueDate ?? transaction.date
+    if (!linkedBill
+      || expectedBillId !== linkedBill.id
+      || billReferences.length !== 1
+      || billReferences[0].bill.id !== expectedBillId
+      || (billReferences[0].entry.dueDate != null
+        && billReferences[0].entry.dueDate !== expectedDate)) {
+      throw new Error(`Future payment ${payment.id} has an ambiguous Bill payment reference. Review its links before paying off this debt.`)
+    }
+    removedEntries.push({
+      billId: billReferences[0].bill.id,
+      entry: copyJson(billReferences[0].entry)
+    })
+  }
+
+  if (!removedEntries.length) return removedEntries
+  const removedTransactionIds = new Set(removedEntries.map(snapshot => snapshot.entry.transactionId))
+  for (const bill of billData.bills) {
+    if (!bill.paymentHistory?.some(entry => removedTransactionIds.has(entry.transactionId))) continue
+    bill.paymentHistory = bill.paymentHistory.filter(entry => !removedTransactionIds.has(entry.transactionId))
+  }
+  return removedEntries
+}
+
 function restoreDebtPayoffState(debt, payment, transactions, bills) {
   const details = payment.payoffDetails
   if (!details
@@ -1938,6 +2005,10 @@ function restoreDebtPayoffState(debt, payment, transactions, bills) {
   const replacedPayments = details.replacedPendingPaymentSnapshots ?? []
   if (!Array.isArray(replacedPayments)) {
     throw new Error('The saved future payment restoration data is unavailable.')
+  }
+  const replacedBillPaymentSnapshots = details.replacedBillPaymentSnapshots ?? []
+  if (!Array.isArray(replacedBillPaymentSnapshots)) {
+    throw new Error('The saved future Bill payment restoration data is unavailable.')
   }
   const restoredPaymentIds = new Set()
   const restoredTransactionIds = new Set()
@@ -1962,6 +2033,20 @@ function restoreDebtPayoffState(debt, payment, transactions, bills) {
     }
     restoredPaymentIds.add(originalPayment.id)
     restoredTransactionIds.add(originalTransaction.id)
+  }
+  const restoredBillReferenceIds = new Set()
+  for (const snapshot of replacedBillPaymentSnapshots) {
+    const key = `${snapshot?.billId}:${snapshot?.entry?.transactionId}`
+    const bill = bills.find(item => item.id === snapshot?.billId)
+    if (!Number.isSafeInteger(snapshot?.billId)
+      || !snapshot.entry || typeof snapshot.entry !== 'object' || Array.isArray(snapshot.entry)
+      || !restoredTransactionIds.has(snapshot.entry.transactionId)
+      || !bill
+      || restoredBillReferenceIds.has(key)
+      || bill.paymentHistory?.some(entry => entry.transactionId === snapshot.entry.transactionId)) {
+      throw new Error('A replaced future Bill payment reference cannot be safely restored.')
+    }
+    restoredBillReferenceIds.add(key)
   }
 
   const alreadyAppliedPaymentIds = new Set(details.appliedPendingPaymentIds ?? [])
@@ -1999,6 +2084,10 @@ function restoreDebtPayoffState(debt, payment, transactions, bills) {
   if (details.paymentSchedulePresent) debt.paymentSchedule = copyJson(details.paymentSchedule)
   else delete debt.paymentSchedule
   restorePayoffBillState(bills, payment)
+  for (const snapshot of replacedBillPaymentSnapshots) {
+    const bill = bills.find(item => item.id === snapshot.billId)
+    bill.paymentHistory = [...(bill.paymentHistory ?? []), copyJson(snapshot.entry)]
+  }
 }
 
 function reverseVerifiedDebtPayoff(debt, payment, transaction, transactions, bills, reason) {
@@ -2117,6 +2206,11 @@ export function recordDebtPayoff(debtId, details, storage = localStorage) {
       payment: copyJson(pending),
       transaction: copyJson(originalTransaction)
     }))
+  const replacedBillPaymentSnapshots = updateReplacedPendingBillReferences(
+    billData,
+    replacedPendingPaymentSnapshots,
+    linkedBill
+  )
   const payment = {
     id: paymentId,
     sequence: paymentSequence,
@@ -2135,6 +2229,7 @@ export function recordDebtPayoff(debtId, details, storage = localStorage) {
       appliedPendingPaymentIds: payoffEstimate.appliedPendingPaymentIds,
       scheduledPaymentIds: payoffEstimate.scheduledPaymentIds,
       replacedPendingPaymentSnapshots,
+      replacedBillPaymentSnapshots,
       paymentSchedulePresent: Object.hasOwn(debt, 'paymentSchedule'),
       paymentSchedule: copyJson(debt.paymentSchedule),
       billId: linkedBill?.id ?? null,
@@ -2179,6 +2274,11 @@ export function recordDebtPayoff(debtId, details, storage = localStorage) {
       bills: billData.bills.map(item => item.id === linkedBill.id
         ? { ...ended, payoffCancelledBy: payment.id }
         : item),
+      incomes: billData.incomes
+    }
+  } else if (replacedBillPaymentSnapshots.length) {
+    bills = {
+      bills: billData.bills,
       incomes: billData.incomes
     }
   }

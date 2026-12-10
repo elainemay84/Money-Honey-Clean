@@ -322,6 +322,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
   const [formValues, setFormValues] = useState(blankDebt)
   const [payoffForm, setPayoffForm] = useState(null)
   const [payoffError, setPayoffError] = useState('')
+  const [payoffSubmitting, setPayoffSubmitting] = useState(false)
   const [postponeScheduledDate, setPostponeScheduledDate] = useState('')
   const [postponeDate, setPostponeDate] = useState('')
   const [postponeFollowing, setPostponeFollowing] = useState(true)
@@ -541,6 +542,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
       if (differenceConfirmed && !window.confirm(
         `This payoff differs from the remaining balance by ${money(Math.abs(totalCents - payoffForm.remainingBalanceCents) / 100)}. The difference will be recorded as a lender ${totalCents > payoffForm.remainingBalanceCents ? 'fee' : 'credit'} in this payoff entry. Continue?`
       )) return
+      setPayoffSubmitting(true)
       await runFinancialOperation(draft => recordDebtPayoff(payoffForm.debtId, {
         amount,
         date: payoffForm.date,
@@ -557,6 +559,8 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
       setPayoffError('')
     } catch (error) {
       setPayoffError(error.message)
+    } finally {
+      setPayoffSubmitting(false)
     }
   }
 
@@ -1432,7 +1436,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button
                     type="submit"
-                    disabled={payoffForm.futurePendingPayments.some(payment =>
+                    disabled={payoffSubmitting || payoffForm.futurePendingPayments.some(payment =>
                       !['scheduled-not-sent', 'sent'].includes(payoffForm.futurePaymentDecisions[payment.id]))}
                     style={{ ...control, flex: 1, minHeight: 42, border: 'none', background: '#6E9A72', color: '#FFFFFF', fontWeight: 'bold' }}
                   >Confirm Payoff</button>
