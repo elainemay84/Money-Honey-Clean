@@ -418,7 +418,11 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
         }
         const updated = moveTransactionToDate(current.transactions, id, date, getNextTransactionSequence(current.transactions))
         saveAccountData(current.accounts, updated, draft)
-        if (saved.linkedDebtPaymentId) reconcileDebtPaymentForTransaction(id, draft)
+        if (saved.linkedDebtPaymentId) {
+          reconcileDebtPaymentForTransaction(id, draft, {
+            originalTransactions: current.transactions
+          })
+        }
       }
       if (indexedSession) await indexedSession.transaction(update)
       else withFinancialTransaction(localStorage, update)
@@ -649,7 +653,13 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
         || currentTransaction.amount !== normalizeTransactionAmount(amount, kind)
         || currentTransaction.date !== newDate
         || (paymentChoice != null && installmentChoice !== '' && installmentChoice !== existingChoice)
-      if (currentTransaction.cleared && currentTransaction.linkedDebtPaymentId && changedDebtDetails
+      let confirmedPayoffDifference = false
+      const payoffAmountChanged = currentTransaction.linkedDebtPayoffId != null
+        && currentTransaction.amount !== normalizeTransactionAmount(amount, kind)
+      if (payoffAmountChanged) {
+        if (!window.confirm('Change the lender payoff amount and update its fee or credit breakdown?')) return
+        confirmedPayoffDifference = true
+      } else if (currentTransaction.cleared && currentTransaction.linkedDebtPaymentId && changedDebtDetails
         && !window.confirm('This cleared debt payment will be corrected in its payment history. Continue?')) {
         return
       }
@@ -684,9 +694,13 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
             setDebtPaymentLinkForTransaction(
               editingTransactionId,
               nextDebtId === '' ? null : Number(nextDebtId),
-              paymentChoice ?? (currentDebtId === nextDebtId
-                ? {}
-                : { extraPayment: !currentTransaction.linkedBillOccurrenceId && !currentTransaction.linkedOccurrenceId }),
+              {
+                ...(paymentChoice ?? (currentDebtId === nextDebtId
+                  ? {}
+                  : { extraPayment: !currentTransaction.linkedBillOccurrenceId && !currentTransaction.linkedOccurrenceId })),
+                confirmedPayoffDifference,
+                originalTransactions: current.transactions
+              },
               draft
             )
           }
