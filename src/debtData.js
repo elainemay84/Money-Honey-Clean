@@ -344,15 +344,24 @@ export function getDebtCompletionStatus(debt, transactions = [], bills = []) {
   return 'Completed'
 }
 
-export function isDebtPaidOff(debt, transactions = [], bills = []) {
+export function isDebtPaidOff(debt, transactions = [], _bills = []) {
   if (!debt || Number(debt.currentBalance) !== 0) return false
   if (transactions.some(transaction =>
     isTransactionLinkedToDebt(transaction, debt) && transaction.cleared !== true
   )) return false
   const activePayments = (debt.paymentHistory ?? []).filter(payment => !payment.reversedAt)
   if (activePayments.some(payment => payment.status === 'pending' || payment.status === 'scheduled')) return false
-  if (getDebtInstallmentProgress(debt, transactions)?.remaining > 0) return false
-  return getDebtCompletionStatus(debt, transactions, bills) === 'Completed'
+  const recordedInstallments = getPaidInstallmentNumbers(debt)
+  if (debt.paymentSchedule?.kind === 'payment-plan') {
+    if (debt.paymentSchedule.installments.some(row =>
+      row.status === 'pending'
+      || row.paid !== true && row.status !== 'paid' && !recordedInstallments.has(row.installmentNumber)
+    )) return false
+  } else if (debt.paymentSchedule?.totalInstallments != null
+    && getDebtScheduledPayments(debt).some(row => !recordedInstallments.has(row.installmentNumber))) {
+    return false
+  }
+  return true
 }
 
 export function getDebtPaidOffDiagnostics(debt, transactions = [], bills = [], today = getTodayDate()) {

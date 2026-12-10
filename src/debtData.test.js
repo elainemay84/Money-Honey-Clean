@@ -307,7 +307,7 @@ test('zero balance with linked pending installments is Pending Clearance unless 
   assert.deepEqual({ debt, transactions }, original)
 })
 
-test('paid-off grouping requires zero balance and every required payment to be cleared', () => {
+test('paid-off grouping depends on zero balance and actual unpaid obligations, not audit findings', () => {
   const schedule = createPaymentPlan([
     { dueDate: '2020-01-01', amount: 50, paid: true },
     { dueDate: '2020-02-01', amount: 50, paid: true }
@@ -361,11 +361,46 @@ test('paid-off grouping requires zero balance and every required payment to be c
   }, transactions), false)
   assert.equal(isDebtPaidOff({
     ...debt,
+    paymentHistory: [],
     paymentSchedule: createPaymentPlan([
       { dueDate: '2020-01-01', amount: 50, paid: true },
       { dueDate: '2020-02-01', amount: 50, paid: false }
     ])
   }, transactions.slice(0, 1)), false)
+  assert.equal(isDebtPaidOff({
+    ...debt,
+    paymentSchedule: createPaymentPlan([
+      { dueDate: '2020-01-01', amount: 50, paid: true },
+      { dueDate: '2020-02-01', amount: 50, status: 'pending', paid: false }
+    ])
+  }, transactions), false)
+
+  assert.equal(isDebtPaidOff({
+    ...debt,
+    paymentHistory: paymentHistory.map((payment, index) => ({
+      ...payment,
+      transactionId: `missing-${index}`,
+      balanceReviewRequired: true
+    }))
+  }, []), true)
+  assert.equal(isDebtPaidOff({
+    ...debt,
+    paymentHistory: [],
+    paymentSchedule: null,
+    nextPaymentDue: '2020-02-01'
+  }, []), true)
+  assert.equal(isDebtPaidOff({
+    ...debt,
+    paymentHistory: [],
+    paymentSchedule: {
+      kind: 'monthly',
+      startDate: '2020-01-01',
+      frequency: 'monthly',
+      totalInstallments: null,
+      completedInstallments: 0
+    },
+    nextPaymentDue: '2020-02-01'
+  }, []), true)
 })
 
 test('interest-bearing automatic principal stays for review and legacy balances are not applied twice', () => {

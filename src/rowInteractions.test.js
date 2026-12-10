@@ -5002,7 +5002,7 @@ test('Credit-card debt card opens the edit form directly with no payment managem
   assert.ok(container.querySelector('[aria-label="Debt row: Store card debt"]'))
 })
 
-test('zero-balance pending debt shows Pending Clearance and separate stored and cleared progress', async () => {
+test('zero-balance debt with pending payments stays active without diagnostic clutter', async () => {
   seedData()
   const schedule = createPaymentPlan([
     { dueDate: '2026-01-01', amount: 25, paid: true },
@@ -5041,12 +5041,12 @@ test('zero-balance pending debt shows Pending Clearance and separate stored and 
 
   await click(card)
   const details = container.querySelector('[aria-label="Afterpay plan debt details"]')
-  assert.match(details.textContent, /StatusPending Clearance/)
-  assert.match(details.textContent, /2 of 4 cleared/)
-  assert.match(details.textContent, /100% of balance paid off \(stored balance\)/)
-  assert.match(details.textContent, /Confirmed cleared principal\$50\.00 of \$100\.00 \(50%\)/)
+  assert.doesNotMatch(details.textContent, /Needs Review|Pending Clearance|Why is this debt still active|Confirmed cleared principal/)
+  assert.equal(details.querySelector('.debt-active-diagnostics'), null)
+  assert.equal(details.querySelectorAll('[role="progressbar"]').length, 1)
+  assert.match(details.querySelector('[aria-label="Pending payments"]').textContent, /Pending/)
+  assert.match(details.querySelector('[aria-label="Payment History"]').textContent, /Completed/)
   assert.equal(details.querySelector('[aria-label="Afterpay plan payoff progress"]').getAttribute('aria-valuenow'), '100')
-  assert.equal(details.querySelector('[aria-label="Afterpay plan confirmed cleared principal progress"]').getAttribute('aria-valuenow'), '50')
   assert.equal(browser.localStorage.getItem('money-honey-account-data'), savedAccountData)
   assert.equal(browser.localStorage.getItem('money-honey-debts'), savedDebtData)
 })
