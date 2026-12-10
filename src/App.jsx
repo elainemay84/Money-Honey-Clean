@@ -200,7 +200,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
     if (themeColorMeta) themeColorMeta.setAttribute('content', themeStatusColor)
     const statusBarMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
     if (statusBarMeta) {
-      statusBarMeta.setAttribute('content', activeTheme.themeId === 'moody-plum' ? 'black-translucent' : 'default')
+      statusBarMeta.setAttribute('content', isDarkTheme ? 'black-translucent' : 'default')
     }
   }, [activeTheme.themeId, isDarkTheme, themeBackground, themeBackgroundImage, themeBackgroundSize, themeStatusColor])
 
@@ -370,7 +370,6 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
       style={{
       minHeight: '100svh',
       boxSizing: 'border-box',
-      backgroundColor: themeStatusColor,
       color: activeTheme.colors.text,
       fontFamily: 'Arial, sans-serif',
       '--theme-background': themeBackground,
@@ -413,8 +412,8 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
       padding: 'calc(24px + env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) calc(112px + env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left))'
     }}
     >
-      {activePage !== 'Home' && activeTheme.themeId === 'moody-plum' && (
-        <span className="theme-interior-floral" aria-hidden="true" />
+      {activeTheme.themeId === 'moody-plum' && (
+        <span className={`theme-artwork ${activePage === 'Home' ? 'theme-home-floral' : 'theme-interior-floral'}`} aria-hidden="true" />
       )}
       <PendingOperationNotice />
       {indexedSession && syncError && (

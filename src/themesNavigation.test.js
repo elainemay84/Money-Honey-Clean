@@ -22,6 +22,9 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const themeMeta = browser.document.createElement('meta')
 themeMeta.setAttribute('name', 'theme-color')
 browser.document.head.append(themeMeta)
+const statusBarMeta = browser.document.createElement('meta')
+statusBarMeta.setAttribute('name', 'apple-mobile-web-app-status-bar-style')
+browser.document.head.append(statusBarMeta)
 
 const React = await import('react')
 const { act } = React
@@ -87,11 +90,13 @@ test('Themes back button returns to Settings without resetting the selected them
   assert.equal(browser.document.documentElement.style.getPropertyValue('--app-status-background'), '#F33C9A')
   assert.match(container.querySelector('.app-shell').style.getPropertyValue('--theme-page-background-image'), /linear-gradient/)
   assert.equal(browser.document.querySelector('meta[name="theme-color"]').content, '#F33C9A')
+  assert.equal(statusBarMeta.content, 'default')
 
   const midnight = findButton(container, 'Midnight')
   assert.ok(midnight)
   await click(midnight)
   assert.equal(JSON.parse(browser.localStorage.getItem('money-honey-theme-settings')).themeId, 'midnight')
+  assert.equal(statusBarMeta.content, 'black-translucent')
 
   const back = findButton(container, 'Settings')
   assert.ok(back)
