@@ -412,7 +412,7 @@ export default function Themes({
             >
               <span style={{ display: 'flex', gap: 4, marginBottom: 7 }}>
                 {[theme.colors.accent, theme.colors.card, theme.colors.text].map(color => (
-                  <span key={color} aria-hidden="true" style={{ width: 14, height: 14, borderRadius: '50%', background: color, border: '1px solid #FFFFFF66' }} />
+                  <span key={color} className="theme-preview-swatch" aria-hidden="true" style={{ width: 14, height: 14, borderRadius: '50%', background: color, border: '1px solid #FFFFFF66' }} />
                 ))}
               </span>
               <strong style={{ display: 'block', fontSize: 12, fontFamily: FONT_STYLES[theme.headingFont]?.family ?? FONT_STYLES.classicSerif.family }}>
