@@ -184,6 +184,18 @@ body {
   font-size: 34px;
 }
 
+.account-transactions {
+  padding: 10px 12px !important;
+}
+
+.account-transactions .account-transaction-row {
+  padding-right: 70px !important;
+}
+
+.app-shell.theme-pink-sugar .theme-primary-action.account-add-fixed {
+  position: fixed;
+}
+
 .theme-primary-action:focus-visible,
 .debt-future-payments summary:focus-visible {
   outline: 2px solid var(--theme-accent, #B87522);
@@ -249,6 +261,12 @@ body {
   gap: 12px;
   padding: 8px 0;
   font-variant-numeric: tabular-nums;
+}
+
+.debt-active-diagnostics li {
+  display: list-item;
+  margin-left: 18px;
+  list-style: disc;
 }
 
 .debt-future-payments li strong {
