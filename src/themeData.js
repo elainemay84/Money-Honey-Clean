@@ -128,7 +128,7 @@ export const THEME_STYLES = {
   'moody-plum': {
     radius: '14px',
     shadow: '0 10px 24px rgba(0, 0, 0, 0.24)',
-    pattern: 'linear-gradient(rgba(32, 13, 25, 0.28), rgba(32, 13, 25, 0.4)), url("/themes/moody-plum/damask-texture.webp")',
+    pattern: 'linear-gradient(rgba(32, 13, 25, 0.1), rgba(32, 13, 25, 0.22)), url("/themes/moody-plum/damask-texture.webp")',
     patternSize: '100% 100%, cover',
     nav: 'linear-gradient(145deg, #381424 0%, #200D19 100%)',
     navActive: '#D3AD76',
