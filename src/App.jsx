@@ -198,7 +198,11 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
 
     const themeColorMeta = document.querySelector('meta[name="theme-color"]')
     if (themeColorMeta) themeColorMeta.setAttribute('content', themeStatusColor)
-  }, [isDarkTheme, themeBackground, themeBackgroundImage, themeBackgroundSize, themeStatusColor])
+    const statusBarMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
+    if (statusBarMeta) {
+      statusBarMeta.setAttribute('content', activeTheme.themeId === 'moody-plum' ? 'black-translucent' : 'default')
+    }
+  }, [activeTheme.themeId, isDarkTheme, themeBackground, themeBackgroundImage, themeBackgroundSize, themeStatusColor])
 
   useEffect(() => {
     const refreshData = () => {
@@ -370,12 +374,14 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
     <div
       className={`app-shell appearance-${appearanceSize} theme-${activeTheme.themeId} theme-typography theme-customized`}
       style={{
-      minHeight: '100vh',
+      minHeight: '100svh',
+      boxSizing: 'border-box',
       backgroundColor: themeStatusColor,
       color: activeTheme.colors.text,
       fontFamily: 'Arial, sans-serif',
       '--theme-background': themeBackground,
       '--theme-card': activeTheme.colors.card,
+      '--theme-card-surface': themeStyle.cardBackground ?? activeTheme.colors.card,
       '--theme-accent': activeTheme.colors.accent,
       '--theme-text': activeTheme.colors.text,
       '--theme-income-text': themeStyle.transactionIncomeText ?? getIncomeTextColor(activeTheme.colors.card),
@@ -410,7 +416,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
       '--theme-danger-text': themeStyle.warningText ?? '#8F302D',
       '--theme-page-background-image': themeBackgroundImage,
       '--theme-page-background-size': themeBackgroundSize,
-      padding: 'calc(24px + env(safe-area-inset-top)) 24px calc(112px + env(safe-area-inset-bottom))'
+      padding: 'calc(24px + env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) calc(112px + env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left))'
     }}
     >
       {activePage !== 'Home' && activeTheme.themeId === 'moody-plum' && (
@@ -1016,7 +1022,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
                 {item.description}
               </span>
             </span>
-            <span aria-hidden="true" style={{ color: '#B87522', fontSize: 20 }}>›</span>
+            <span className="settings-menu-chevron" aria-hidden="true" style={{ color: '#B87522', fontSize: 20 }}>›</span>
           </button>
         ))}
       </div>
@@ -1142,7 +1148,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
   position: 'fixed',
   left: 24,
   right: 24,
-  bottom: 'env(safe-area-inset-bottom)',
+  bottom: 'calc(env(safe-area-inset-bottom) + 8px)',
   zIndex: 15,
   display: 'flex',
   justifyContent: 'space-around',

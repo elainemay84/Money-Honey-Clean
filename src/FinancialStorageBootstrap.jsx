@@ -11,6 +11,7 @@ import {
   setFinancialStoragePreference
 } from './financialStoragePreference.js'
 import { openStagedFinancialStore } from './stagedFinancialStore.js'
+import { loadThemeSettings } from './themeData.js'
 
 export const PRODUCTION_FINANCIAL_DATABASE = 'money-honey-financial-store-v1'
 
@@ -68,6 +69,7 @@ export default function FinancialStorageBootstrap() {
   const busy = useRef(false)
   const inspection = useRef(null)
   const mounted = useRef(false)
+  const isMoodyPlum = loadThemeSettings().themeId === 'moody-plum'
 
   async function inspectStorage() {
     if (inspection.current) return inspection.current
@@ -223,7 +225,10 @@ export default function FinancialStorageBootstrap() {
     </main>
   }
   return (
-    <main style={{ maxWidth: 520, margin: '40px auto', padding: 20, color: '#493320', background: '#FFF8ED', borderRadius: 16 }}>
+    <main
+      className={`financial-storage-upgrade${isMoodyPlum ? ' theme-moody-plum' : ''}`}
+      style={{ maxWidth: 520, margin: '40px auto', padding: 20, color: '#493320', background: '#FFF8ED', borderRadius: 16 }}
+    >
       <h1>One-time secure storage upgrade</h1>
       <p>Money Honey can move your saved financial data and preferences into transactional browser storage. Your localStorage records will remain as a recovery copy.</p>
       <ol>

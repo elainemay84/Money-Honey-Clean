@@ -210,9 +210,11 @@ test('page titles stay centered in full-width rows independently of navigation a
     assert.equal(style.wordBreak, 'normal')
     if (text !== 'Money, Honey 🍯') assert.doesNotMatch(title.textContent, /🍯/)
     if (separateControls) {
-      assert.equal(browser.getComputedStyle(title.parentElement).display, 'grid')
-      assert.equal(style.gridRow, '2')
-      for (const control of [...title.parentElement.children].filter(element => element !== title)) {
+      const titleItem = title.closest('.page-header-title-group') ?? title
+      const layout = titleItem.parentElement
+      assert.equal(browser.getComputedStyle(layout).display, 'grid')
+      assert.equal(browser.getComputedStyle(titleItem).gridRow, '2')
+      for (const control of [...layout.children].filter(element => element !== titleItem)) {
         assert.equal(browser.getComputedStyle(control).gridRow, '1')
       }
     }
@@ -225,7 +227,8 @@ test('page titles stay centered in full-width rows independently of navigation a
   checkTitle('Manage Accounts', true)
   await click(button('Done'))
   await click(container.querySelector('[data-account-id]'))
-  checkTitle('Everyday Checking', true)
+  checkTitle('Transactions', true)
+  assert.equal(container.querySelector('.page-header-subtitle').textContent, 'Everyday Checking')
   await navigate('Bills')
   checkTitle('Bills')
   await navigate('Budgets')
@@ -353,6 +356,7 @@ test('account register keeps compact secondary dates over zoom-safe native picke
     const picker = date.querySelector('input[type="date"]')
     const amount = row.querySelector('.account-transaction-amount')
     const running = row.querySelector('.account-transaction-running')
+    const values = row.querySelector('.account-transaction-values')
     const style = element => browser.getComputedStyle(element)
     assert.equal(style(name).fontSize, '14px')
     assert.equal(name.tagName, 'STRONG')
@@ -369,10 +373,15 @@ test('account register keeps compact secondary dates over zoom-safe native picke
     assert.equal(style(running).fontSize, '11px')
     assert.equal(style(amount).textAlign, 'right')
     assert.equal(style(running).textAlign, 'right')
+    assert.equal(style(values).textAlign, 'right')
+    assert.equal(style(values).fontVariantNumeric, 'tabular-nums')
+    assert.equal(style(amount).fontVariantNumeric, 'tabular-nums')
+    assert.equal(style(running).fontVariantNumeric, 'tabular-nums')
     assert.equal(style(amount).whiteSpace, 'nowrap')
     assert.equal(style(running).whiteSpace, 'nowrap')
     assert.equal(amount.nextElementSibling, running)
     assert.equal(row.style.padding, '2px 0px')
+    assert.equal(style(row).paddingRight, '0px')
     assert.ok(row.style.borderBottom)
   }
   assert.deepEqual(rows.map(row => row.querySelector('.account-transaction-amount').textContent), ['-$123,456.78', '$1,000,000.00'])
@@ -390,7 +399,9 @@ test('account register keeps compact secondary dates over zoom-safe native picke
   }
   assert.deepEqual([...container.querySelector('[aria-label="Transaction sorting order"]').options].map(option => option.value), ['desc', 'asc'])
   assert.ok(container.querySelector('.account-summary-card'))
-  assert.equal(container.querySelector('.page-header h1').textContent, 'Investments')
+  assert.equal(container.querySelector('.account-detail-page-header .page-header-main-title').textContent, 'Transactions')
+  assert.equal(container.querySelector('.account-detail-page-header .page-header-subtitle').textContent, 'Investments')
+  assert.doesNotMatch(css.textContent, /\.account-transactions \.account-transaction-row\s*\{[^}]*padding-right:\s*70px/)
   assert.equal(browser.localStorage.getItem('money-honey-account-data'), before)
   const sort = container.querySelector('[aria-label="Transaction sorting order"]')
   await act(async () => {

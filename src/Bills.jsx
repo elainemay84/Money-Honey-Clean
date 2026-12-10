@@ -1064,6 +1064,7 @@ export default function Bills({ statementExtractor, indexedSession = null } = {}
               <button
                 key={direction}
                 type="button"
+                className="bills-segmented-option"
                 aria-pressed={flow === direction}
                 onClick={() => {
                   setFlow(direction)
@@ -1084,6 +1085,7 @@ export default function Bills({ statementExtractor, indexedSession = null } = {}
               <button
                 key={mode}
                 type="button"
+                className="bills-segmented-option"
                 aria-pressed={view === mode}
                 onClick={() => setView(mode)}
                 style={{
