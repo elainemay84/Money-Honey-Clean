@@ -215,14 +215,14 @@ async function openPaymentPlan(container, scan = false) {
   await click(button(container, scan ? 'Scan / Upload Payment Plan' : 'Enter Manually'))
 }
 
-test('Future Payments shows only upcoming unpaid installments and refreshes after edits and payments without writing data', async () => {
+test('Payment History shows scheduled and linked payments once in date order without writing data', async () => {
   const today = localDate()
   const dates = [10, 20, 30, 40, 50, 60].map(days => shiftDate(today, days))
   saveDebts([{
     id: 7, name: 'Future plan', type: 'Other', startingBalance: 160, currentBalance: 160,
     minimumPayment: 20, interestRate: 0, paymentHistory: [{
       id: 'already-recorded', total: 20.03, principal: 20.03, date: today,
-      scheduledDueDate: dates[2], installmentNumber: 5
+      scheduledDueDate: dates[2], installmentNumber: 5, status: 'scheduled'
     }],
     paymentSchedule: createPaymentPlan([
       { dueDate: dates[4], amount: 20.05, installmentNumber: 1 },
@@ -242,19 +242,23 @@ test('Future Payments shows only upcoming unpaid installments and refreshes afte
   const before = snapshot()
   await click(container.querySelector('[aria-label="Debt row: Future plan"]'))
   const dialog = container.querySelector('[aria-label="Future plan debt details"]')
-  let future = dialog.querySelector('.debt-future-payments')
-  assert.ok(future)
-  assert.equal(future.open, false)
-  assert.match(future.querySelector('summary').textContent, /Future Payments\s*3 upcoming/)
-  const labels = ['Payoff Progress', 'Future Payments', 'Payment History']
-  assert.deepEqual(labels.map(label => dialog.textContent.indexOf(label)),
-    labels.map(label => dialog.textContent.indexOf(label)).sort((a, b) => a - b))
-  const rows = () => [...future.querySelectorAll('li')].map(row => [
-    row.querySelector('time').dateTime, row.querySelector('strong').textContent
+  const history = dialog.querySelector('[aria-label="Payment History"]')
+  assert.ok(history)
+  assert.equal(dialog.querySelector('.debt-future-payments'), null)
+  assert.equal(dialog.querySelector('[aria-label="Pending payments"]'), null)
+  const rows = () => [...history.querySelectorAll('[role="listitem"]')].map(row => [
+    row.querySelector('time').dateTime,
+    row.querySelector('strong').textContent,
+    row.querySelector('time').nextElementSibling.textContent
   ])
-  assert.deepEqual(rows(), [[today, '$20.00'], [dates[3], '$20.04'], [dates[4], '$20.05']])
-  assert.deepEqual(snapshot(), before)
-  future.open = true
+  assert.deepEqual(rows(), [
+    [today, '$20.00', 'Scheduled'],
+    [dates[1], '$20.02', 'Scheduled'],
+    [dates[2], '$20.03', 'Scheduled'],
+    [dates[3], '$20.04', 'Scheduled'],
+    [dates[4], '$20.05', 'Scheduled']
+  ])
+  assert.equal(rows().length, 5)
   assert.deepEqual(snapshot(), before)
   await act(async () => {
     saveDebts(loadDebts().map(debt => ({
@@ -263,23 +267,33 @@ test('Future Payments shows only upcoming unpaid installments and refreshes afte
         row.installmentNumber === 7 ? { ...row, dueDate: dates[5], amount: 20.07 } : row))
     })))
   })
-  assert.equal(future.open, true)
-  assert.deepEqual(rows(), [[today, '$20.00'], [dates[4], '$20.05'], [dates[5], '$20.07']])
+  assert.deepEqual(rows(), [
+    [today, '$20.00', 'Scheduled'],
+    [dates[1], '$20.02', 'Scheduled'],
+    [dates[2], '$20.03', 'Scheduled'],
+    [dates[4], '$20.05', 'Scheduled'],
+    [dates[5], '$20.07', 'Scheduled']
+  ])
   await act(async () => {
     createDebtPayment(7, 'overdue-payment', { total: 19.99, principal: 19.99, date: today, accountId: 1 })
     createDebtPayment(7, 'today-payment', { total: 20, principal: 20, date: today, accountId: 1 })
   })
-  assert.match(future.querySelector('summary').textContent, /2 upcoming/)
-  assert.deepEqual(rows(), [[dates[4], '$20.05'], [dates[5], '$20.07']])
+  assert.deepEqual(rows(), [
+    [today, '$20.00', 'Pending'],
+    [today, '$19.99', 'Pending'],
+    [dates[1], '$20.02', 'Scheduled'],
+    [dates[2], '$20.03', 'Scheduled'],
+    [dates[4], '$20.05', 'Scheduled'],
+    [dates[5], '$20.07', 'Scheduled']
+  ])
   const after = snapshot()
   await click(button(dialog, 'Close debt details'))
   await click(container.querySelector('[aria-label="Debt row: Future plan"]'))
-  future = container.querySelector('.debt-future-payments')
-  assert.equal(future.open, false)
+  assert.equal(container.querySelector('[aria-label="Payment History"]').querySelectorAll('[role="listitem"]').length, 6)
   assert.deepEqual(snapshot(), after)
 })
 
-test('Future Payments hides ordinary debts, reads saved legacy installment schedules and handles completed plans', async () => {
+test('Payment History keeps ordinary debts compact and lists finite plan installments and completed records', async () => {
   const firstDate = shiftDate(localDate(), 10)
   const base = { type: 'Other', startingBalance: 100.03, currentBalance: 100.03, minimumPayment: 25, interestRate: 0, paymentHistory: [] }
   saveDebts([
@@ -303,17 +317,23 @@ test('Future Payments hides ordinary debts, reads saved legacy installment sched
   const container = await render(Debt)
   for (const name of ['Ordinary loan', 'Recurring loan']) {
     await click(container.querySelector(`[aria-label="Debt row: ${name}"]`))
-    assert.equal(container.querySelector('.debt-future-payments'), null)
+    const details = container.querySelector(`[aria-label="${name} debt details"]`)
+    assert.ok(details.querySelector('[aria-label="Payment History"]'))
+    assert.equal(details.querySelector('.debt-future-payments'), null)
     await click(button(container, 'Close debt details'))
   }
   await click(container.querySelector('[aria-label="Debt row: Saved Pay in 4"]'))
-  const future = container.querySelector('.debt-future-payments')
-  assert.match(future.querySelector('summary').textContent, /4 upcoming/)
-  assert.deepEqual([...future.querySelectorAll('li strong')].map(item => item.textContent), ['$25.00', '$25.00', '$25.00', '$25.03'])
+  const paymentHistory = container.querySelector('[aria-label="Payment History"]')
+  assert.equal(paymentHistory.querySelectorAll('[role="listitem"]').length, 4)
+  assert.deepEqual([...paymentHistory.querySelectorAll('[role="listitem"] strong')].map(item => item.textContent), ['$25.00', '$25.00', '$25.00', '$25.03'])
+  assert.equal([...paymentHistory.querySelectorAll('[role="listitem"]')].filter(row =>
+    row.querySelector('time').nextElementSibling.textContent === 'Scheduled').length, 4)
   await click(button(container, 'Close debt details'))
   await click(button(container, 'Paid Off 1'))
   await click(container.querySelector('[aria-label="Debt row: Completed plan"]'))
-  assert.match(container.querySelector('.debt-future-payments').textContent, /0 upcoming.*No upcoming installments\./s)
+  const completedHistory = container.querySelector('[aria-label="Payment History"]')
+  assert.equal(completedHistory.querySelectorAll('[role="listitem"]').length, 1)
+  assert.match(completedHistory.textContent, /Completed/)
 })
 
 test('real Wayfair image OCR populates all Add Payment Plan amounts, survives rerenders and saves exact cents', { timeout: 30000 }, async () => {
@@ -493,7 +513,9 @@ test('Loveseat scan reviews all six statuses, saves history without transactions
   container = await reload(Debt, container)
   await click(container.querySelector('[aria-label="Debt row: Christopher Knight Loveseat"]'))
   let history = container.querySelector('[aria-label="Payment History"]')
-  assert.match(history.textContent, /No verified cleared payments/)
+  assert.equal(history.querySelectorAll('[role="listitem"]').length, 3)
+  assert.equal([...history.querySelectorAll('[role="listitem"]')].every(row =>
+    row.querySelector('time').nextElementSibling.textContent === 'Scheduled'), true)
   assert.equal(container.querySelector('[aria-label="Pending payments"]'), null)
   assert.match(container.textContent, /0 of 6 cleared/)
   await click(button(container, 'Edit Debt'))
@@ -508,7 +530,9 @@ test('Loveseat scan reviews all six statuses, saves history without transactions
   await submit(container.querySelector('form'))
   await click(container.querySelector('[aria-label="Debt row: Christopher Knight Loveseat"]'))
   history = container.querySelector('[aria-label="Payment History"]')
-  assert.match(history.textContent, /No verified cleared payments/)
+  assert.equal(history.querySelectorAll('[role="listitem"]').length, 3)
+  assert.equal([...history.querySelectorAll('[role="listitem"]')].every(row =>
+    row.querySelector('time').nextElementSibling.textContent === 'Scheduled'), true)
   assert.equal(container.querySelector('[aria-label="Pending payments"]'), null)
   assert.match(container.textContent, /0 of 6 cleared/)
   assert.equal(loadDebts().find(debt => debt.id === saved.id).currentBalance, 197.38)

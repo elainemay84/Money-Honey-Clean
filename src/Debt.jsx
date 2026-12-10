@@ -53,6 +53,162 @@ function displayDate(date) {
     ? parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
     : date
 }
+
+function paymentIdentityKeys(payment) {
+  return [
+    Number.isInteger(payment.installmentNumber) ? `installment:${payment.installmentNumber}` : null,
+    typeof payment.billOccurrenceId === 'string' ? `occurrence:${payment.billOccurrenceId}` : null
+  ].filter(Boolean)
+}
+
+function scheduledIdentityKeys(debt, row) {
+  return [
+    Number.isInteger(row.installmentNumber) ? `installment:${row.installmentNumber}` : null,
+    debt.billId != null && row.scheduledDate
+      ? `occurrence:bill:${debt.billId}:${row.scheduledDate}`
+      : null
+  ].filter(Boolean)
+}
+
+function getDebtPaymentHistoryRows(debt, transactions, today = getTodayDate()) {
+  if (!debt) return []
+  const payments = (debt.paymentHistory ?? []).filter(payment => !payment.reversedAt)
+  const schedule = debt.paymentSchedule
+  const scheduledRows = schedule?.kind === 'payment-plan'
+    ? schedule.installments.flatMap((row, index) => {
+      if (row.paid) return []
+      const scheduledDate = row.scheduledDate || row.dueDate
+      const adjustment = schedule.dateAdjustments?.find(change =>
+        (change.installmentNumber != null && change.installmentNumber === row.installmentNumber)
+        || change.scheduledDate === scheduledDate
+        || (change.installmentNumber == null && change.scheduleIndex === index)
+      )
+      return [{ ...row, scheduledDate, dueDate: adjustment?.dueDate ?? row.dueDate }]
+    })
+    : schedule?.totalInstallments != null
+      ? getDebtScheduledPayments(debt, 600)
+      : []
+  const upcomingRows = scheduledRows.filter(row => row.dueDate >= today)
+  const rows = []
+  const usedPaymentIds = new Set()
+  const usedTransactionIds = new Set()
+  const representedInstallments = new Set()
+  const idKey = value => `${typeof value}:${String(value)}`
+  const addPayment = (row, payment, transaction, identities) => {
+    rows.push(row)
+    if (payment?.id != null) usedPaymentIds.add(idKey(payment.id))
+    if (transaction?.id != null) usedTransactionIds.add(idKey(transaction.id))
+    identities.forEach(identity => representedInstallments.add(identity))
+  }
+
+  for (const payment of payments) {
+    if (payment.id == null) continue
+    const transaction = transactions.find(item =>
+      item.id === payment.transactionId
+      && item.linkedDebtId === debt.id
+      && item.linkedDebtPaymentId === payment.id
+      && item.amount < 0)
+    if (!transaction || usedPaymentIds.has(idKey(payment.id))
+      || transaction.id == null || usedTransactionIds.has(idKey(transaction.id))) continue
+    const amount = Number.isFinite(payment.total) ? payment.total : Math.abs(transaction.amount)
+    if (!Number.isFinite(amount)) continue
+    const relatedPayments = payments.filter(item => item.transactionId === transaction.id)
+    addPayment({
+      key: `payment:${idKey(payment.id)}`,
+      date: payment.date || transaction.date || payment.scheduledDueDate,
+      amount,
+      status: transaction.cleared === true ? 'Completed' : 'Pending',
+      extraPayment: payment.extraPayment,
+      installmentNumber: payment.installmentNumber,
+      sequence: payment.sequence
+    }, payment, transaction, relatedPayments.flatMap(paymentIdentityKeys))
+    relatedPayments.forEach(item => {
+      if (item.id != null) usedPaymentIds.add(idKey(item.id))
+    })
+  }
+
+  for (const transaction of transactions) {
+    if (transaction.linkedDebtId !== debt.id || transaction.amount >= 0
+      || transaction.id == null || usedTransactionIds.has(idKey(transaction.id))) continue
+    const payment = payments.find(item => item.id === transaction.linkedDebtPaymentId)
+    if (payment?.id != null && usedPaymentIds.has(idKey(payment.id))) continue
+    const amount = Math.abs(transaction.amount)
+    if (!Number.isFinite(amount)) continue
+    const occurrenceId = transaction.linkedBillOccurrenceId ?? transaction.linkedOccurrenceId
+    const identities = [
+      ...paymentIdentityKeys(payment ?? {}),
+      ...(debt.billId != null && typeof occurrenceId === 'string'
+        && occurrenceId.startsWith(`bill:${debt.billId}:`)
+        ? [`occurrence:${occurrenceId}`]
+        : [])
+    ]
+    addPayment({
+      key: `transaction:${idKey(transaction.id)}`,
+      date: transaction.date,
+      amount,
+      status: transaction.cleared === true ? 'Completed' : 'Pending',
+      extraPayment: payment?.extraPayment,
+      installmentNumber: payment?.installmentNumber,
+      sequence: payment?.sequence ?? transaction.sequence
+    }, payment, transaction, identities)
+  }
+
+  for (const payment of payments) {
+    if (payment.status !== 'scheduled' || payment.id == null
+      || usedPaymentIds.has(idKey(payment.id))
+      || (payment.transactionId != null && usedTransactionIds.has(idKey(payment.transactionId)))) continue
+    const identities = paymentIdentityKeys(payment)
+    const installment = upcomingRows.find(row =>
+      scheduledIdentityKeys(debt, row).some(identity => identities.includes(identity)))
+    const date = installment?.dueDate || payment.scheduledDueDate || payment.date
+    const amount = Number.isFinite(payment.total) ? payment.total : installment?.amount
+    if (!date || date < today || !Number.isFinite(amount)) continue
+    addPayment({
+      key: `payment:${idKey(payment.id)}`,
+      date,
+      amount,
+      status: 'Scheduled',
+      extraPayment: payment.extraPayment,
+      installmentNumber: payment.installmentNumber,
+      sequence: payment.sequence
+    }, payment, null, [...identities, ...(installment ? scheduledIdentityKeys(debt, installment) : [])])
+  }
+
+  for (const installment of upcomingRows) {
+    const identities = scheduledIdentityKeys(debt, installment)
+    if (identities.some(identity => representedInstallments.has(identity))) continue
+    const payment = payments.find(item =>
+      paymentIdentityKeys(item).some(identity => identities.includes(identity)))
+    if (payment?.id != null && usedPaymentIds.has(idKey(payment.id))) continue
+    const amount = Number.isFinite(payment?.total) ? payment.total : installment.amount
+    if (!Number.isFinite(amount)) continue
+    addPayment({
+      key: payment?.id != null
+        ? `payment:${idKey(payment.id)}`
+        : `schedule:${debt.id}:${identities[0]}`,
+      date: installment.dueDate,
+      amount,
+      status: 'Scheduled',
+      extraPayment: payment?.extraPayment,
+      installmentNumber: installment.installmentNumber,
+      sequence: payment?.sequence
+    }, payment, null, identities)
+  }
+
+  return rows.sort((a, b) => {
+    const aValidDate = /^\d{4}-\d{2}-\d{2}$/.test(a.date ?? '')
+    const bValidDate = /^\d{4}-\d{2}-\d{2}$/.test(b.date ?? '')
+    if (aValidDate !== bValidDate) return aValidDate ? -1 : 1
+    if (aValidDate && a.date !== b.date) return a.date.localeCompare(b.date)
+    const aInstallment = Number.isInteger(a.installmentNumber) ? a.installmentNumber : Number.MAX_SAFE_INTEGER
+    const bInstallment = Number.isInteger(b.installmentNumber) ? b.installmentNumber : Number.MAX_SAFE_INTEGER
+    if (aInstallment !== bInstallment) return aInstallment - bInstallment
+    const aSequence = Number.isFinite(a.sequence) ? a.sequence : Number.MAX_SAFE_INTEGER
+    const bSequence = Number.isFinite(b.sequence) ? b.sequence : Number.MAX_SAFE_INTEGER
+    return aSequence - bSequence || a.key.localeCompare(b.key)
+  })
+}
+
 const inputStyle = {
   boxSizing: 'border-box',
   width: '100%',
@@ -185,27 +341,8 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
     ? isDebtPaidOff(selectedDebt, linkedTransactions, bills)
     : false
   const selectedStoredBalanceProgress = selectedDebt ? getDebtProgress(selectedDebt) : 0
-  const selectedPayments = (selectedDebt?.paymentHistory ?? []).filter(payment => !payment.reversedAt)
-  const linkedPaymentTransaction = payment => linkedTransactions.find(transaction =>
-    transaction.id === payment.transactionId
-    && transaction.linkedDebtId === selectedDebt.id
-    && transaction.linkedDebtPaymentId === payment.id
-    && transaction.amount < 0)
-  const selectedPendingPayments = selectedPayments.filter(payment => {
-    const transaction = linkedPaymentTransaction(payment)
-    return transaction && transaction.cleared !== true
-  })
-  const visiblePaymentHistory = sortPaymentPlanInstallments(selectedPayments.filter(payment =>
-    linkedPaymentTransaction(payment)?.cleared === true)
-    .map(payment => ({ ...payment, dueDate: payment.date || payment.scheduledDueDate })))
-  const selectedHasInstallments = selectedDebt?.paymentSchedule?.kind === 'payment-plan'
-    || selectedDebt?.paymentSchedule?.totalInstallments != null
-  const selectedFutureInstallments = selectedHasInstallments
-    ? sortPaymentPlanInstallments(getDebtScheduledPayments(selectedDebt)
-      .filter(row => row.dueDate >= getTodayDate() && !selectedPayments.some(payment =>
-        (payment.status !== 'scheduled' || linkedPaymentTransaction(payment))
-        && (Number.isInteger(payment.installmentNumber) && payment.installmentNumber === row.installmentNumber
-          || selectedDebt.billId != null && payment.billOccurrenceId === `bill:${selectedDebt.billId}:${row.scheduledDate}`))))
+  const selectedPaymentHistoryRows = selectedDebt
+    ? getDebtPaymentHistoryRows(selectedDebt, linkedTransactions)
     : []
   const scheduleStatusFor = debt => getDebtScheduleStatus(
     debt,
@@ -1072,62 +1209,48 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
                 }} />
               </div>
             </div>
-            {selectedHasInstallments && <details className="debt-future-payments" key={selectedDebt.id}>
-              <summary>
-                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="m9 5 7 7-7 7" />
-                </svg>
-                Future Payments
-                <span>{selectedFutureInstallments.length} upcoming</span>
-              </summary>
-              {selectedFutureInstallments.length ? <ul aria-label="Future payments">
-                {selectedFutureInstallments.map(row => <li key={row.installmentNumber}>
-                  <time dateTime={row.dueDate}>{displayDate(row.dueDate)}</time>
-                  <strong>{money(row.amount)}</strong>
-                </li>)}
-              </ul> : <p>No upcoming installments.</p>}
-            </details>}
-            {selectedPendingPayments.length > 0 && <section aria-label="Pending payments" style={{ flexShrink: 0 }}>
-              <h3 style={{ margin: '12px 0 5px', color: '#79502A', fontSize: 13 }}>Pending Payments</h3>
-              <div style={{ maxHeight: 'min(16dvh, 110px)', overflowY: 'auto', overscrollBehavior: 'contain' }}>
-                {selectedPendingPayments.map(payment => <p key={`pending:${payment.id}`} style={{ margin: '6px 0', fontSize: 12 }}>
-                  {displayDate(payment.date || payment.scheduledDueDate)}{payment.extraPayment ? ' · Extra Payment' : ''} · {money(payment.total)} · Pending
-                </p>)}
-              </div>
-            </section>}
-            <h3 style={{ margin: '12px 0 5px', color: '#79502A', fontSize: 13 }}>Payment History</h3>
-            <div aria-label="Payment History" style={{ minHeight: 0, maxHeight: 'min(30dvh, 220px)', overflowY: 'auto', overscrollBehavior: 'contain' }}>
-              {visiblePaymentHistory.length ? visiblePaymentHistory.map(payment => {
-                const paymentDate = payment.date || payment.scheduledDueDate
-                return (
-                  <div key={payment.id} style={{
-                    padding: '5px 0',
-                    borderTop: '1px solid #F1E6D7',
-                    fontSize: 12
-                  }}>
+            <section style={{ flexShrink: 0 }}>
+              <h3 style={{ margin: '12px 0 5px', color: '#79502A', fontSize: 13 }}>Payment History</h3>
+              <div
+                role="list"
+                aria-label="Payment History"
+                style={{ minHeight: 0, maxHeight: 'min(34dvh, 260px)', overflowY: 'auto', overscrollBehavior: 'contain' }}
+              >
+                {selectedPaymentHistoryRows.length ? selectedPaymentHistoryRows.map(payment => (
+                  <div
+                    key={payment.key}
+                    role="listitem"
+                    style={{
+                      padding: '5px 0',
+                      borderTop: '1px solid #F1E6D7',
+                      fontSize: 12
+                    }}
+                  >
                     <div style={{
                       display: 'flex',
-                      alignItems: 'baseline',
+                      alignItems: 'center',
                       justifyContent: 'space-between',
                       gap: 8,
                       minWidth: 0
                     }}>
-                      <strong style={{ minWidth: 0 }}>
-                        {displayDate(paymentDate)}{payment.extraPayment ? ' · Extra Payment' : ''}
-                      </strong>
-                      <strong style={{ flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{money(payment.total)}</strong>
+                      <div style={{ minWidth: 0 }}>
+                        <time dateTime={payment.date} style={{ display: 'block', fontWeight: 700 }}>
+                          {displayDate(payment.date)}{payment.extraPayment ? ' · Extra Payment' : ''}
+                        </time>
+                        <div style={{
+                          marginTop: 1,
+                          color: payment.status === 'Completed' ? '#478358' : payment.status === 'Pending' ? '#9B612B' : '#9B7955',
+                          fontSize: 10
+                        }}>{payment.status}</div>
+                      </div>
+                      <strong style={{ flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{money(payment.amount)}</strong>
                     </div>
-                    <div style={{
-                      marginTop: 1,
-                      color: '#478358',
-                      fontSize: 10
-                    }}>Completed</div>
                   </div>
-                )
-              }) : (
-                <p style={{ margin: '3px 0 0', color: '#9B7955', fontSize: 12 }}>No verified cleared payments.</p>
-              )}
-            </div>
+                )) : (
+                  <p style={{ margin: '3px 0 0', color: '#9B7955', fontSize: 12 }}>No verified cleared payments.</p>
+                )}
+              </div>
+            </section>
             <button
               type="button"
               onClick={() => openEditDebt(selectedDebt)}
