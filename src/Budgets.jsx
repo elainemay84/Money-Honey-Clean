@@ -333,7 +333,7 @@ export default function Budgets({ transactions, today, indexedSession = null }) 
 
       {mode === 'smart' && (
         <section style={{ ...card, padding: '2px 14px' }}>
-          <button type="button" onClick={() => setShowSuggestions(value => !value)} style={{
+          <button className="budget-disclosure" type="button" onClick={() => setShowSuggestions(value => !value)} style={{
             ...button, display: 'flex', justifyContent: 'space-between', width: '100%',
             padding: '9px 0', border: 'none', background: 'transparent', fontWeight: 'bold', textAlign: 'left'
           }}>
@@ -379,7 +379,7 @@ export default function Budgets({ transactions, today, indexedSession = null }) 
         )}
         {other.length > 0 && (
           <div>
-            <button type="button" onClick={() => setShowOtherCategories(value => !value)} style={{
+            <button className="budget-disclosure" type="button" onClick={() => setShowOtherCategories(value => !value)} style={{
               ...button, display: 'flex', justifyContent: 'space-between', width: '100%',
               margin: '8px 0', padding: '8px 0', border: 'none', background: 'transparent',
               fontWeight: 'bold', textAlign: 'left'

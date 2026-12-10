@@ -194,6 +194,7 @@ test('Moody Plum uses the dark plum palette while Midnight keeps its distinct st
   assert.equal(getThemeStyle('moody-plum').warningText, '#FF9B92')
   assert.equal(getThemeStyle('moody-plum').cardPadding, '14px')
   assert.equal(getThemeStyle('moody-plum').cardGap, '10px')
+  assert.equal(getThemeStyle('moody-plum').cardBackground, 'linear-gradient(145deg, #57213E 0%, #381424 55%, #28101F 100%)')
   assert.equal(getThemeStyle('moody-plum').dividerColor, 'rgba(211, 173, 118, 0.25)')
   assert.equal(getThemeStyle('moody-plum').cardBorder, 'rgba(211, 173, 118, 0.65)')
   assert.equal(getThemeStyle('honey-classic').clearedTransactionBackground, undefined)

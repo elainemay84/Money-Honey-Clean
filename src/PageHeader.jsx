@@ -1,6 +1,6 @@
 import ResponsiveText from './ResponsiveText'
 
-export default function PageHeader({ backLabel, onBack, children, action = null, className = '', showBack = true }) {
+export default function PageHeader({ backLabel, onBack, children, subtitle = null, action = null, className = '', showBack = true }) {
   return (
     <div className={`page-header ${className}`.trim()}>
       {showBack ? (
@@ -8,7 +8,12 @@ export default function PageHeader({ backLabel, onBack, children, action = null,
           ‹ {backLabel}
         </button>
       ) : null}
-      <ResponsiveText>{children}</ResponsiveText>
+      {subtitle ? (
+        <div className="page-header-title-group">
+          <ResponsiveText className="page-header-main-title">{children}</ResponsiveText>
+          <small className="page-header-subtitle">{subtitle}</small>
+        </div>
+      ) : <ResponsiveText>{children}</ResponsiveText>}
       {action ? <div className="page-header-action">{action}</div> : null}
     </div>
   )

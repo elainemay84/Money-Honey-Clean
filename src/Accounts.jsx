@@ -1151,8 +1151,13 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
     <main style={{ maxWidth: 460, margin: 'auto', paddingBottom: 210 }}>
       {indexedSession && inputError && <p role="alert">{inputError}</p>}
       {categoryMemoryError && <p role="alert">{categoryMemoryError}</p>}
-      <PageHeader backLabel="Accounts" onBack={() => setScreen('overview')}>
-        {account?.name ?? 'Accounts'}
+      <PageHeader
+        className="account-detail-page-header"
+        backLabel="Accounts"
+        onBack={() => setScreen('overview')}
+        subtitle={account?.name}
+      >
+        Transactions
       </PageHeader>
 
       <section className="account-summary-card" aria-label="Account balances" style={{ ...card, background: '#F5D6A5', padding: 14 }}>
@@ -1311,12 +1316,7 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
               </span>
             </div>
 
-            <div style={{
-              minWidth: 0,
-              justifySelf: 'stretch',
-              textAlign: 'right',
-              fontVariantNumeric: 'tabular-nums'
-            }}>
+            <div className="account-transaction-values">
               <ResponsiveText as="strong" className={`account-transaction-amount${incomeTransactionIds.has(item.id) ? ' account-transaction-income' : ''}`} style={{
                 display: 'block',
                 color: 'var(--theme-text, #493320)',

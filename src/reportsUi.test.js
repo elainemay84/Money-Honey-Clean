@@ -605,7 +605,8 @@ test('transactions with the same description and amount open the correct transac
   await click(card.querySelector('[data-review-item="202"] button'))
 
   const dialog = container.querySelector('[role="dialog"]')
-  assert.equal(container.querySelector('h1').textContent, 'Savings')
+  assert.equal(container.querySelector('.account-detail-page-header h1').textContent, 'Transactions')
+  assert.equal(container.querySelector('.account-detail-page-header .page-header-subtitle').textContent, 'Savings')
   assert.equal(dialog.querySelector('input[aria-label="Transaction date"]').value, day(currentMonth, 2))
   await click(buttonWithText(dialog, 'Cancel'))
 })

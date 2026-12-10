@@ -140,7 +140,7 @@ body {
 .theme-add-fixed {
   position: fixed;
   right: max(20px, calc((100vw - 460px) / 2));
-  bottom: calc(100px + env(safe-area-inset-bottom));
+  bottom: calc(120px + env(safe-area-inset-bottom));
   z-index: 20;
 }
 
@@ -186,10 +186,6 @@ body {
 
 .account-transactions {
   padding: 10px 12px !important;
-}
-
-.account-transactions .account-transaction-row {
-  padding-right: 70px !important;
 }
 
 .app-shell.theme-pink-sugar .theme-primary-action.account-add-fixed {
@@ -708,6 +704,19 @@ body {
   --responsive-base-size: 14px;
 }
 
+.account-transaction-values {
+  min-width: 0;
+  justify-self: stretch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.account-transaction-values :is(.account-transaction-amount, .account-transaction-running) {
+  text-align: right !important;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .debt-paid-off {
   margin-top: 12px;
   border: 1px solid var(--theme-border, #E9D6B7);
@@ -1035,7 +1044,8 @@ body {
   color: var(--theme-text) !important;
 }
 
-.page-header > h1 {
+.page-header > h1,
+.page-header-title-group > h1 {
   --responsive-base-size: clamp(20px, 7vw, 30px);
   grid-column: 1 / -1;
   grid-row: 2;
@@ -1050,6 +1060,25 @@ body {
   text-align: center;
   white-space: normal;
   overflow-wrap: normal;
+}
+
+.page-header-title-group {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
+  width: 100%;
+  text-align: center;
+}
+
+.page-header-subtitle {
+  display: block;
+  color: var(--theme-secondary-text, var(--theme-text, #493320));
+  font-family: var(--theme-body-font, Arial, sans-serif);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .themes-page-header > h1 {
@@ -1191,7 +1220,8 @@ body {
   }
 }
 
-.theme-customized .page-header > h1 {
+.theme-customized .page-header > h1,
+.theme-customized .page-header-title-group > h1 {
   color: var(--theme-text) !important;
   font-family: var(--theme-heading-font) !important;
 }
@@ -1703,15 +1733,28 @@ code {
   --theme-border: var(--theme-card-border) !important;
   --theme-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.05);
   --theme-status-text: var(--mh-ivory-100) !important;
+  --theme-card-surface: linear-gradient(145deg, #57213E 0%, #381424 55%, #28101F 100%);
+  --theme-card-gap: 10px;
+  --theme-card-padding: 14px;
   isolation: isolate;
   position: relative;
   background-repeat: no-repeat !important;
   color-scheme: dark;
+  min-height: 100svh;
+  box-sizing: border-box;
+  overflow-x: clip;
 }
 
 body:has(.app-shell.theme-moody-plum),
 #root:has(.app-shell.theme-moody-plum) {
+  background-color: var(--app-status-background, #200D19);
+  background-image: var(--app-background-image);
+  background-size: var(--app-background-size);
   background-repeat: no-repeat;
+}
+
+#root:has(.app-shell.theme-moody-plum) {
+  border-inline: 0;
 }
 
 .app-shell.theme-moody-plum .theme-interior-floral {
@@ -1723,6 +1766,8 @@ body:has(.app-shell.theme-moody-plum),
   height: clamp(110px, 28vw, 128px);
   background: url('/themes/moody-plum/floral-corner.webp') center / contain no-repeat;
   opacity: 0.92;
+  -webkit-mask-image: radial-gradient(ellipse 75% 72% at 70% 34%, #000 48%, transparent 100%);
+  mask-image: radial-gradient(ellipse 75% 72% at 70% 34%, #000 48%, transparent 100%);
   pointer-events: none;
 }
 
@@ -1774,7 +1819,7 @@ body:has(.app-shell.theme-moody-plum),
 .app-shell.theme-moody-plum main > button:not(.theme-primary-action) {
   border: 1px solid var(--theme-card-border, rgba(211, 173, 118, 0.65)) !important;
   border-radius: 14px !important;
-  background: linear-gradient(145deg, #57213E 0%, #381424 55%, #28101F 100%) !important;
+  background: var(--theme-card-surface) !important;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
   color: var(--mh-ivory-100) !important;
   box-sizing: border-box;
@@ -1814,7 +1859,7 @@ body:has(.app-shell.theme-moody-plum),
 .app-shell.theme-moody-plum [role='tab'][aria-selected='true'],
 .app-shell.theme-moody-plum .moody-plum-home [role='dialog'] button {
   border: 1px solid var(--theme-card-border, rgba(211, 173, 118, 0.65)) !important;
-  background: linear-gradient(145deg, #813653 0%, #57213E 58%, #381424 100%) !important;
+  background: var(--theme-card-surface) !important;
   box-shadow: inset 0 1px 0 rgba(245, 233, 229, 0.12), 0 4px 12px rgba(0, 0, 0, 0.24) !important;
   color: var(--mh-ivory-100) !important;
 }
@@ -1873,7 +1918,9 @@ body:has(.app-shell.theme-moody-plum),
 }
 
 .app-shell.theme-moody-plum .bills-segmented-control {
-  border: 1px solid var(--mh-gold-400);
+  box-sizing: border-box;
+  border: 1px solid var(--theme-card-border);
+  padding: 3px;
   background: var(--mh-plum-900) !important;
 }
 
@@ -1884,8 +1931,17 @@ body:has(.app-shell.theme-moody-plum),
 .app-shell.theme-moody-plum .manual-theme-editor,
 .app-shell.theme-moody-plum .manual-theme-saved {
   border-color: var(--mh-gold-400) !important;
-  background: var(--mh-plum-800) !important;
+  background: var(--theme-card-surface) !important;
   color: var(--mh-ivory-100) !important;
+}
+
+.app-shell.theme-moody-plum .bills-segmented-control button {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.app-shell.theme-moody-plum .bills-segmented-control button[aria-pressed='true'] {
+  background: linear-gradient(145deg, #813653 0%, #57213E 58%, #381424 100%) !important;
 }
 
 .app-shell.theme-moody-plum .font-picker-option:hover,
@@ -1937,19 +1993,23 @@ body:has(.app-shell.theme-moody-plum),
 .app-shell.theme-moody-plum .bill-list-month {
   box-sizing: border-box;
   min-width: 0;
-  margin-bottom: var(--theme-card-gap, 10px);
-  padding: var(--theme-card-padding, 14px) !important;
+  margin-bottom: 4px !important;
+  padding: 7px 4px !important;
 }
 
 .app-shell.theme-moody-plum .bill-list-month-heading {
   align-items: baseline !important;
   margin-bottom: 8px !important;
-  padding: 7px 0 !important;
+  padding: 7px 4px !important;
   border: 0 !important;
   border-bottom: 1px solid var(--theme-divider, rgba(211, 173, 118, 0.25)) !important;
   border-radius: 0 !important;
   background: transparent !important;
   color: var(--mh-gold-400) !important;
+}
+
+.app-shell.theme-moody-plum .bill-list-month > p {
+  margin: 4px 4px 2px !important;
 }
 
 .app-shell.theme-moody-plum .bill-list-month-heading h2,
@@ -1979,8 +2039,8 @@ body:has(.app-shell.theme-moody-plum),
   color: #D7F5E0 !important;
 }
 
-.app-shell.theme-moody-plum main > section button[aria-pressed]:not(.theme-preview):not(.profile-action-button):not(:disabled),
-.app-shell.theme-moody-plum main button:not(.theme-preview):not(.profile-action-button):not(.theme-status-action):not(.theme-status-action-recorded):not(.theme-danger-action):not(.theme-primary-action):not(:disabled):not([style*='transparent']):not([style*='rgb(155, 70, 62)']) {
+.app-shell.theme-moody-plum main > section button[aria-pressed]:not(.theme-preview):not(.profile-action-button):not(.bills-segmented-option):not(:disabled),
+.app-shell.theme-moody-plum main button:not(.theme-preview):not(.profile-action-button):not(.bills-segmented-option):not(.theme-status-action):not(.theme-status-action-recorded):not(.theme-danger-action):not(.theme-primary-action):not(:disabled):not([style*='transparent']):not([style*='rgb(155, 70, 62)']) {
   border: 1px solid var(--mh-gold-400) !important;
   border-radius: 12px !important;
   background: linear-gradient(145deg, #57213E 0%, #381424 55%, #28101F 100%) !important;
@@ -1988,20 +2048,20 @@ body:has(.app-shell.theme-moody-plum),
   color: var(--mh-ivory-100) !important;
 }
 
-.app-shell.theme-moody-plum main button[aria-pressed='true']:not(.theme-preview):not(.profile-action-button):not(.theme-status-action):not(.theme-status-action-recorded):not(.theme-danger-action):not(.theme-primary-action):not(:disabled):not([style*='transparent']):not([style*='rgb(155, 70, 62)']) {
+.app-shell.theme-moody-plum main button[aria-pressed='true']:not(.theme-preview):not(.profile-action-button):not(.bills-segmented-option):not(.theme-status-action):not(.theme-status-action-recorded):not(.theme-danger-action):not(.theme-primary-action):not(:disabled):not([style*='transparent']):not([style*='rgb(155, 70, 62)']) {
   background: linear-gradient(180deg, #813653 0%, #57213E 55%, #381424 100%) !important;
 }
 
-.app-shell.theme-moody-plum main > div > button > span[aria-hidden='true'],
-.app-shell.theme-moody-plum main > section > div span[aria-hidden='true']:not(.theme-preview-swatch) {
+.app-shell.theme-moody-plum main > div > button > span[aria-hidden='true']:not(.settings-menu-chevron),
+.app-shell.theme-moody-plum main > section > div span[aria-hidden='true']:not(.theme-preview-swatch):not(.settings-menu-chevron) {
   border-color: rgba(211, 173, 118, 0.5) !important;
   background: #57213E !important;
   color: var(--mh-gold-400) !important;
 }
 
-.app-shell.theme-moody-plum main button[style*='rgb(255, 255, 255)']:not(.theme-preview):not(.profile-action-button):not(:disabled),
-.app-shell.theme-moody-plum main button[style*='rgb(245, 214, 165)']:not(.theme-preview):not(.profile-action-button):not(:disabled),
-.app-shell.theme-moody-plum main button[style*='rgb(143, 160, 108)']:not(.theme-preview):not(.profile-action-button):not(:disabled) {
+.app-shell.theme-moody-plum main button[style*='rgb(255, 255, 255)']:not(.theme-preview):not(.profile-action-button):not(.bills-segmented-option):not(:disabled),
+.app-shell.theme-moody-plum main button[style*='rgb(245, 214, 165)']:not(.theme-preview):not(.profile-action-button):not(.bills-segmented-option):not(:disabled),
+.app-shell.theme-moody-plum main button[style*='rgb(143, 160, 108)']:not(.theme-preview):not(.profile-action-button):not(.bills-segmented-option):not(:disabled) {
   border-color: var(--mh-gold-400) !important;
   background: linear-gradient(180deg, #813653 0%, #57213E 55%, #381424 100%) !important;
   color: var(--mh-ivory-100) !important;
@@ -2098,14 +2158,176 @@ body:has(.app-shell.theme-moody-plum),
   font-family: var(--preview-heading-font) !important;
 }
 
+.app-shell.theme-moody-plum .account-detail-page-header .page-header-main-title {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.app-shell.theme-moody-plum .page-header-title-group {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+}
+
+.app-shell.theme-moody-plum .page-header-main-title,
+.app-shell.theme-moody-plum .page-header-subtitle {
+  display: block;
+}
+
+.app-shell.theme-moody-plum .page-header-subtitle {
+  color: var(--theme-secondary-text) !important;
+  font-family: var(--theme-body-font) !important;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25 !important;
+  overflow-wrap: anywhere;
+}
+
+.app-shell.theme-moody-plum .settings-menu-chevron {
+  display: grid;
+  flex: 0 0 20px;
+  place-items: center;
+  align-self: stretch;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--mh-gold-400) !important;
+  font-family: var(--theme-body-font) !important;
+  font-size: 23px !important;
+  line-height: 1 !important;
+}
+
+.app-shell.theme-moody-plum .budget-disclosure {
+  box-sizing: border-box;
+  min-height: 40px;
+  margin-block: 4px !important;
+  padding: 8px 8px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--theme-divider) !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-family: var(--theme-body-font) !important;
+}
+
+.app-shell.theme-moody-plum main .bills-segmented-control button:not(:disabled) {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.app-shell.theme-moody-plum main .bills-segmented-control button[aria-pressed='true'] {
+  background: linear-gradient(145deg, #813653 0%, #57213E 58%, #381424 100%) !important;
+}
+
+.app-shell.theme-moody-plum main :is(
+  .account-transaction-name,
+  .account-transaction-date,
+  .account-transaction-running,
+  .account-transaction-amount,
+  .bill-list-month-heading strong,
+  .debt-payment-history-row,
+  button,
+  input,
+  select,
+  textarea
+):not(.theme-preview) {
+  font-family: var(--theme-body-font) !important;
+}
+
+.app-shell.theme-moody-plum .theme-picker-page,
+.app-shell.theme-moody-plum .manual-theme-editor,
+.app-shell.theme-moody-plum .manual-theme-saved {
+  background: var(--theme-card-surface) !important;
+}
+
+.app-shell.theme-moody-plum [role='dialog'] {
+  background: var(--theme-card-surface) !important;
+}
+
 .app-shell.theme-moody-plum .profile-action-screen .profile-action-card {
   box-sizing: border-box;
   padding: var(--theme-card-padding, 14px) !important;
   border: 1px solid var(--theme-card-border, rgba(211, 173, 118, 0.65)) !important;
   border-radius: 14px !important;
-  background: linear-gradient(145deg, #57213E 0%, #381424 55%, #28101F 100%) !important;
+  background: var(--theme-card-surface) !important;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
   color: var(--mh-ivory-100) !important;
+}
+
+.financial-storage-upgrade.theme-moody-plum {
+  box-sizing: border-box;
+  width: min(100% - 32px, 520px);
+  margin: max(16px, env(safe-area-inset-top)) auto max(24px, env(safe-area-inset-bottom)) !important;
+  padding: 20px !important;
+  border: 1px solid rgba(211, 173, 118, 0.65);
+  border-radius: 14px !important;
+  background: var(--theme-card-surface, linear-gradient(145deg, #57213E 0%, #381424 55%, #28101F 100%)) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color: #F5E9E5 !important;
+  font-family: 'Work Sans', Arial, sans-serif;
+  line-height: 1.5;
+}
+
+body:has(.financial-storage-upgrade.theme-moody-plum),
+#root:has(.financial-storage-upgrade.theme-moody-plum) {
+  background-color: #200D19;
+  background-image:
+    linear-gradient(rgba(32, 13, 25, 0.1), rgba(32, 13, 25, 0.22)),
+    url('/themes/moody-plum/damask-texture.webp');
+  background-size: 100% 100%, cover;
+  background-repeat: no-repeat;
+}
+
+#root:has(.financial-storage-upgrade.theme-moody-plum) {
+  border-inline: 0;
+}
+
+.financial-storage-upgrade.theme-moody-plum h1 {
+  margin: 0 0 12px !important;
+  color: #D3AD76 !important;
+  font-family: 'Cormorant Garamond', Georgia, serif !important;
+  font-size: clamp(26px, 7vw, 32px) !important;
+  line-height: 1.1 !important;
+  overflow-wrap: anywhere;
+}
+
+.financial-storage-upgrade.theme-moody-plum p,
+.financial-storage-upgrade.theme-moody-plum li,
+.financial-storage-upgrade.theme-moody-plum label {
+  color: #F5E9E5 !important;
+  font-family: 'Work Sans', Arial, sans-serif !important;
+  font-size: 14px;
+  line-height: 1.5 !important;
+}
+
+.financial-storage-upgrade.theme-moody-plum ol {
+  display: grid;
+  gap: 8px;
+  padding-left: 22px;
+}
+
+.financial-storage-upgrade.theme-moody-plum button {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid rgba(211, 173, 118, 0.65);
+  border-radius: 10px;
+  background: var(--theme-card-surface, linear-gradient(145deg, #57213E 0%, #381424 55%, #28101F 100%));
+  color: #F5E9E5;
+  font: 600 14px/1.3 'Work Sans', Arial, sans-serif;
+}
+
+.financial-storage-upgrade.theme-moody-plum button:disabled {
+  border-color: #806A76;
+  background: #3A3036;
+  color: #CBB2C0;
+  opacity: 1;
 }
 
 .app-shell.theme-moody-plum .profile-action-screen .profile-action-secondary {
