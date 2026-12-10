@@ -62,7 +62,7 @@ function readBillSchedules(storage, indexedSession) {
     : loadBillData(createDemoBills(), storage)
 }
 
-function MainApp({ indexedSession = null }) {
+function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
   const readStorage = indexedSession?.storage ?? localStorage
   const [today, setToday] = useState(getTodayDate)
   const [bills, setBills] = useState(() => readBillSchedules(readStorage, indexedSession).bills)
@@ -1010,6 +1010,22 @@ function MainApp({ indexedSession = null }) {
           </button>
         ))}
       </div>
+      {!indexedSession && onStartStorageUpgrade && (
+        <section style={{
+          marginTop: 12,
+          padding: 14,
+          border: '1px solid #E9D6B7',
+          borderRadius: 14,
+          background: '#FFF8ED',
+          color: '#493320'
+        }}>
+          <strong>Secure storage</strong>
+          <p style={{ margin: '5px 0 10px', color: '#79502A', fontSize: 12 }}>
+            You can upgrade your existing local data whenever you are ready.
+          </p>
+          <button type="button" onClick={onStartStorageUpgrade}>Upgrade to secure storage</button>
+        </section>
+      )}
     </main>
   )
 ) : activePage === 'Budgets' ? (
@@ -1183,7 +1199,7 @@ function inspectFinancialStorage(storage = localStorage) {
   return null
 }
 
-export default function App({ indexedSession = null } = {}) {
+export default function App({ indexedSession = null, onStartStorageUpgrade = null } = {}) {
   const readStorage = indexedSession?.storage ?? localStorage
   const [report, setReport] = useState(() => inspectFinancialStorage(readStorage))
   useEffect(() => {
@@ -1203,5 +1219,5 @@ export default function App({ indexedSession = null } = {}) {
   }, [readStorage])
   return report
     ? <DebtStorageReview report={report} storage={readStorage} onRetry={() => setReport(inspectFinancialStorage(readStorage))} />
-    : <MainApp indexedSession={indexedSession} />
+    : <MainApp indexedSession={indexedSession} onStartStorageUpgrade={onStartStorageUpgrade} />
 }
