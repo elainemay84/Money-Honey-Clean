@@ -5,6 +5,11 @@ import {
   initializeIndexedFinancialSession,
   readIndexedFinancialRecovery
 } from './indexedFinancialSession.js'
+import {
+  chooseLocalFinancialStorage,
+  getFinancialStoragePreference,
+  setFinancialStoragePreference
+} from './financialStoragePreference.js'
 import { openStagedFinancialStore } from './stagedFinancialStore.js'
 
 export const PRODUCTION_FINANCIAL_DATABASE = 'money-honey-financial-store-v1'
@@ -70,20 +75,43 @@ export default function FinancialStorageBootstrap() {
     setFailure(null)
     const pending = (async () => {
       let store
+      let canContinueWithLocal = false
       try {
         store = await openStagedFinancialStore(options())
         const state = await store.read()
         if (!state) {
           setHasStagedData(false)
           setCanContinueLocal(true)
+          if (getFinancialStoragePreference() === 'local') {
+            store.close()
+            store = null
+            setMode('legacy')
+            return null
+          }
+          if (getFinancialStoragePreference() === 'indexed') {
+            throw new Error('Secure storage was previously upgraded, but its saved financial data is missing. Your existing local data was not changed.')
+          }
           setMode('upgrade')
+          return null
+        }
+        if (state.migrationStatus === 'pending'
+          && getFinancialStoragePreference() === 'local') {
+          store.close()
+          store = null
+          setMode('legacy')
           return null
         }
         setHasStagedData(true)
         await store.verifyLegacy()
+        canContinueWithLocal = state.migrationStatus === 'pending'
         store.close()
         store = null
         const activeSession = await initializeIndexedFinancialSession(options())
+        try {
+          setFinancialStoragePreference('indexed')
+        } catch (error) {
+          console.warn('Secure storage status could not be mirrored to local storage; the verified IndexedDB migration record remains authoritative.', error)
+        }
         setSession(activeSession)
         setMode('app')
         return activeSession
@@ -93,7 +121,7 @@ export default function FinancialStorageBootstrap() {
         if (store) {
           try { setHasStagedData(Boolean(await store.read())) } catch { setHasStagedData(false) }
         }
-        setCanContinueLocal(false)
+        setCanContinueLocal(canContinueWithLocal)
         return null
       } finally {
         store?.close()
@@ -117,6 +145,18 @@ export default function FinancialStorageBootstrap() {
 
   useEffect(() => () => session?.close(), [session])
 
+  function continueWithLocalStorage() {
+    try {
+      chooseLocalFinancialStorage()
+      setFailure(null)
+      setMode('legacy')
+    } catch (error) {
+      setFailure(error)
+      setCanContinueLocal(true)
+      setMode('recovery')
+    }
+  }
+
   async function startMigration() {
     if (busy.current || !backupDownloaded || !backupConfirmed || !otherTabsClosed) return
     busy.current = true
@@ -124,6 +164,11 @@ export default function FinancialStorageBootstrap() {
     setFailure(null)
     try {
       const activeSession = await initializeIndexedFinancialSession(options())
+      try {
+        setFinancialStoragePreference('indexed')
+      } catch (error) {
+        console.warn('Secure storage status could not be mirrored to local storage; the verified IndexedDB migration record remains authoritative.', error)
+      }
       setSession(activeSession)
       setHasStagedData(true)
       setCanContinueLocal(false)
@@ -132,15 +177,25 @@ export default function FinancialStorageBootstrap() {
       setFailure(error)
       setMode('recovery')
       let exists = false
+      let canContinueLocal = false
+      let store
       try {
-        const store = await openStagedFinancialStore(options())
-        exists = Boolean(await store.read())
-        store.close()
+        store = await openStagedFinancialStore(options())
+        const state = await store.read()
+        exists = Boolean(state)
+        if (!state) {
+          canContinueLocal = true
+        } else if (state.migrationStatus === 'pending') {
+          await store.verifyLegacy()
+          canContinueLocal = true
+        }
       } catch {
         exists = true
+      } finally {
+        store?.close()
       }
       setHasStagedData(exists)
-      setCanContinueLocal(!exists && !error.message.includes('Legacy financial data changed'))
+      setCanContinueLocal(canContinueLocal)
     } finally {
       busy.current = false
     }
@@ -152,11 +207,16 @@ export default function FinancialStorageBootstrap() {
       error={failure}
       hasStagedData={hasStagedData}
       canContinueLocal={canContinueLocal}
-      onContinueLocal={() => setMode('legacy')}
+      onContinueLocal={continueWithLocalStorage}
       onRetry={inspectStorage}
     />
   }
-  if (mode === 'legacy') return <App />
+  if (mode === 'legacy') return <App onStartStorageUpgrade={() => {
+    setBackupDownloaded(false)
+    setBackupConfirmed(false)
+    setOtherTabsClosed(false)
+    setMode('upgrade')
+  }} />
   if (mode === 'checking' || mode === 'migrating') {
     return <main aria-live="polite" style={{ maxWidth: 460, margin: '40px auto', padding: 20 }}>
       {mode === 'migrating' ? 'Verifying and upgrading your financial data…' : 'Checking saved financial data…'}
@@ -192,7 +252,7 @@ export default function FinancialStorageBootstrap() {
         <button type="button" disabled={!backupDownloaded || !backupConfirmed || !otherTabsClosed} onClick={startMigration}>
           Start one-time upgrade
         </button>
-        <button type="button" onClick={() => setMode('legacy')}>Continue with existing local storage</button>
+        <button type="button" onClick={continueWithLocalStorage}>Continue with existing local storage</button>
       </div>
     </main>
   )

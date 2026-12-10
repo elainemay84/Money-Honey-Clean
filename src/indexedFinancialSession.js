@@ -75,7 +75,12 @@ export async function initializeIndexedFinancialSession(options) {
   const store = await openStagedFinancialStore(options)
   let state
   try {
-    state = await store.migrate(validate)
+    state = await store.read()
+    if (state?.migrationStatus === 'complete') {
+      state = await store.verifyLegacy()
+    } else {
+      state = await store.migrate(validate)
+    }
     validate(storageFor(state.data))
   } catch (error) {
     store.close()

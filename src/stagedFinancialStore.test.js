@@ -58,6 +58,7 @@ test('migration copies every backup key exactly, keeps legacy untouched, and is 
   const { legacy, store, options } = await setup()
   const before = createBackupSnapshot(legacy).data
   const migrated = await store.migrate()
+  assert.equal(migrated.migrationStatus, 'complete')
   assert.deepEqual(migrated.legacy, before)
   assert.deepEqual(migrated.data, before)
   assert.equal(Object.keys(migrated.data).length, BACKUP_STORAGE_KEYS.length)
@@ -167,6 +168,28 @@ test('migration validates before committing and aborts on asynchronous validatio
   const result = await store.migrate(validate)
   assert.deepEqual(result.legacy, before)
   assert.deepEqual(result.data, before)
+  store.close()
+})
+
+test('migration remains pending until read-back validation succeeds and can then be safely resumed', async () => {
+  const { legacy, store } = await setup()
+  const before = createBackupSnapshot(legacy).data
+  let validations = 0
+  await assert.rejects(store.migrate(() => {
+    validations += 1
+    if (validations === 2) throw new Error('read-back verification failed')
+  }), /read-back verification failed/)
+
+  const pending = await store.read()
+  assert.equal(pending.migrationStatus, 'pending')
+  assert.deepEqual(pending.legacy, before)
+  assert.deepEqual(pending.data, before)
+  assert.deepEqual(createBackupSnapshot(legacy).data, before)
+
+  const completed = await store.migrate(validate)
+  assert.equal(completed.migrationStatus, 'complete')
+  assert.deepEqual(completed.data, before)
+  assert.deepEqual(createBackupSnapshot(legacy).data, before)
   store.close()
 })
 
