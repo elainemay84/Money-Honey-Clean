@@ -1155,7 +1155,6 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
         className="account-detail-page-header"
         backLabel="Accounts"
         onBack={() => setScreen('overview')}
-        subtitle={account?.name}
       >
         Transactions
       </PageHeader>
@@ -1203,11 +1202,10 @@ export default function Accounts({ editRequest = null, onEditConsumed, onEditFin
         <div className="page-heading-row" style={{
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          justifyContent: 'flex-end',
           gap: 8,
-          marginBottom: 4
+          marginBottom: 0
         }}>
-          <ResponsiveText as="h2" className="account-transactions-title" style={{ margin: 0 }}>Transactions</ResponsiveText>
           <select
             aria-label="Transaction sorting order"
             value={transactionSort}
