@@ -380,6 +380,49 @@ test('Debt Details records one pending payoff from the selected account and hide
   assert.match(details.querySelector('[aria-label="Payment History"]').textContent, /Pending/)
 })
 
+test('a failed payoff keeps Confirm Payoff available and preserves the original linked payment', async () => {
+  const firstDate = shiftDate(localDate(), 10)
+  saveDebts([{
+    id: 7, name: 'Payoff loan', type: 'Other', startingBalance: 100,
+    currentBalance: 100, accountId: 1, interestRate: 0,
+    paymentHistory: [],
+    paymentSchedule: createPaymentPlan([
+      { dueDate: firstDate, amount: 100, installmentNumber: 1 }
+    ])
+  }])
+  createDebtPayment(7, 'scheduled-payoff-payment', {
+    total: 100, principal: 100, date: firstDate, accountId: 1
+  })
+  const accountData = readAccountData()
+  accountData.transactions[0].linkedOccurrenceType = 'income'
+  accountData.transactions[0].linkedIncomeOccurrenceId = `income:2:${firstDate}`
+  saveAccountData(accountData.accounts, accountData.transactions)
+  const before = [
+    browser.localStorage.getItem('money-honey-account-data'),
+    browser.localStorage.getItem('money-honey-debts'),
+    browser.localStorage.getItem('money-honey-bills')
+  ]
+
+  const container = await render(Debt)
+  await click(container.querySelector('[aria-label="Debt row: Payoff loan"]'))
+  const details = container.querySelector('[aria-label="Payoff loan debt details"]')
+  await click(button(details, 'Pay Off Balance'))
+  const form = details.querySelector('form')
+  await changeValue(form.querySelector('[aria-label="Status of future payment scheduled-payoff-payment"]'), 'scheduled-not-sent')
+  const confirmButton = button(form, 'Confirm Payoff')
+  assert.equal(confirmButton.disabled, false)
+
+  await submit(form)
+
+  assert.match(form.querySelector('[role="alert"]').textContent, /also linked to an Income occurrence/)
+  assert.equal(button(form, 'Confirm Payoff').disabled, false)
+  assert.deepEqual([
+    browser.localStorage.getItem('money-honey-account-data'),
+    browser.localStorage.getItem('money-honey-debts'),
+    browser.localStorage.getItem('money-honey-bills')
+  ], before)
+})
+
 test('real Wayfair image OCR populates all Add Payment Plan amounts, survives rerenders and saves exact cents', { timeout: 30000 }, async () => {
   saveDebts([{
     id: 7, name: 'Existing debt', type: 'Other', startingBalance: 100, currentBalance: 100,

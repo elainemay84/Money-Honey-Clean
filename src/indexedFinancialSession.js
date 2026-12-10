@@ -41,10 +41,12 @@ function validate(storage) {
     }
   }
   const bills = storage.getItem(BILL_STORAGE_KEY) === null ? { bills: [], incomes: [] } : loadBillData([], storage)
-  for (const schedule of [...bills.bills, ...bills.incomes]) {
-    for (const payment of schedule.paymentHistory ?? []) {
-      if (payment.transactionId != null && !transactions.has(payment.transactionId)) {
-        throw new Error('A bill or income payment references a missing transaction. The records were preserved for recovery.')
+  for (const [kind, schedules] of [['Bill', bills.bills], ['Income', bills.incomes]]) {
+    for (const schedule of schedules) {
+      for (const payment of schedule.paymentHistory ?? []) {
+        if (payment.transactionId != null && !transactions.has(payment.transactionId)) {
+          throw new Error(`A bill or income payment references a missing transaction ${payment.transactionId} in ${kind} "${schedule.name}" (ID ${schedule.id}). The records were preserved for recovery.`)
+        }
       }
     }
   }

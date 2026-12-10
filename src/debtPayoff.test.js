@@ -7,6 +7,7 @@ import { createPaymentPlan } from './debtSchedule.js'
 import { auditDebtIntegrity } from './debtIntegrityAudit.js'
 import { createBackupSnapshot, parseBackup, restoreBackup } from './backupData.js'
 import {
+  DEBT_STORAGE_KEY,
   deleteTransactionWithDebtAccounting,
   getDebtPayoffEstimate,
   getDebtScheduleStatus,
@@ -114,6 +115,60 @@ function addFuturePending(storage, { paymentId = 'future-pending', transactionId
   })
   saveDebts(debts, storage)
   return { transaction, payment: debts.find(debt => debt.id === 7).paymentHistory.at(-1) }
+}
+
+function prepareLinkedBillPayoffScenario(storage) {
+  seed(storage, { previousCompleted: true })
+  const debt = loadDebts(storage)[0]
+  debt.currentBalance = 500
+  debt.startingBalance = 510
+  saveDebts([debt], storage)
+  const accountData = loadSavedAccountData(storage)
+  accountData.accounts.find(account => account.id === 2).name = 'Bills'
+  saveAccountData(accountData.accounts, accountData.transactions, storage)
+
+  const future = addFuturePending(storage, { amount: 100 })
+  const updatedAccounts = loadSavedAccountData(storage)
+  updatedAccounts.transactions.push(
+    { id: 3, sequence: 3, accountId: 1, name: 'Unrelated bill', amount: -15, date: '2026-11-15', cleared: true },
+    { id: 4, sequence: 4, accountId: 1, name: 'Income', amount: 25, date: '2026-11-16', cleared: true }
+  )
+  saveAccountData(updatedAccounts.accounts, updatedAccounts.transactions, storage)
+
+  const billData = loadBillData([], storage)
+  const historicalEntry = { dueDate: '2026-11-01', transactionId: 1, paid: true }
+  const futureEntry = {
+    dueDate: future.transaction.date,
+    transactionId: future.transaction.id,
+    paid: true
+  }
+  billData.bills.find(bill => bill.id === 11).paymentHistory = [historicalEntry, futureEntry]
+  billData.bills.find(bill => bill.id === 12).paymentHistory = [
+    { dueDate: '2026-11-15', transactionId: 3, paid: true }
+  ]
+  billData.incomes.push({
+    id: 13,
+    name: 'Unrelated income',
+    amount: 25,
+    dueDate: '2026-11-16',
+    frequency: 'one-time',
+    accountId: 1,
+    paymentHistory: [{ dueDate: '2026-11-16', transactionId: 4, status: 'received' }]
+  })
+  saveBillData(billData, storage)
+  return { future, historicalEntry, futureEntry }
+}
+
+function getLinkedBillPayoffDetails(storage, future) {
+  const debt = loadDebts(storage).find(item => item.id === 7)
+  const estimate = getDebtPayoffEstimate(debt, loadSavedAccountData(storage).transactions)
+  return {
+    amount: 500,
+    date: getTodayDate(),
+    accountId: 2,
+    expectedSignature: estimate.signature,
+    futurePaymentDecisions: { [future.payment.id]: 'scheduled-not-sent' }
+  }
 }
 
 function preparePayoffEdit() {
@@ -253,6 +308,90 @@ test('future Pending payments require a sent-status decision and only confirmed 
   assert.equal(accountBalances.unclearedBalance, -20)
   assert.throws(() => reverseDebtPayment(payoff.payment.id, refreshedStorage), /missing or has an ambiguous reference/)
   assert.deepEqual(loadSavedAccountData(refreshedStorage).transactions, [original.transaction])
+})
+
+test('a $500 payoff replaces its $100 future payment and clears only that linked Bill reference', () => {
+  const storage = createStorage()
+  const { future, historicalEntry, futureEntry } = prepareLinkedBillPayoffScenario(storage)
+  const billDataBefore = loadBillData([], storage)
+  const unrelatedBillBefore = structuredClone(billDataBefore.bills.find(item => item.id === 12))
+  const unrelatedIncomeBefore = structuredClone(billDataBefore.incomes.find(item => item.id === 13))
+  assert.deepEqual(billDataBefore.bills.find(item => item.id === 11).paymentHistory, [
+    historicalEntry,
+    futureEntry
+  ])
+  const details = getLinkedBillPayoffDetails(storage, future)
+
+  assert.equal(details.amount, 500)
+  const result = recordDebtPayoff(7, details, storage)
+  const accountData = loadSavedAccountData(storage)
+  const debt = loadDebts(storage).find(item => item.id === 7)
+  const savedBills = loadBillData([], storage)
+  const linkedBill = savedBills.bills.find(item => item.id === 11)
+
+  assert.equal(accountData.transactions.find(item => item.id === future.transaction.id), undefined)
+  assert.equal(accountData.transactions.find(item => item.id === result.transaction.id).accountId, 2)
+  assert.equal(accountData.transactions.find(item => item.id === result.transaction.id).amount, -500)
+  assert.deepEqual(debt.paymentHistory.map(item => item.id), ['previous-completed', result.payment.id])
+  assert.equal(debt.currentBalance, 0)
+  assert.deepEqual(linkedBill.paymentHistory, [historicalEntry])
+  assert.equal(linkedBill.scheduleDisposition, 'ended')
+  assert.deepEqual(result.payment.payoffDetails.replacedBillPaymentSnapshots, [{
+    billId: 11,
+    entry: futureEntry
+  }])
+  assert.deepEqual(savedBills.bills.find(item => item.id === 12), unrelatedBillBefore)
+  assert.deepEqual(savedBills.incomes.find(item => item.id === 13), unrelatedIncomeBefore)
+  assert.equal(isDebtPaidOff(debt, accountData.transactions), false)
+  assert.equal(savedBills.bills.some(bill => bill.paymentHistory?.some(entry =>
+    entry.transactionId === future.transaction.id
+  )), false)
+  assert.equal(savedBills.incomes.some(income => income.paymentHistory?.some(entry =>
+    entry.transactionId === future.transaction.id
+  )), false)
+
+  const payoffSnapshot = createBackupSnapshot(storage).data
+  assert.throws(() => recordDebtPayoff(7, details, storage), /already recorded/)
+  assert.deepEqual(createBackupSnapshot(storage).data, payoffSnapshot)
+
+  const refreshedStorage = createStorage()
+  restoreBackup(parseBackup(JSON.stringify(createBackupSnapshot(storage)), refreshedStorage).backup, refreshedStorage)
+  assert.deepEqual(createBackupSnapshot(refreshedStorage).data, payoffSnapshot)
+  assert.deepEqual(loadBillData([], refreshedStorage).bills.find(item => item.id === 11).paymentHistory, [historicalEntry])
+  setOccurrenceTransactionCleared(result.transaction.id, true, refreshedStorage)
+  assert.equal(isDebtPaidOff(loadDebts(refreshedStorage)[0], loadSavedAccountData(refreshedStorage).transactions), true)
+  reverseDebtPayment(result.payment.id, refreshedStorage)
+  assert.equal(loadDebts(refreshedStorage).find(item => item.id === 7).currentBalance, 500)
+  assert.deepEqual(loadBillData([], refreshedStorage).bills.find(item => item.id === 11).paymentHistory, [
+    historicalEntry,
+    futureEntry
+  ])
+  assert.ok(loadSavedAccountData(refreshedStorage).transactions.some(item => item.id === future.transaction.id))
+})
+
+test('a failed linked Bill payoff commit rolls all records back and can be retried once', () => {
+  const storage = createStorage()
+  const { future } = prepareLinkedBillPayoffScenario(storage)
+  const before = createBackupSnapshot(storage).data
+  const setItem = storage.setItem
+  let shouldFail = true
+  storage.setItem = (key, value) => {
+    if (shouldFail && key === DEBT_STORAGE_KEY) {
+      shouldFail = false
+      throw new Error('Simulated debt commit failure.')
+    }
+    setItem(key, value)
+  }
+
+  const details = getLinkedBillPayoffDetails(storage, future)
+  assert.throws(() => recordDebtPayoff(7, details, storage), /Simulated debt commit failure/)
+  assert.deepEqual(createBackupSnapshot(storage).data, before)
+
+  const payoff = recordDebtPayoff(7, details, storage)
+  assert.equal(loadSavedAccountData(storage).transactions.filter(item => item.linkedDebtPayoffId).length, 1)
+  assert.equal(loadSavedAccountData(storage).transactions.find(item => item.id === future.transaction.id), undefined)
+  assert.equal(loadDebts(storage).find(item => item.id === 7).paymentHistory.filter(item => item.payoff).length, 1)
+  assert.equal(payoff.transaction.amount, -500)
 })
 
 test('future Pending payments confirmed as sent stay active until both payments clear', () => {
