@@ -172,11 +172,20 @@ test('theme preview text chooses readable colors for light, dark, and invalid ba
   assert.equal(previewTextColor('not-a-color'), '#241b14')
 })
 
-test('Moody Plum is light and Midnight remains dark with distinct font pairings', () => {
+test('Moody Plum uses the dark plum palette while Midnight keeps its distinct styling', () => {
   const moodyPlum = THEME_PRESETS.find(theme => theme.id === 'moody-plum')
   const midnight = THEME_PRESETS.find(theme => theme.id === 'midnight')
-  assert.equal(moodyPlum.headingFont, 'greatVibes')
-  assert.equal(moodyPlum.colors.background, '#E9DDF0')
+  assert.deepEqual(moodyPlum.colors, {
+    background: '#200D19',
+    card: '#381424',
+    accent: '#813653',
+    text: '#F5E9E5'
+  })
+  assert.equal(moodyPlum.headingFont, 'cormorantGaramond')
+  assert.equal(moodyPlum.bodyFont, 'workSans')
+  assert.equal(getThemeStyle('moody-plum').statusBar, '#200D19')
+  assert.equal(getThemeStyle('moody-plum').navActive, '#D3AD76')
+  assert.match(getThemeStyle('moody-plum').pattern, /damask-texture\.webp/)
   assert.equal(midnight.headingFont, 'poiretOne')
   assert.equal(midnight.colors.background, '#171C24')
   assert.notEqual(moodyPlum.colors.background, midnight.colors.background)
@@ -186,7 +195,7 @@ test('named presets use their requested heading and body font pairings', () => {
   const pairings = {
     'forest-cabin': ['berkshireSwash', 'outfit'],
     bookstore: ['imFellEnglish', 'libreBaskerville'],
-    'moody-plum': ['greatVibes', 'quicksand'],
+    'moody-plum': ['cormorantGaramond', 'workSans'],
     'desert-cactus': ['rye', 'nunito'],
     midnight: ['poiretOne', 'dmSans'],
     'sage-stone': ['marcellus', 'workSans'],

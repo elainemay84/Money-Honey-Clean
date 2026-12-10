@@ -406,6 +406,9 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
       padding: 'calc(24px + env(safe-area-inset-top)) 24px calc(112px + env(safe-area-inset-bottom))'
     }}
     >
+      {activePage !== 'Home' && activeTheme.themeId === 'moody-plum' && (
+        <span className="theme-interior-floral" aria-hidden="true" />
+      )}
       <PendingOperationNotice />
       {indexedSession && syncError && (
         <section role="alert" aria-label="Financial storage recovery">
@@ -419,7 +422,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
         </section>
       )}
 {activePage === 'Home' ? (
-      <main style={{ maxWidth: 460, margin: 'auto' }}>
+      <main className={activeTheme.themeId === 'moody-plum' ? 'moody-plum-home' : undefined} style={{ maxWidth: 460, margin: 'auto' }}>
         <ResponsiveText style={{
           margin: '0 0 6px',
           color: '#B87522',
