@@ -24,7 +24,7 @@
   letter-spacing: 0.18px;
   color-scheme: light;
   color: var(--text);
-  background: var(--bg);
+  background: var(--app-status-background);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -38,9 +38,19 @@
 body {
   margin: 0;
   min-width: 320px;
+  isolation: isolate;
+  background-color: var(--app-status-background);
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: 0;
   background-color: var(--app-status-background);
   background-image: var(--app-background-image);
   background-size: var(--app-background-size);
+  pointer-events: none;
 }
 
 #root {
@@ -53,9 +63,6 @@ body {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  background-color: var(--app-status-background);
-  background-image: var(--app-background-image);
-  background-size: var(--app-background-size);
 }
 
 .appearance-small {
@@ -70,13 +77,6 @@ body {
   /* #root already fills the viewport; avoid scaling another viewport plus padding. */
   min-height: 0 !important;
   box-sizing: border-box;
-}
-
-.app-shell.theme-funky-pop:has(> .accounts-overview),
-.app-shell.theme-pink-sugar.theme-customized:has(> .accounts-overview) {
-  /* Use #root's full-height gradient instead of repainting it on the shorter overview. */
-  background-color: transparent !important;
-  background-image: none !important;
 }
 
 .account-overview-card {
@@ -540,6 +540,10 @@ body {
 .theme-customized {
   background-image: var(--theme-pattern) !important;
   background-size: var(--theme-pattern-size) !important;
+}
+
+.app-shell.theme-customized {
+  background: transparent !important;
 }
 
 .responsive-text {
@@ -1418,10 +1422,6 @@ body {
   --pink-glass-fill: linear-gradient(180deg, #FFB5DD 0%, #F74A9C 48%, #BF246B 100%);
 }
 
-.app-shell.theme-pink-sugar.theme-customized {
-  background-color: #F4A6CA !important;
-}
-
 .app-shell.theme-pink-sugar section,
 .app-shell.theme-pink-sugar .account-overview-card,
 .app-shell.theme-pink-sugar main > button:not(.theme-primary-action),
@@ -1751,41 +1751,23 @@ code {
   --theme-card-padding: 14px;
   isolation: isolate;
   position: relative;
-  background: transparent !important;
   color-scheme: dark;
   min-height: 100svh;
   box-sizing: border-box;
   overflow-x: clip;
 }
 
-/* Keep the same viewport-sized texture on short and long pages. */
-.app-shell.theme-moody-plum::before {
-  content: '';
-  position: fixed;
-  z-index: -2;
-  inset: 0;
-  background-color: var(--app-status-background);
-  background-image: var(--theme-pattern);
-  background-size: var(--theme-pattern-size);
-  background-repeat: no-repeat;
-  pointer-events: none;
-}
-
-body:has(.app-shell.theme-moody-plum),
-#root:has(.app-shell.theme-moody-plum) {
-  background-color: var(--app-status-background, #200D19);
-  background-image: var(--app-background-image);
-  background-size: var(--app-background-size);
-  background-repeat: no-repeat;
-}
-
 #root:has(.app-shell.theme-moody-plum) {
   border-inline: 0;
 }
 
-.app-shell.theme-moody-plum .theme-interior-floral {
+.theme-artwork {
   position: absolute;
   z-index: -1;
+  pointer-events: none;
+}
+
+.app-shell.theme-moody-plum .theme-interior-floral {
   top: calc(8px + env(safe-area-inset-top));
   right: max(12px, calc((100% - 460px) / 2 + 8px));
   width: clamp(110px, 28vw, 128px);
@@ -1794,20 +1776,13 @@ body:has(.app-shell.theme-moody-plum),
   opacity: 0.92;
   -webkit-mask-image: radial-gradient(ellipse 75% 72% at 70% 34%, #000 48%, transparent 100%);
   mask-image: radial-gradient(ellipse 75% 72% at 70% 34%, #000 48%, transparent 100%);
-  pointer-events: none;
 }
 
-.app-shell.theme-moody-plum .moody-plum-home {
-  position: relative;
-  isolation: isolate;
-  background-color: transparent;
-  background-image: none;
-}
-
-.app-shell.theme-moody-plum .moody-plum-home::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 auto;
+.app-shell.theme-moody-plum .theme-home-floral {
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, calc(100% - 48px));
   height: 340px;
   background-image:
     linear-gradient(180deg, rgba(32, 13, 25, 0.1) 0%, rgba(32, 13, 25, 0.34) 58%, rgba(32, 13, 25, 0.12) 100%),
@@ -1815,9 +1790,12 @@ body:has(.app-shell.theme-moody-plum),
   background-position: center top;
   background-repeat: no-repeat;
   background-size: 100% 100%;
-  content: '';
-  mask-image: radial-gradient(ellipse 120% 110% at 50% 0%, #000 0%, #000 55%, transparent 100%);
-  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent),
+    linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent),
+    linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
 
 .app-shell.theme-moody-plum .moody-plum-home > .responsive-page-title {

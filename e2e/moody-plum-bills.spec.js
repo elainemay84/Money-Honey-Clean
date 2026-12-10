@@ -11,7 +11,7 @@ test('Moody Plum keeps long Bills cards and interior backgrounds consistent', as
 
   const shell = page.locator('.app-shell')
   const home = await shell.evaluate(element => ({
-    background: getComputedStyle(element, '::before').background,
+    background: getComputedStyle(document.body, '::before').background,
     card: getComputedStyle(element.querySelector('main > section')).backgroundImage
   }))
   await page.locator('.theme-nav-item, .theme-nav-item-active').filter({ hasText: 'Bills' }).click()
@@ -22,7 +22,7 @@ test('Moody Plum keeps long Bills cards and interior backgrounds consistent', as
     const background = getComputedStyle(element)
     const nested = getComputedStyle(element.querySelector('.bill-list-month'))
     return {
-      background: getComputedStyle(shell, '::before').background,
+      background: getComputedStyle(document.body, '::before').background,
       card: background.backgroundImage,
       size: background.backgroundSize,
       height: element.getBoundingClientRect().height,
