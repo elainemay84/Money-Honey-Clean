@@ -8,6 +8,7 @@ import {
   getIncomeTextColor,
   getNavigationColors,
   getThemeBackground,
+  getThemeBackgroundPattern,
   getThemeStyle,
   loadCustomThemes,
   loadThemeSettings,
@@ -115,10 +116,12 @@ function withStorage(values = {}) {
   return () => { globalThis.localStorage = original }
 }
 
-test('theme settings default to Honey Classic and persist custom selections', () => {
+test('theme settings default to Buzz Buzz and preserve its established theme ID', () => {
   const restore = withStorage()
   const defaults = getDefaultThemeSettings()
   assert.equal(loadThemeSettings().themeId, 'honey-classic')
+  assert.equal(THEME_PRESETS[0].id, 'honey-classic')
+  assert.equal(THEME_PRESETS[0].name, 'Buzz Buzz')
   const saved = saveThemeSettings({
     ...defaults,
     themeId: 'midnight',
@@ -131,6 +134,39 @@ test('theme settings default to Honey Classic and persist custom selections', ()
   assert.equal(loadThemeSettings().colors.accent, '#123456')
   assert.equal(JSON.parse(globalThis.localStorage.getItem(THEME_STORAGE_KEY)).bodyFont, 'elegant')
   restore()
+})
+
+test('Buzz Buzz uses its approved palette and optional page backgrounds', () => {
+  const buzzBuzz = THEME_PRESETS.find(theme => theme.id === 'honey-classic')
+  const style = getThemeStyle('honey-classic')
+  assert.deepEqual(buzzBuzz.colors, {
+    background: '#FFF1D6',
+    card: '#F6DDAE',
+    accent: '#D99516',
+    text: '#482609'
+  })
+  assert.equal(buzzBuzz.headingFont, 'breeSerif')
+  assert.equal(buzzBuzz.bodyFont, 'nunito')
+  assert.equal(style.cardBackground, 'linear-gradient(145deg, #FFF5E3 0%, #F9E1B7 100%)')
+  assert.equal(style.cardBorder, '#C99448')
+  assert.equal(style.border, '#C99448')
+  assert.equal(style.dividerColor, '#D8B77E')
+  assert.equal(style.clearedTransactionBackground, '#F8E8C7')
+  assert.equal(style.unclearedTransactionBackground, '#FFFAEE')
+  assert.equal(style.transactionIncomeText, '#467044')
+  assert.equal(style.warningText, '#A33D2E')
+  assert.equal(style.transactionPendingText, '#946014')
+  assert.equal(style.buttonForeground, '#482609')
+  assert.equal(style.statusText, '#482609')
+  assert.equal(style.statusBar, '#FFF1D6')
+  assert.equal(style.nav, '#593009')
+  assert.equal(style.navInactive, '#FFF0CD')
+  assert.equal(style.navActive, '#C88A20')
+  assert.equal(style.separatorText, '#B87312')
+  assert.equal(getThemeBackgroundPattern(style, 'Home'), style.homePattern)
+  assert.equal(getThemeBackgroundPattern(style, 'Bills'), style.interiorPattern)
+  assert.equal(getThemeBackgroundPattern(getThemeStyle('moody-plum'), 'Home'), getThemeStyle('moody-plum').pattern)
+  assert.equal(getThemeBackgroundPattern(getThemeStyle('moody-plum'), 'Bills'), getThemeStyle('moody-plum').pattern)
 })
 
 test('invalid saved themes and fonts fall back safely', () => {
@@ -196,8 +232,8 @@ test('Moody Plum uses the dark plum palette while Midnight keeps its distinct st
   assert.equal(getThemeStyle('moody-plum').cardBackground, 'linear-gradient(145deg, #57213E 0%, #381424 55%, #28101F 100%)')
   assert.equal(getThemeStyle('moody-plum').dividerColor, 'rgba(211, 173, 118, 0.25)')
   assert.equal(getThemeStyle('moody-plum').cardBorder, 'rgba(211, 173, 118, 0.65)')
-  assert.equal(getThemeStyle('honey-classic').clearedTransactionBackground, undefined)
-  assert.equal(getThemeStyle('honey-classic').unclearedTransactionBackground, undefined)
+  assert.equal(getThemeStyle('honey-classic').clearedTransactionBackground, '#F8E8C7')
+  assert.equal(getThemeStyle('honey-classic').unclearedTransactionBackground, '#FFFAEE')
   assert.equal(midnight.headingFont, 'poiretOne')
   assert.equal(midnight.colors.background, '#171C24')
   assert.notEqual(moodyPlum.colors.background, midnight.colors.background)

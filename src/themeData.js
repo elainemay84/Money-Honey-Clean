@@ -96,11 +96,28 @@ export const LINE_SPACING_LABELS = {
 
 export const THEME_STYLES = {
   'honey-classic': {
-    shadow: '0 8px 20px rgba(139, 91, 28, 0.12)',
-    pattern: 'radial-gradient(circle at 12px 12px, rgba(184, 117, 34, 0.08) 0 2px, transparent 2.5px)',
-    patternSize: '24px 24px',
-    nav: '#FFF3DF',
-    buttonText: '#FFFFFF'
+    shadow: '0 8px 20px rgba(184, 115, 18, 0.12)',
+    cardBackground: 'linear-gradient(145deg, #FFF5E3 0%, #F9E1B7 100%)',
+    pattern: 'url("/themes/buzz-buzz/home-background.png")',
+    homePattern: 'url("/themes/buzz-buzz/home-background.png")',
+    interiorPattern: 'url("/themes/buzz-buzz/shared-background.png")',
+    patternSize: 'cover',
+    border: '#C99448',
+    cardBorder: '#C99448',
+    dividerColor: '#D8B77E',
+    clearedTransactionBackground: '#F8E8C7',
+    unclearedTransactionBackground: '#FFFAEE',
+    transactionIncomeText: '#467044',
+    transactionPendingText: '#946014',
+    secondaryText: '#795B38',
+    warningText: '#A33D2E',
+    buttonForeground: '#482609',
+    statusText: '#482609',
+    separatorText: '#B87312',
+    nav: '#593009',
+    navActive: '#C88A20',
+    navInactive: '#FFF0CD',
+    statusBar: '#FFF1D6'
   },
   'funky-pop': {
     shadow: '5px 5px 0 rgba(62, 33, 64, 0.16)',
@@ -263,6 +280,11 @@ export function getThemeStyle(themeId) {
   return THEME_STYLES[themeId] ?? THEME_STYLES['honey-classic']
 }
 
+export function getThemeBackgroundPattern(themeStyle, page) {
+  const pagePattern = page === 'Home' ? themeStyle.homePattern : themeStyle.interiorPattern
+  return pagePattern ?? themeStyle.pattern
+}
+
 const BACKGROUND_DIRECTIONS = {
   'left-to-right': 'to right',
   'top-to-bottom': 'to bottom',
@@ -372,9 +394,9 @@ const extraPresets = [
 export const THEME_PRESETS = [
   {
     id: 'honey-classic',
-    name: 'Honey Classic',
-    description: 'Cream, honey-gold, and brown',
-    colors: { background: '#FFF8ED', card: '#FFFFFF', accent: '#B87522', text: '#493320' },
+    name: 'Buzz Buzz',
+    description: 'Parchment, honey, and wildflowers',
+    colors: { background: '#FFF1D6', card: '#F6DDAE', accent: '#D99516', text: '#482609' },
     headingFont: 'breeSerif',
     bodyFont: 'nunito'
   },

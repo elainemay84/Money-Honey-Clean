@@ -111,6 +111,23 @@ test('Themes back button returns to Settings without resetting the selected them
   assert.equal(browser.document.documentElement.style.getPropertyValue('--app-background'), '#171C24')
 })
 
+test('theme page backgrounds use the optional Home and shared interior artwork', async () => {
+  const container = await renderApp()
+  const shell = container.querySelector('.app-shell')
+  const rootStyle = browser.document.documentElement.style
+
+  assert.match(rootStyle.getPropertyValue('--app-background-image'), /buzz-buzz\/home-background\.png/)
+  assert.equal(rootStyle.getPropertyValue('--app-background-size'), 'cover')
+  assert.match(shell.querySelector('main').textContent, /Money, Honey 🍯/)
+
+  await click(findNavigationItem(container, 'Bills'))
+  assert.match(rootStyle.getPropertyValue('--app-background-image'), /buzz-buzz\/shared-background\.png/)
+  assert.match(shell.style.getPropertyValue('--theme-page-background-image'), /buzz-buzz\/shared-background\.png/)
+
+  await click(findNavigationItem(container, 'More'))
+  assert.match(rootStyle.getPropertyValue('--app-background-image'), /buzz-buzz\/shared-background\.png/)
+})
+
 test('navigation stays outside the shared page scroller and changing pages resets its scroll position', async () => {
   const container = await renderApp()
   container.id = 'root'

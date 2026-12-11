@@ -42,6 +42,7 @@ import {
   getIncomeTextColor,
   getNavigationColors,
   getThemeBackground,
+  getThemeBackgroundPattern,
   getThemeStyle,
   LINE_SPACING,
   loadThemeSettings,
@@ -97,7 +98,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
   const isGradientBackground = activeTheme.backgroundStyle?.type === 'gradient'
   const themeBackgroundImage = isGradientBackground
     ? themeBackground
-    : isCustomTheme ? 'none' : themeStyle.pattern
+    : isCustomTheme ? 'none' : getThemeBackgroundPattern(themeStyle, activePage)
   const themeBackgroundSize = isGradientBackground || isCustomTheme ? 'auto' : themeStyle.patternSize
   const themeNavigation = isCustomTheme
     ? activeTheme.colors.tabs ?? activeTheme.colors.accent
@@ -400,7 +401,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
       '--theme-card-gap': MASTER_LAYOUT.cardGap,
       '--theme-card-border': themeStyle.cardBorder ?? `${activeTheme.colors.accent}66`,
       '--theme-divider': themeStyle.dividerColor ?? `${activeTheme.colors.accent}40`,
-      '--theme-border': `${activeTheme.colors.accent}66`,
+      '--theme-border': themeStyle.border ?? `${activeTheme.colors.accent}66`,
       '--theme-heading-font': FONT_STYLES[activeTheme.headingFont].family,
       '--theme-body-font': FONT_STYLES[activeTheme.bodyFont].family,
       '--theme-line-spacing': LINE_SPACING[activeTheme.lineSpacing ?? 'normal'],
@@ -413,10 +414,10 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
       '--theme-nav': themeNavigation,
       '--theme-nav-text': navigationColors.inactive,
       '--theme-nav-active': navigationColors.active,
-      '--theme-button-text': previewTextColor(activeTheme.colors.accent, '#000000', '#FFFFFF'),
+      '--theme-button-text': themeStyle.buttonForeground ?? previewTextColor(activeTheme.colors.accent, '#000000', '#FFFFFF'),
       '--theme-modal-text': activeTheme.colors.text,
-      '--theme-separator-text': previewTextColor('#F5D6A5'),
-      '--theme-status-text': '#304035',
+      '--theme-separator-text': themeStyle.separatorText ?? previewTextColor('#F5D6A5'),
+      '--theme-status-text': themeStyle.statusText ?? '#304035',
       '--theme-status-success-text': themeStyle.transactionIncomeText ?? '#1D6339',
       '--theme-danger-text': themeStyle.warningText ?? '#8F302D',
       '--theme-page-background-image': themeBackgroundImage,
