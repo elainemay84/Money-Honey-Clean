@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { THEME_PRESETS } from '../src/themeData.js'
 
-test('transaction add stays fixed, clear of the register and navigation in every theme', async ({ page }) => {
+test('transaction add floats above the register and navigation in every theme', async ({ page }) => {
   await page.route('https://fonts.googleapis.com/**', route => route.abort())
   await page.addInitScript(() => {
     if (localStorage.getItem('money-honey-account-data')) return
@@ -42,20 +42,23 @@ test('transaction add stays fixed, clear of the register and navigation in every
           const box = element.getBoundingClientRect()
           return { left: box.left, right: box.right, top: box.top, bottom: box.bottom }
         }
-        return { button: rect(button), nav: rect(nav), scroll: rect(document.querySelector('.app-scroll')), position: getComputedStyle(button).position,
-          fields: [...document.querySelectorAll('.account-transaction-date, .account-transaction-amount, .account-transaction-running')].map(rect) }
+        const scroll = document.querySelector('.app-scroll')
+        return { button: rect(button), nav: rect(nav), scroll: rect(scroll), position: getComputedStyle(button).position,
+          paddingBottom: parseFloat(getComputedStyle(scroll).paddingBottom),
+          lastRow: rect(document.querySelector('.account-transaction-row:last-child')) }
       })
       expect(geometry.position, theme.id).toBe('fixed')
       expect(geometry.button.bottom, theme.id).toBeLessThanOrEqual(geometry.nav.top)
+      expect(Math.abs(geometry.scroll.bottom - geometry.nav.top), theme.id).toBeLessThan(1)
+      expect(geometry.paddingBottom, theme.id).toBeLessThanOrEqual(10)
       expect(geometry.button.top, theme.id).toBeGreaterThanOrEqual(0)
       expect(geometry.button.right, theme.id).toBeLessThanOrEqual(page.viewportSize().width)
       if (firstRect) expect(Math.abs(geometry.button.top - firstRect.top), theme.id).toBeLessThan(1)
       firstRect = geometry.button
-      for (const field of geometry.fields) {
-        const visible = field.bottom > geometry.scroll.top && field.top < geometry.scroll.bottom
-        const overlaps = visible && field.left < geometry.button.right && field.right > geometry.button.left
-          && field.top < geometry.button.bottom && field.bottom > geometry.button.top
-        expect(overlaps, theme.id).toBe(false)
+      if (fraction === 1) {
+        expect(geometry.lastRow.top, theme.id).toBeGreaterThanOrEqual(geometry.scroll.top)
+        expect(geometry.lastRow.bottom, theme.id).toBeLessThanOrEqual(geometry.scroll.bottom)
+        expect(geometry.lastRow.bottom, theme.id).toBeLessThanOrEqual(geometry.button.top)
       }
     }
     expect(await page.locator('.account-transaction-row').allTextContents()).toEqual(initialRows)
@@ -64,5 +67,31 @@ test('transaction add stays fixed, clear of the register and navigation in every
     expect(await page.evaluate(() => localStorage.getItem('money-honey-account-data'))).toBe(before)
     await add.click()
     await expect(page.getByRole('dialog').getByRole('heading', { name: 'Add Transaction' })).toBeVisible()
+  }
+})
+
+test('navigation and scroll viewport remain aligned at every appearance size', async ({ page }) => {
+  await page.route('https://fonts.googleapis.com/**', route => route.abort())
+  await page.goto('/')
+  for (const size of ['small', 'medium', 'large']) {
+    await page.evaluate(value => localStorage.setItem('money-honey-appearance-size', value), size)
+    await page.reload()
+    const continueButton = page.getByRole('button', { name: 'Continue with existing local storage' })
+    await expect(page.locator('.app-shell').or(continueButton)).toBeVisible()
+    if (await continueButton.isVisible()) await continueButton.click()
+    await page.locator('.theme-nav-item, .theme-nav-item-active').filter({ hasText: 'Bills' }).click()
+    const geometry = await page.evaluate(() => {
+      const scroll = document.querySelector('.app-scroll')
+      const dock = document.querySelector('.app-navigation-dock')
+      const nav = document.querySelector('nav')
+      return {
+        scrollBottom: scroll.getBoundingClientRect().bottom,
+        navTop: nav.getBoundingClientRect().top,
+        dockBottom: dock.getBoundingClientRect().bottom,
+        viewportBottom: window.innerHeight
+      }
+    })
+    expect(Math.abs(geometry.scrollBottom - geometry.navTop), size).toBeLessThan(1)
+    expect(Math.abs(geometry.dockBottom - geometry.viewportBottom), size).toBeLessThanOrEqual(2)
   }
 })
