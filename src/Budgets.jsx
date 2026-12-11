@@ -194,6 +194,7 @@ export default function Budgets({ transactions, today, indexedSession = null }) 
       : item.budget == null ? 'Not set' : money(item.budget)
     return (
       <button
+        className="budget-category-row"
         key={item.category}
         type="button"
         onClick={() => openBudgetEditor(item)}
