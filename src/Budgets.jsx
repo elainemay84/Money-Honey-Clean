@@ -210,12 +210,15 @@ export default function Budgets({ transactions, today, indexedSession = null }) 
           cursor: 'pointer'
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'baseline' }}>
-          <strong style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{item.category}</strong>
-          <span style={{ color: '#79502A', fontSize: 12, textAlign: 'right' }}>
+        <div className="budget-category-row-heading">
+          <strong>{item.category}</strong>
+          <span className="budget-category-row-amounts" style={{ color: '#79502A', fontSize: 12 }}>
             {mode === 'smart' && item.budget == null
               ? item.hasEnoughHistory
-                ? <span>Typical {money(item.average)} · Suggested {money(item.suggestedBudget)}</span>
+                ? <>
+                  <span>Typical {money(item.average)}</span>
+                  <strong>Suggested {money(item.suggestedBudget)}</strong>
+                </>
                 : <span>{budgetLabel}</span>
               : `${money(item.spending)} / ${budgetLabel}`}
           </span>
