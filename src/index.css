@@ -2260,34 +2260,68 @@ code {
 .budget-category-row {
   box-sizing: border-box;
   min-width: 0;
-  margin-bottom: 8px;
-  padding: 11px 11px !important;
-  overflow-wrap: anywhere;
+  min-height: 0;
+  margin: 0 !important;
+  padding: 9px 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
-.budget-category-row > div:first-child {
-  align-items: flex-start !important;
-  gap: 12px !important;
+.app-shell section button.budget-category-row:not(:disabled) {
+  border: 0 !important;
+  border-bottom: 1px solid var(--theme-divider, #EEE5D9) !important;
 }
 
-.budget-category-row > div:first-child > strong {
-  flex: 1 1 50%;
-  overflow-wrap: anywhere;
+.app-shell section button.budget-category-row:last-child {
+  border-bottom: 0 !important;
 }
 
-.budget-category-row > div:first-child > span {
-  flex: 0 1 50%;
+.budget-category-row-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.budget-category-row-heading > strong {
+  flex: 1 1 45%;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.debt-active-list {
+.budget-category-row-amounts {
+  flex: 1 1 55%;
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.budget-category-row-amounts > span,
+.budget-category-row-amounts > strong {
+  display: block;
+}
+
+.budget-category-row-amounts > strong {
+  font-weight: 600;
+}
+
+.app-shell main > section.debt-active-list {
   box-sizing: border-box;
   min-width: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.app-shell main > section.debt-active-list::before,
+.app-shell main > section.debt-active-list::after {
+  content: none !important;
 }
 
 .app-shell.theme-moody-plum main .bills-segmented-control button:not(:disabled) {
