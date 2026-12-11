@@ -264,7 +264,7 @@ test('chart colors are readable on every preset theme, light and dark', async ()
     assert.equal(reportCards.length, 2)
     for (const reportCard of reportCards) {
       assert.equal(reportCard.style.padding, 'var(--theme-card-padding, 14px)')
-      assert.equal(reportCard.style.borderRadius, 'var(--theme-radius, 16px)')
+      assert.equal(reportCard.style.borderRadius, 'var(--theme-radius, 14px)')
       assert.match(reportCard.style.border, /^1px solid/)
       assert.match(reportCard.style.background, /--theme-card-surface/)
     }

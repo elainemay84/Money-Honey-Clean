@@ -33,6 +33,7 @@ import { calculateBudgetSnapshot, loadBudgetSettings, loadBudgets } from './budg
 import { getHistoricalCategories, getReportingTransactions, loadCategoryConfig } from './categoryData.js'
 import { calculateDailySpending } from './dailySpending.js'
 import { loadAppearanceSize, saveAppearanceSize } from './appearanceData.js'
+import { MASTER_LAYOUT } from './layoutData.js'
 import { downloadBackup } from './backupData.js'
 import { isUserEditing } from './appUpdate.js'
 import UpdateNotice from './UpdateNotice.jsx'
@@ -395,15 +396,15 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
       '--theme-transaction-pending-text': themeStyle.transactionPendingText,
       '--theme-secondary-text': themeStyle.secondaryText ?? previewTextColor(activeTheme.colors.card),
       '--theme-muted-text': themeStyle.secondaryText ?? previewTextColor(activeTheme.colors.card),
-      '--theme-card-padding': themeStyle.cardPadding,
-      '--theme-card-gap': themeStyle.cardGap,
+      '--theme-card-padding': MASTER_LAYOUT.cardPadding,
+      '--theme-card-gap': MASTER_LAYOUT.cardGap,
       '--theme-card-border': themeStyle.cardBorder ?? `${activeTheme.colors.accent}66`,
       '--theme-divider': themeStyle.dividerColor ?? `${activeTheme.colors.accent}40`,
       '--theme-border': `${activeTheme.colors.accent}66`,
       '--theme-heading-font': FONT_STYLES[activeTheme.headingFont].family,
       '--theme-body-font': FONT_STYLES[activeTheme.bodyFont].family,
       '--theme-line-spacing': LINE_SPACING[activeTheme.lineSpacing ?? 'normal'],
-      '--theme-radius': themeStyle.radius,
+      '--theme-radius': MASTER_LAYOUT.cardRadius,
       '--theme-shadow': themeStyle.shadow,
       '--theme-pattern': isGradientBackground
         ? themeBackground
