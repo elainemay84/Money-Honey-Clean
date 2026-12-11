@@ -1581,6 +1581,75 @@ body::before {
   background: var(--theme-card-surface, var(--theme-card)) !important;
 }
 
+.app-shell.theme-honey-classic .settings-menu-list > button,
+.app-shell.theme-honey-classic .theme-picker-page .theme-manual-card {
+  background: var(--theme-card-surface) !important;
+}
+
+.app-shell.theme-honey-classic .settings-appearance-icon,
+.app-shell.theme-honey-classic .settings-menu-icon,
+.app-shell.theme-honey-classic .theme-picker-page .theme-manual-icon {
+  background: var(--theme-accent) !important;
+  color: var(--theme-text) !important;
+}
+
+.app-shell.theme-honey-classic .settings-page .settings-appearance-options button[aria-pressed='true'] {
+  background: var(--theme-accent) !important;
+  border-color: var(--theme-separator-text) !important;
+  color: var(--theme-text) !important;
+}
+
+.app-shell.theme-honey-classic .settings-secure-storage button {
+  background: var(--theme-accent) !important;
+  border-color: var(--theme-border) !important;
+  color: var(--theme-button-text) !important;
+}
+
+.app-shell.theme-honey-classic :is(.home-projected-card, .home-bills-card, .home-debt-card) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.app-shell.theme-honey-classic :is(.home-projected-card, .home-bills-card, .home-debt-card) > * {
+  position: relative;
+  z-index: 1;
+}
+
+.app-shell.theme-honey-classic :is(.home-projected-card, .home-bills-card, .home-debt-card)::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-size: contain;
+}
+
+.app-shell.theme-honey-classic :is(.home-projected-card, .home-debt-card)::before {
+  width: 110px;
+  height: 74px;
+  background-image: url('/themes/buzz-buzz/honeycomb.png');
+  opacity: 0.85;
+}
+
+.app-shell.theme-honey-classic .home-projected-card::before {
+  left: 0;
+}
+
+.app-shell.theme-honey-classic .home-debt-card::before {
+  right: 0;
+  transform: scaleX(-1);
+}
+
+.app-shell.theme-honey-classic .home-bills-card::before {
+  right: 0;
+  width: 135px;
+  height: 45px;
+  background-image: url('/themes/buzz-buzz/bee-heart.png');
+  opacity: 1;
+}
+
 .app-shell.theme-customized .account-detail-page-header .page-header-main-title {
   margin: 0 !important;
   padding: 0 !important;

@@ -42,6 +42,7 @@ import {
   getIncomeTextColor,
   getNavigationColors,
   getThemeBackground,
+  getThemeBackgroundPattern,
   getThemeStyle,
   LINE_SPACING,
   loadThemeSettings,
@@ -97,7 +98,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
   const isGradientBackground = activeTheme.backgroundStyle?.type === 'gradient'
   const themeBackgroundImage = isGradientBackground
     ? themeBackground
-    : isCustomTheme ? 'none' : themeStyle.pattern
+    : isCustomTheme ? 'none' : getThemeBackgroundPattern(themeStyle, activePage)
   const themeBackgroundSize = isGradientBackground || isCustomTheme ? 'auto' : themeStyle.patternSize
   const themeNavigation = isCustomTheme
     ? activeTheme.colors.tabs ?? activeTheme.colors.accent
@@ -400,7 +401,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
       '--theme-card-gap': MASTER_LAYOUT.cardGap,
       '--theme-card-border': themeStyle.cardBorder ?? `${activeTheme.colors.accent}66`,
       '--theme-divider': themeStyle.dividerColor ?? `${activeTheme.colors.accent}40`,
-      '--theme-border': `${activeTheme.colors.accent}66`,
+      '--theme-border': themeStyle.border ?? `${activeTheme.colors.accent}66`,
       '--theme-heading-font': FONT_STYLES[activeTheme.headingFont].family,
       '--theme-body-font': FONT_STYLES[activeTheme.bodyFont].family,
       '--theme-line-spacing': LINE_SPACING[activeTheme.lineSpacing ?? 'normal'],
@@ -413,10 +414,10 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
       '--theme-nav': themeNavigation,
       '--theme-nav-text': navigationColors.inactive,
       '--theme-nav-active': navigationColors.active,
-      '--theme-button-text': previewTextColor(activeTheme.colors.accent, '#000000', '#FFFFFF'),
+      '--theme-button-text': themeStyle.buttonForeground ?? previewTextColor(activeTheme.colors.accent, '#000000', '#FFFFFF'),
       '--theme-modal-text': activeTheme.colors.text,
-      '--theme-separator-text': previewTextColor('#F5D6A5'),
-      '--theme-status-text': '#304035',
+      '--theme-separator-text': themeStyle.separatorText ?? previewTextColor('#F5D6A5'),
+      '--theme-status-text': themeStyle.statusText ?? '#304035',
       '--theme-status-success-text': themeStyle.transactionIncomeText ?? '#1D6339',
       '--theme-danger-text': themeStyle.warningText ?? '#8F302D',
       '--theme-page-background-image': themeBackgroundImage,
@@ -455,7 +456,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
           Your financial snapshot
         </p>
 
-        <section style={{
+        <section className="home-projected-card" style={{
           background: '#F5D6A5',
           padding: '16px 18px',
           borderRadius: 16,
@@ -476,7 +477,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
           </p>
         </section>
 
-        <section style={{
+        <section className="home-bills-card" style={{
           background: '#FFFFFF',
           padding: '14px 16px',
           borderRadius: 16,
@@ -756,6 +757,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
 
         <button
           type="button"
+          className="home-debt-card"
           onClick={() => setActivePage('Debt')}
           style={{
             display: 'block',
@@ -921,7 +923,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
       </section>
     </main>
   ) : (
-    <main style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
+    <main className="settings-page" style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
       <ResponsiveText style={{ color: '#B87522', fontFamily: 'Georgia, serif', fontStyle: 'italic' }}>Settings</ResponsiveText>
       {indexedSession && integrationNotice && <p role="alert">{integrationNotice}</p>}
       <section style={{
@@ -933,7 +935,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
         color: '#493320'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span aria-hidden="true" style={{
+          <span className="settings-appearance-icon" aria-hidden="true" style={{
             display: 'grid',
             placeItems: 'center',
             width: 34,
@@ -951,7 +953,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
             </p>
           </div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 12 }}>
+        <div className="settings-appearance-options" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 12 }}>
           {[
             ['small', 'Small'],
             ['medium', 'Medium'],
@@ -979,7 +981,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
           ))}
         </div>
       </section>
-      <div style={{ display: 'grid', gap: 10 }}>
+      <div className="settings-menu-list" style={{ display: 'grid', gap: 10 }}>
         {settingsMenuItems.map(item => (
           <button
             key={item.key}
@@ -1007,7 +1009,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
               cursor: 'pointer'
             }}
           >
-            <span aria-hidden="true" style={{
+            <span className="settings-menu-icon" aria-hidden="true" style={{
               display: 'grid',
               placeItems: 'center',
               flex: '0 0 34px',
@@ -1032,7 +1034,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
         ))}
       </div>
       {!indexedSession && onStartStorageUpgrade && (
-        <section style={{
+        <section className="settings-secure-storage" style={{
           marginTop: 12,
           padding: 14,
           border: '1px solid #E9D6B7',
