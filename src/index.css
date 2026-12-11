@@ -2081,7 +2081,7 @@ code {
 }
 
 .app-shell.theme-moody-plum main > section button[aria-pressed]:not(.theme-preview):not(.profile-action-button):not(.bills-segmented-option):not(:disabled),
-.app-shell.theme-moody-plum main button:not(.report-row-button):not(.theme-preview):not(.profile-action-button):not(.bills-segmented-option):not(.theme-status-action):not(.theme-status-action-recorded):not(.theme-danger-action):not(.theme-primary-action):not(:disabled):not([style*='transparent']):not([style*='rgb(155, 70, 62)']) {
+.app-shell.theme-moody-plum main button:not(.budget-category-row):not(.report-row-button):not(.theme-preview):not(.profile-action-button):not(.bills-segmented-option):not(.theme-status-action):not(.theme-status-action-recorded):not(.theme-danger-action):not(.theme-primary-action):not(:disabled):not([style*='transparent']):not([style*='rgb(155, 70, 62)']) {
   border: 1px solid var(--mh-gold-400) !important;
   border-radius: 12px !important;
   background: linear-gradient(145deg, #57213E 0%, #381424 55%, #28101F 100%) !important;
@@ -2257,19 +2257,23 @@ code {
   font-family: var(--theme-body-font) !important;
 }
 
-.budget-category-row {
+.app-shell section button.budget-category-row {
   box-sizing: border-box;
+  display: block;
+  width: 100%;
   min-width: 0;
   min-height: 0;
   margin: 0 !important;
   padding: 9px 0 !important;
+  border: 0 !important;
   border-radius: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
+  text-align: left;
+  cursor: pointer;
 }
 
 .app-shell section button.budget-category-row:not(:disabled) {
-  border: 0 !important;
   border-bottom: 1px solid var(--theme-divider, #EEE5D9) !important;
 }
 
@@ -2304,6 +2308,10 @@ code {
 
 .budget-category-row-amounts > strong {
   font-weight: 600;
+}
+
+.theme-customized section .budget-category-row-history {
+  color: var(--theme-secondary-text, #79502A) !important;
 }
 
 .app-shell main > section.debt-active-list {
