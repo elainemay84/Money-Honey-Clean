@@ -1605,6 +1605,51 @@ body::before {
   color: var(--theme-button-text) !important;
 }
 
+.app-shell.theme-honey-classic :is(.home-projected-card, .home-bills-card, .home-debt-card) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.app-shell.theme-honey-classic :is(.home-projected-card, .home-bills-card, .home-debt-card) > * {
+  position: relative;
+  z-index: 1;
+}
+
+.app-shell.theme-honey-classic :is(.home-projected-card, .home-bills-card, .home-debt-card)::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-size: contain;
+}
+
+.app-shell.theme-honey-classic :is(.home-projected-card, .home-debt-card)::before {
+  width: 110px;
+  height: 74px;
+  background-image: url('/themes/buzz-buzz/honeycomb.png');
+  opacity: 0.18;
+}
+
+.app-shell.theme-honey-classic .home-projected-card::before {
+  left: 0;
+}
+
+.app-shell.theme-honey-classic .home-debt-card::before {
+  right: 0;
+  transform: scaleX(-1);
+}
+
+.app-shell.theme-honey-classic .home-bills-card::before {
+  right: 0;
+  width: 135px;
+  height: 45px;
+  background-image: url('/themes/buzz-buzz/bee-heart.png');
+  opacity: 0.24;
+}
+
 .app-shell.theme-customized .account-detail-page-header .page-header-main-title {
   margin: 0 !important;
   padding: 0 !important;

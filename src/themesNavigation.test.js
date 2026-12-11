@@ -129,6 +129,31 @@ test('theme page backgrounds use the optional Home and shared interior artwork',
   assert.match(rootStyle.getPropertyValue('--app-background-image'), /buzz-buzz\/shared-background\.png/)
 })
 
+test('Buzz Buzz Home decorates only the three requested cards without blocking Debt navigation', async () => {
+  const container = await renderApp()
+  const shell = container.querySelector('.app-shell')
+  const projected = shell.querySelector('.home-projected-card')
+  const bills = shell.querySelector('.home-bills-card')
+  const debt = shell.querySelector('.home-debt-card')
+  assert.ok(shell.classList.contains('theme-honey-classic'))
+  assert.match(projected.textContent, /PROJECTED BEFORE NEXT PAYDAY/)
+  assert.match(bills.textContent, /Bills Before Payday/)
+  assert.match(debt.textContent, /Debt Journey/)
+  assert.ok(debt.querySelector('progress'))
+  assert.equal(findButton(container, 'Daily Spending').classList.contains('home-debt-card'), false)
+  assert.equal([...shell.querySelectorAll('main > section')].find(section => section.textContent.includes('Budget Snapshot')).classList.contains('home-bills-card'), false)
+
+  const css = readFileSync(new URL('./index.css', import.meta.url), 'utf8')
+  assert.match(css, /\.theme-honey-classic :is\(\.home-projected-card, \.home-bills-card, \.home-debt-card\)\s*\{[^}]*overflow:\s*hidden/s)
+  assert.match(css, /\.theme-honey-classic :is\(\.home-projected-card, \.home-bills-card, \.home-debt-card\)::before\s*\{[^}]*pointer-events:\s*none/s)
+  assert.match(css, /\.theme-honey-classic :is\(\.home-projected-card, \.home-debt-card\)::before\s*\{[^}]*honeycomb\.png/s)
+  assert.match(css, /\.theme-honey-classic \.home-bills-card::before\s*\{[^}]*bee-heart\.png/s)
+
+  await click(debt)
+  assert.equal(container.querySelector('.home-debt-card'), null)
+  assert.ok(container.querySelector('nav > .theme-nav-item-active').textContent.includes('Debt'))
+})
+
 test('Buzz Buzz settings use theme colors and theme previews show available Home artwork', async () => {
   const container = await renderApp({ onStartStorageUpgrade: () => {} })
   await click(findNavigationItem(container, 'More'))

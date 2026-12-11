@@ -456,7 +456,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
           Your financial snapshot
         </p>
 
-        <section style={{
+        <section className="home-projected-card" style={{
           background: '#F5D6A5',
           padding: '16px 18px',
           borderRadius: 16,
@@ -477,7 +477,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
           </p>
         </section>
 
-        <section style={{
+        <section className="home-bills-card" style={{
           background: '#FFFFFF',
           padding: '14px 16px',
           borderRadius: 16,
@@ -757,6 +757,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
 
         <button
           type="button"
+          className="home-debt-card"
           onClick={() => setActivePage('Debt')}
           style={{
             display: 'block',
