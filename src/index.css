@@ -15,6 +15,7 @@
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
   --app-background: #fff8ed;
   --app-status-background: #fff8ed;
+  --app-status-scrim: rgba(0, 0, 0, 0.65);
 
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
   --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -51,6 +52,18 @@ body::before {
   background-image: var(--app-background-image);
   background-size: var(--app-background-size);
   pointer-events: none;
+}
+
+@media (display-mode: standalone) {
+  body::after {
+    content: '';
+    position: fixed;
+    z-index: -1;
+    inset: 0 0 auto;
+    height: calc(env(safe-area-inset-top) + env(safe-area-inset-top));
+    background: linear-gradient(to bottom, var(--app-status-scrim) 0%, var(--app-status-scrim) 50%, transparent 100%);
+    pointer-events: none;
+  }
 }
 
 #root {
