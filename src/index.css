@@ -1605,6 +1605,10 @@ body::before {
   color: var(--theme-button-text) !important;
 }
 
+.app-shell.theme-honey-classic .debt-active-list > button {
+  background: var(--theme-card-surface) !important;
+}
+
 .app-shell.theme-honey-classic :is(.home-projected-card, .home-bills-card, .home-debt-card) {
   position: relative;
   isolation: isolate;
