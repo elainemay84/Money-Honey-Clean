@@ -79,17 +79,38 @@ body::before {
 }
 
 .appearance-small {
+  --appearance-zoom: 0.94;
   zoom: 0.94;
 }
 
 .appearance-large {
+  --appearance-zoom: 1.06;
   zoom: 1.06;
 }
 
-.app-shell:has(> .accounts-overview) {
-  /* #root already fills the viewport; avoid scaling another viewport plus padding. */
-  min-height: 0 !important;
-  box-sizing: border-box;
+.app-shell {
+  height: calc(100dvh / var(--appearance-zoom, 1));
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-scroll {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: calc(24px + env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 24px max(24px, env(safe-area-inset-left));
+}
+
+.app-navigation-dock {
+  flex: none;
+  padding: 0 max(24px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom) / var(--appearance-zoom, 1)) max(24px, env(safe-area-inset-left));
+}
+
+.app-shell:has(.debt-fab, .theme-add-fixed) .app-navigation-dock {
+  padding-top: 76px;
 }
 
 .account-overview-card {
@@ -153,7 +174,7 @@ body::before {
 .theme-add-fixed {
   position: fixed;
   right: max(20px, calc((100vw - 460px) / 2));
-  bottom: calc(120px + env(safe-area-inset-bottom));
+  bottom: calc(var(--app-nav-height, 90px) + 16px + env(safe-area-inset-bottom) / var(--appearance-zoom, 1));
   z-index: 20;
 }
 
@@ -201,7 +222,7 @@ body::before {
   padding: 10px 12px !important;
 }
 
-.app-shell.theme-pink-sugar .theme-primary-action.account-add-fixed {
+.app-shell.theme-pink-sugar .theme-primary-action.theme-add-fixed {
   position: fixed;
 }
 
@@ -1765,7 +1786,6 @@ code {
   isolation: isolate;
   position: relative;
   color-scheme: dark;
-  min-height: 100svh;
   box-sizing: border-box;
   overflow-x: clip;
 }

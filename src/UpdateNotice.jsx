@@ -18,7 +18,7 @@ export default function UpdateNotice() {
   return (
     <div role="status" aria-live="polite" style={{
       position: 'fixed', left: 24, right: 24, zIndex: 16,
-      bottom: 'calc(env(safe-area-inset-bottom) + 92px)',
+      bottom: 'calc(env(safe-area-inset-bottom) / var(--appearance-zoom, 1) + var(--app-nav-height, 90px) + 16px)',
       display: 'flex', alignItems: 'center', gap: 8, padding: '8px 8px 8px 14px',
       background: 'var(--theme-card, #FFFDF8)', color: 'var(--theme-text, #4A3426)',
       border: '1px solid var(--theme-border, #E9D6B7)', borderRadius: 14,
