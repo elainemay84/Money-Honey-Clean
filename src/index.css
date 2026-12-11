@@ -101,16 +101,12 @@ body::before {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: calc(24px + env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 24px max(24px, env(safe-area-inset-left));
+  padding: calc(24px + env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 8px max(24px, env(safe-area-inset-left));
 }
 
 .app-navigation-dock {
   flex: none;
   padding: 0 max(24px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom) / var(--appearance-zoom, 1)) max(24px, env(safe-area-inset-left));
-}
-
-.app-shell:has(.debt-fab, .theme-add-fixed) .app-navigation-dock {
-  padding-top: 76px;
 }
 
 .account-overview-card {
