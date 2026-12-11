@@ -2042,12 +2042,11 @@ code {
 .app-shell.theme-moody-plum .bill-list-month-heading {
   align-items: baseline !important;
   margin-bottom: 4px !important;
-  padding: 4px !important;
+  padding: 8px 10px !important;
   border: 0 !important;
-  border-bottom: 1px solid var(--theme-divider, rgba(211, 173, 118, 0.25)) !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  color: var(--mh-gold-400) !important;
+  border-radius: 5px !important;
+  background: #653049 !important;
+  color: #E5C38E !important;
 }
 
 .app-shell.theme-moody-plum .bill-list-month > p {
@@ -2056,7 +2055,7 @@ code {
 
 .app-shell.theme-moody-plum .bill-list-month-heading h2,
 .app-shell.theme-moody-plum .bill-list-month-heading strong {
-  color: var(--mh-gold-400) !important;
+  color: #E5C38E !important;
   font-family: var(--theme-heading-font) !important;
 }
 
