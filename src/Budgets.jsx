@@ -198,17 +198,6 @@ export default function Budgets({ transactions, today, indexedSession = null }) 
         key={item.category}
         type="button"
         onClick={() => openBudgetEditor(item)}
-        style={{
-          display: 'block',
-          width: '100%',
-          padding: '9px 0',
-          border: 'none',
-          borderBottom: '1px solid #EEE5D9',
-          background: 'transparent',
-          color: '#493320',
-          textAlign: 'left',
-          cursor: 'pointer'
-        }}
       >
         <div className="budget-category-row-heading">
           <strong>{item.category}</strong>
@@ -219,7 +208,7 @@ export default function Budgets({ transactions, today, indexedSession = null }) 
                   <span>Typical {money(item.average)}</span>
                   <strong>Suggested {money(item.suggestedBudget)}</strong>
                 </>
-                : <span>{budgetLabel}</span>
+                : <span className="budget-category-row-history">{budgetLabel}</span>
               : `${money(item.spending)} / ${budgetLabel}`}
           </span>
         </div>
