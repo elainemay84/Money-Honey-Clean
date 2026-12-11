@@ -385,8 +385,9 @@ export default function Themes({
             const fallbackPattern = theme.id !== 'funky-pop' && theme.id !== 'pink-sugar'
               ? style.pattern
               : 'none'
+            const previewOverlay = theme.id === 'moody-plum' ? 'B3' : 'BF'
             const previewPattern = homeArtwork
-              ? `linear-gradient(${theme.colors.background}BF, ${theme.colors.background}BF), ${homeArtwork}`
+              ? `linear-gradient(${theme.colors.background}${previewOverlay}, ${theme.colors.background}${previewOverlay}), ${homeArtwork}`
               : fallbackPattern
             const previewPatternSize = homeArtwork ? '100% 100%, cover'
               : theme.id !== 'funky-pop' && theme.id !== 'pink-sugar' ? style.patternSize : 'auto'

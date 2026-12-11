@@ -171,6 +171,8 @@ test('Buzz Buzz settings use theme colors and theme previews show available Home
     .find(button => button.querySelector('strong').textContent === name)
   assert.match(preview('Buzz Buzz').style.getPropertyValue('--preview-pattern'), /buzz-buzz\/home-background\.png/)
   assert.match(preview('Moody Plum').style.getPropertyValue('--preview-pattern'), /moody-plum\/home-floral\.webp/)
+  assert.match(preview('Moody Plum').style.getPropertyValue('--preview-pattern'), /^linear-gradient\(#200D19B3, #200D19B3\)/)
+  assert.match(preview('Buzz Buzz').style.getPropertyValue('--preview-pattern'), /^linear-gradient\(#.*BF, #.*BF\)/)
   assert.match(preview('Midnight').style.getPropertyValue('--preview-pattern'), /linear-gradient/)
   assert.equal(preview('Pink Sugar').style.getPropertyValue('--preview-pattern'), 'none')
   for (const name of ['Buzz Buzz', 'Moody Plum']) {
