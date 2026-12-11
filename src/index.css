@@ -1630,7 +1630,7 @@ body::before {
   width: 110px;
   height: 74px;
   background-image: url('/themes/buzz-buzz/honeycomb.png');
-  opacity: 0.18;
+  opacity: 0.85;
 }
 
 .app-shell.theme-honey-classic .home-projected-card::before {
@@ -1647,7 +1647,7 @@ body::before {
   width: 135px;
   height: 45px;
   background-image: url('/themes/buzz-buzz/bee-heart.png');
-  opacity: 0.24;
+  opacity: 1;
 }
 
 .app-shell.theme-customized .account-detail-page-header .page-header-main-title {
