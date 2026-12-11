@@ -1138,7 +1138,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
         </div>
       </section>
 
-      <section style={{ display: 'grid', gap: 7 }}>
+      <section className="debt-active-list" style={{ display: 'grid', gap: 7 }}>
         {activeDebts.map(renderDebtCard)}
         {!visibleDebts.length && (
           <p style={{ margin: 4, color: '#79502A', fontSize: 13 }}>
