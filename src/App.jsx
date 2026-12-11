@@ -922,7 +922,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
       </section>
     </main>
   ) : (
-    <main style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
+    <main className="settings-page" style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
       <ResponsiveText style={{ color: '#B87522', fontFamily: 'Georgia, serif', fontStyle: 'italic' }}>Settings</ResponsiveText>
       {indexedSession && integrationNotice && <p role="alert">{integrationNotice}</p>}
       <section style={{
@@ -934,7 +934,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
         color: '#493320'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span aria-hidden="true" style={{
+          <span className="settings-appearance-icon" aria-hidden="true" style={{
             display: 'grid',
             placeItems: 'center',
             width: 34,
@@ -952,7 +952,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
             </p>
           </div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 12 }}>
+        <div className="settings-appearance-options" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 12 }}>
           {[
             ['small', 'Small'],
             ['medium', 'Medium'],
@@ -980,7 +980,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
           ))}
         </div>
       </section>
-      <div style={{ display: 'grid', gap: 10 }}>
+      <div className="settings-menu-list" style={{ display: 'grid', gap: 10 }}>
         {settingsMenuItems.map(item => (
           <button
             key={item.key}
@@ -1008,7 +1008,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
               cursor: 'pointer'
             }}
           >
-            <span aria-hidden="true" style={{
+            <span className="settings-menu-icon" aria-hidden="true" style={{
               display: 'grid',
               placeItems: 'center',
               flex: '0 0 34px',
@@ -1033,7 +1033,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
         ))}
       </div>
       {!indexedSession && onStartStorageUpgrade && (
-        <section style={{
+        <section className="settings-secure-storage" style={{
           marginTop: 12,
           padding: 14,
           border: '1px solid #E9D6B7',

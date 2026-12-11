@@ -1581,6 +1581,30 @@ body::before {
   background: var(--theme-card-surface, var(--theme-card)) !important;
 }
 
+.app-shell.theme-honey-classic .settings-menu-list > button,
+.app-shell.theme-honey-classic .theme-picker-page .theme-manual-card {
+  background: var(--theme-card-surface) !important;
+}
+
+.app-shell.theme-honey-classic .settings-appearance-icon,
+.app-shell.theme-honey-classic .settings-menu-icon,
+.app-shell.theme-honey-classic .theme-picker-page .theme-manual-icon {
+  background: var(--theme-accent) !important;
+  color: var(--theme-text) !important;
+}
+
+.app-shell.theme-honey-classic .settings-page .settings-appearance-options button[aria-pressed='true'] {
+  background: var(--theme-accent) !important;
+  border-color: var(--theme-separator-text) !important;
+  color: var(--theme-text) !important;
+}
+
+.app-shell.theme-honey-classic .settings-secure-storage button {
+  background: var(--theme-accent) !important;
+  border-color: var(--theme-border) !important;
+  color: var(--theme-button-text) !important;
+}
+
 .app-shell.theme-customized .account-detail-page-header .page-header-main-title {
   margin: 0 !important;
   padding: 0 !important;

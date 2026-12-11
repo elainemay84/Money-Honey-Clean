@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { after, afterEach, test } from 'node:test'
 import { Window } from 'happy-dom'
 import { createServer } from 'vite'
@@ -39,12 +40,12 @@ const vite = await createServer({
 const { default: App } = await vite.ssrLoadModule('/src/App.jsx')
 const roots = []
 
-async function renderApp() {
+async function renderApp(props = {}) {
   const container = browser.document.createElement('div')
   browser.document.body.append(container)
   const root = createRoot(container)
   roots.push(root)
-  await act(async () => root.render(React.createElement(App)))
+  await act(async () => root.render(React.createElement(App, props)))
   return container
 }
 
@@ -126,6 +127,40 @@ test('theme page backgrounds use the optional Home and shared interior artwork',
 
   await click(findNavigationItem(container, 'More'))
   assert.match(rootStyle.getPropertyValue('--app-background-image'), /buzz-buzz\/shared-background\.png/)
+})
+
+test('Buzz Buzz settings use theme colors and theme previews show available Home artwork', async () => {
+  const container = await renderApp({ onStartStorageUpgrade: () => {} })
+  await click(findNavigationItem(container, 'More'))
+  await click(findButton(container, 'Settings'))
+
+  const settings = container.querySelector('.settings-page')
+  assert.ok(settings.querySelector('.settings-menu-list > button .settings-menu-icon'))
+  assert.ok(settings.querySelector('.settings-appearance-icon'))
+  assert.ok(settings.querySelector(".settings-appearance-options button[aria-pressed='true']"))
+  assert.ok(settings.querySelector('.settings-secure-storage button'))
+
+  await click(findButton(container, 'Themes & Fonts'))
+  assert.ok(container.querySelector('.theme-manual-card .theme-manual-icon'))
+  const preview = name => [...container.querySelectorAll('.theme-preview')]
+    .find(button => button.querySelector('strong').textContent === name)
+  assert.match(preview('Buzz Buzz').style.getPropertyValue('--preview-pattern'), /buzz-buzz\/home-background\.png/)
+  assert.match(preview('Moody Plum').style.getPropertyValue('--preview-pattern'), /moody-plum\/home-floral\.webp/)
+  assert.match(preview('Midnight').style.getPropertyValue('--preview-pattern'), /linear-gradient/)
+  assert.equal(preview('Pink Sugar').style.getPropertyValue('--preview-pattern'), 'none')
+  for (const name of ['Buzz Buzz', 'Moody Plum']) {
+    const card = preview(name)
+    assert.match(card.style.getPropertyValue('--preview-pattern'), /^linear-gradient/)
+    assert.equal(card.querySelectorAll('.theme-preview-swatch').length, 3)
+    assert.ok(card.style.getPropertyValue('--preview-text'))
+    assert.ok(card.style.getPropertyValue('--preview-heading-font'))
+  }
+
+  const css = readFileSync(new URL('./index.css', import.meta.url), 'utf8')
+  assert.match(css, /\.theme-honey-classic \.settings-menu-list > button,[^{]+\.theme-manual-card\s*\{\s*background: var\(--theme-card-surface\)/)
+  assert.match(css, /\.theme-honey-classic \.settings-appearance-icon,[^{]+\.theme-manual-icon\s*\{\s*background: var\(--theme-accent\)/)
+  assert.match(css, /\.theme-honey-classic \.settings-page \.settings-appearance-options button\[aria-pressed='true'\]\s*\{\s*background: var\(--theme-accent\)/)
+  assert.match(css, /\.theme-honey-classic \.settings-secure-storage button\s*\{\s*background: var\(--theme-accent\)/)
 })
 
 test('navigation stays outside the shared page scroller and changing pages resets its scroll position', async () => {

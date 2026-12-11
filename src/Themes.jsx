@@ -350,6 +350,7 @@ export default function Themes({
       <section className="theme-picker-page" style={{ background: '#FFFFFF', padding: 14, borderRadius: 16, marginBottom: 12 }}>
         <button
           type="button"
+          className="theme-manual-card"
           onClick={onManualTheme}
           style={{
             display: 'flex',
@@ -366,7 +367,7 @@ export default function Themes({
             cursor: 'pointer'
           }}
         >
-          <span aria-hidden="true" style={{ display: 'grid', placeItems: 'center', width: 36, height: 36, borderRadius: 10, background: '#8FA06C', color: '#FFFFFF', fontSize: 20 }}>☷</span>
+          <span className="theme-manual-icon" aria-hidden="true" style={{ display: 'grid', placeItems: 'center', width: 36, height: 36, borderRadius: 10, background: '#8FA06C', color: '#FFFFFF', fontSize: 20 }}>☷</span>
           <span style={{ display: 'grid', gap: 2, flex: 1 }}>
             <strong style={{ fontSize: 15 }}>Manual Theme</strong>
             <span style={{ color: '#79502A', fontSize: 12 }}>Create a custom theme</span>
@@ -378,7 +379,18 @@ export default function Themes({
           Choose a look for Money Honey.
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-          {THEME_PRESETS.map(theme => (
+          {THEME_PRESETS.map(theme => {
+            const style = getThemeStyle(theme.id)
+            const homeArtwork = style.previewHomePattern ?? style.homePattern
+            const fallbackPattern = theme.id !== 'funky-pop' && theme.id !== 'pink-sugar'
+              ? style.pattern
+              : 'none'
+            const previewPattern = homeArtwork
+              ? `linear-gradient(${theme.colors.background}BF, ${theme.colors.background}BF), ${homeArtwork}`
+              : fallbackPattern
+            const previewPatternSize = homeArtwork ? '100% 100%, cover'
+              : theme.id !== 'funky-pop' && theme.id !== 'pink-sugar' ? style.patternSize : 'auto'
+            return (
             <button
               key={theme.id}
               type="button"
@@ -390,21 +402,14 @@ export default function Themes({
                 border: `2px solid ${settings.themeId === theme.id ? theme.colors.accent : '#E9D6B7'}`,
                 borderRadius: 12,
                 background: theme.colors.background,
-                ...(theme.id !== 'funky-pop' && theme.id !== 'pink-sugar'
-                  ? {
-                      backgroundImage: getThemeStyle(theme.id).pattern,
-                      backgroundSize: getThemeStyle(theme.id).patternSize
-                    }
+                ...(homeArtwork || (theme.id !== 'funky-pop' && theme.id !== 'pink-sugar')
+                  ? { backgroundImage: previewPattern, backgroundSize: previewPatternSize }
                   : {}),
                 color: previewTextColor(theme.colors.background),
                 '--preview-background': theme.colors.background,
                 '--preview-text': previewTextColor(theme.colors.background),
-                '--preview-pattern': theme.id !== 'funky-pop' && theme.id !== 'pink-sugar'
-                  ? getThemeStyle(theme.id).pattern
-                  : 'none',
-                '--preview-pattern-size': theme.id !== 'funky-pop' && theme.id !== 'pink-sugar'
-                  ? getThemeStyle(theme.id).patternSize
-                  : 'auto',
+                '--preview-pattern': previewPattern,
+                '--preview-pattern-size': previewPatternSize,
                 '--preview-heading-font': FONT_STYLES[theme.headingFont]?.family ?? FONT_STYLES.classicSerif.family,
                 textAlign: 'left',
                 cursor: 'pointer'
@@ -423,7 +428,7 @@ export default function Themes({
                 {FONT_STYLES[theme.headingFont]?.label ?? theme.headingFont} · {FONT_STYLES[theme.bodyFont]?.label ?? theme.bodyFont}
               </span>
             </button>
-          ))}
+          )})}
         </div>
       </section>
       )}

@@ -143,6 +143,7 @@ export const THEME_STYLES = {
     shadow: '0 10px 24px rgba(0, 0, 0, 0.24)',
     cardBackground: 'linear-gradient(145deg, #57213E 0%, #381424 55%, #28101F 100%)',
     pattern: 'linear-gradient(rgba(32, 13, 25, 0.1), rgba(32, 13, 25, 0.22)), url("/themes/moody-plum/damask-texture.webp")',
+    previewHomePattern: 'url("/themes/moody-plum/home-floral.webp")',
     patternSize: '100% 100%, cover',
     cardBorder: 'rgba(211, 173, 118, 0.65)',
     dividerColor: 'rgba(211, 173, 118, 0.25)',
