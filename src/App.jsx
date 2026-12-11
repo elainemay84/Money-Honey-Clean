@@ -192,16 +192,13 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
     const root = document.documentElement
     root.style.setProperty('--app-background', themeBackground)
     root.style.setProperty('--app-status-background', themeStatusColor)
+    root.style.setProperty('--app-status-scrim', isDarkTheme ? 'transparent' : 'rgba(0, 0, 0, 0.65)')
     root.style.setProperty('--app-background-image', themeBackgroundImage)
     root.style.setProperty('--app-background-size', themeBackgroundSize)
     root.style.colorScheme = isDarkTheme ? 'dark' : 'light'
 
     const themeColorMeta = document.querySelector('meta[name="theme-color"]')
     if (themeColorMeta) themeColorMeta.setAttribute('content', themeStatusColor)
-    const statusBarMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
-    if (statusBarMeta) {
-      statusBarMeta.setAttribute('content', isDarkTheme ? 'black-translucent' : 'default')
-    }
   }, [activeTheme.themeId, isDarkTheme, themeBackground, themeBackgroundImage, themeBackgroundSize, themeStatusColor])
 
   useEffect(() => {

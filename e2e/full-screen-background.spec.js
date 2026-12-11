@@ -7,6 +7,9 @@ for (const size of [{ width: 375, height: 812 }, { width: 430, height: 932 }]) {
     await page.addInitScript(() => {
       localStorage.setItem('money-honey-theme-settings', JSON.stringify({ themeId: 'moody-plum', presetVersion: 2 }))
     })
+    const initialHtml = await (await page.request.get('/')).text()
+    expect(initialHtml).toMatch(/name="apple-mobile-web-app-capable"\s+content="yes"/)
+    expect(initialHtml).toMatch(/name="apple-mobile-web-app-status-bar-style"\s+content="black-translucent"/)
     await page.goto('/')
     const continueButton = page.getByRole('button', { name: 'Continue with existing local storage' })
     await expect(page.locator('.app-shell').or(continueButton)).toBeVisible()
