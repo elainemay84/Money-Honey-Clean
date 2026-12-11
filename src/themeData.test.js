@@ -15,6 +15,7 @@ import {
   saveCustomThemes,
   saveThemeSettings
 } from './themeData.js'
+import { MASTER_LAYOUT } from './layoutData.js'
 
 test('focused themes use their coordinated navigation colors', () => {
   const coastal = getThemeStyle('coastal-clean')
@@ -192,8 +193,6 @@ test('Moody Plum uses the dark plum palette while Midnight keeps its distinct st
   assert.equal(getThemeStyle('moody-plum').transactionPendingText, '#F2CF7D')
   assert.equal(getThemeStyle('moody-plum').secondaryText, '#CBB2C0')
   assert.equal(getThemeStyle('moody-plum').warningText, '#FF9B92')
-  assert.equal(getThemeStyle('moody-plum').cardPadding, '14px')
-  assert.equal(getThemeStyle('moody-plum').cardGap, '10px')
   assert.equal(getThemeStyle('moody-plum').cardBackground, 'linear-gradient(145deg, #57213E 0%, #381424 55%, #28101F 100%)')
   assert.equal(getThemeStyle('moody-plum').dividerColor, 'rgba(211, 173, 118, 0.25)')
   assert.equal(getThemeStyle('moody-plum').cardBorder, 'rgba(211, 173, 118, 0.65)')
@@ -266,11 +265,31 @@ test('named presets use their requested heading and body font pairings', () => {
   }
 })
 
-test('preset visual styles provide distinct coordinated treatments', () => {
-  assert.notEqual(getThemeStyle('funky-pop').radius, getThemeStyle('bookstore').radius)
+test('all themes use the Moody Plum master layout while aesthetic tokens stay independent', () => {
+  assert.deepEqual(MASTER_LAYOUT, {
+    cardPadding: '14px',
+    cardGap: '10px',
+    cardRadius: '14px'
+  })
+
+  for (const theme of THEME_PRESETS) {
+    const style = getThemeStyle(theme.id)
+    assert.equal(Object.hasOwn(style, 'radius'), false)
+    assert.equal(Object.hasOwn(style, 'cardPadding'), false)
+    assert.equal(Object.hasOwn(style, 'cardGap'), false)
+  }
+
+  const moodyPlum = THEME_PRESETS.find(theme => theme.id === 'moody-plum')
+  const funkyPop = THEME_PRESETS.find(theme => theme.id === 'funky-pop')
+  const bookstore = THEME_PRESETS.find(theme => theme.id === 'bookstore')
+  assert.notDeepEqual(funkyPop.colors, bookstore.colors)
+  assert.notEqual(getThemeStyle('funky-pop').pattern, getThemeStyle('bookstore').pattern)
+  assert.notEqual(funkyPop.headingFont, bookstore.headingFont)
+  assert.match(getThemeStyle('moody-plum').pattern, /damask-texture\.webp/)
+  assert.equal(moodyPlum.colors.background, '#200D19')
   assert.notEqual(getThemeStyle('midnight').nav, getThemeStyle('moody-plum').nav)
   assert.match(getThemeStyle('forest-cabin').pattern, /radial-gradient/)
-  assert.equal(getThemeStyle('unknown').radius, getThemeStyle('honey-classic').radius)
+  assert.equal(getThemeStyle('unknown').nav, getThemeStyle('honey-classic').nav)
 })
 
 test('protected presets retain their established visual treatments while named themes stay distinctive', () => {

@@ -11,7 +11,15 @@ import {
   setFinancialStoragePreference
 } from './financialStoragePreference.js'
 import { openStagedFinancialStore } from './stagedFinancialStore.js'
-import { loadThemeSettings } from './themeData.js'
+import {
+  FONT_STYLES,
+  getThemeBackground,
+  getThemeStyle,
+  LINE_SPACING,
+  loadThemeSettings,
+  previewTextColor
+} from './themeData.js'
+import { MASTER_LAYOUT } from './layoutData.js'
 
 export const PRODUCTION_FINANCIAL_DATABASE = 'money-honey-financial-store-v1'
 
@@ -69,7 +77,61 @@ export default function FinancialStorageBootstrap() {
   const busy = useRef(false)
   const inspection = useRef(null)
   const mounted = useRef(false)
-  const isMoodyPlum = loadThemeSettings().themeId === 'moody-plum'
+  const activeTheme = loadThemeSettings()
+  const themeStyle = getThemeStyle(activeTheme.themeId)
+  const isCustomTheme = activeTheme.themeId.startsWith('custom-')
+  const themeBackground = getThemeBackground(activeTheme)
+  const isGradientBackground = activeTheme.backgroundStyle?.type === 'gradient'
+  const themeBackgroundImage = isGradientBackground
+    ? themeBackground
+    : isCustomTheme ? 'none' : themeStyle.pattern
+  const themeBackgroundSize = isGradientBackground || isCustomTheme ? 'auto' : themeStyle.patternSize
+  const themeColor = isGradientBackground
+    ? activeTheme.backgroundStyle.color1 ?? activeTheme.colors.background
+    : activeTheme.colors.background
+  const themeStatusColor = themeStyle.statusBar ?? themeColor
+  const isDarkTheme = previewTextColor(themeColor) === '#fffaf2'
+  const themeBorder = themeStyle.cardBorder ?? `${activeTheme.colors.accent}66`
+  const themeVariables = {
+    '--theme-background': themeBackground,
+    '--theme-card': activeTheme.colors.card,
+    '--theme-card-surface': themeStyle.cardBackground ?? activeTheme.colors.card,
+    '--theme-accent': activeTheme.colors.accent,
+    '--theme-text': activeTheme.colors.text,
+    '--theme-secondary-text': themeStyle.secondaryText ?? previewTextColor(activeTheme.colors.card),
+    '--theme-muted-text': themeStyle.secondaryText ?? previewTextColor(activeTheme.colors.card),
+    '--theme-card-padding': MASTER_LAYOUT.cardPadding,
+    '--theme-card-gap': MASTER_LAYOUT.cardGap,
+    '--theme-card-border': themeBorder,
+    '--theme-divider': themeStyle.dividerColor ?? `${activeTheme.colors.accent}40`,
+    '--theme-border': themeBorder,
+    '--theme-heading-font': FONT_STYLES[activeTheme.headingFont].family,
+    '--theme-body-font': FONT_STYLES[activeTheme.bodyFont].family,
+    '--theme-line-spacing': LINE_SPACING[activeTheme.lineSpacing ?? 'normal'],
+    '--theme-radius': MASTER_LAYOUT.cardRadius,
+    '--theme-shadow': activeTheme.themeId === 'moody-plum'
+      ? '0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.05)'
+      : themeStyle.shadow,
+    '--theme-pattern': isGradientBackground
+      ? themeBackground
+      : isCustomTheme ? 'none' : themeStyle.pattern,
+    '--theme-pattern-size': isGradientBackground || isCustomTheme ? 'auto' : themeStyle.patternSize,
+    '--theme-button-text': previewTextColor(activeTheme.colors.accent, '#000000', '#FFFFFF'),
+    '--theme-separator-text': themeStyle.navActive ?? activeTheme.colors.accent
+  }
+
+  useEffect(() => {
+    const root = document.documentElement
+    root.style.setProperty('--app-background', themeBackground)
+    root.style.setProperty('--app-status-background', themeStatusColor)
+    root.style.setProperty('--app-status-scrim', isDarkTheme ? 'transparent' : 'rgba(0, 0, 0, 0.65)')
+    root.style.setProperty('--app-background-image', themeBackgroundImage)
+    root.style.setProperty('--app-background-size', themeBackgroundSize)
+    root.style.colorScheme = isDarkTheme ? 'dark' : 'light'
+
+    const themeColorMeta = document.querySelector('meta[name="theme-color"]')
+    if (themeColorMeta) themeColorMeta.setAttribute('content', themeStatusColor)
+  }, [isDarkTheme, themeBackground, themeBackgroundImage, themeBackgroundSize, themeStatusColor])
 
   async function inspectStorage() {
     if (inspection.current) return inspection.current
@@ -226,8 +288,8 @@ export default function FinancialStorageBootstrap() {
   }
   return (
     <main
-      className={`financial-storage-upgrade${isMoodyPlum ? ' theme-moody-plum' : ''}`}
-      style={{ maxWidth: 520, margin: '40px auto', padding: 20, color: '#493320', background: '#FFF8ED', borderRadius: 16 }}
+      className={`financial-storage-upgrade theme-${activeTheme.themeId}`}
+      style={themeVariables}
     >
       <h1>One-time secure storage upgrade</h1>
       <p>Money Honey can move your saved financial data and preferences into transactional browser storage. Your localStorage records will remain as a recovery copy.</p>

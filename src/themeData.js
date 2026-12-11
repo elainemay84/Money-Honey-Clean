@@ -96,7 +96,6 @@ export const LINE_SPACING_LABELS = {
 
 export const THEME_STYLES = {
   'honey-classic': {
-    radius: '16px',
     shadow: '0 8px 20px rgba(139, 91, 28, 0.12)',
     pattern: 'radial-gradient(circle at 12px 12px, rgba(184, 117, 34, 0.08) 0 2px, transparent 2.5px)',
     patternSize: '24px 24px',
@@ -104,7 +103,6 @@ export const THEME_STYLES = {
     buttonText: '#FFFFFF'
   },
   'funky-pop': {
-    radius: '18px',
     shadow: '5px 5px 0 rgba(62, 33, 64, 0.16)',
     pattern: 'linear-gradient(135deg, #F33C9A 0%, #FF8F68 48%, #FFF09A 100%)',
     patternSize: '100% 100%',
@@ -115,7 +113,6 @@ export const THEME_STYLES = {
     buttonText: '#FFFFFF'
   },
   'pink-sugar': {
-    radius: '18px',
     shadow: '0 14px 32px rgba(142, 53, 94, 0.2), 0 4px 10px rgba(142, 53, 94, 0.1)',
     pattern: 'radial-gradient(ellipse at 12% 8%, rgba(255, 255, 255, 0.64) 0%, transparent 34%), radial-gradient(ellipse at 88% 20%, rgba(255, 240, 248, 0.55) 0%, transparent 32%), radial-gradient(ellipse at 14% 82%, rgba(244, 166, 202, 0.54) 0%, transparent 42%), radial-gradient(ellipse at 92% 88%, rgba(255, 230, 241, 0.62) 0%, transparent 38%), radial-gradient(ellipse at 56% 48%, rgba(249, 199, 222, 0.64) 0%, transparent 58%), linear-gradient(135deg, #FFE6F1 0%, #F9C7DE 42%, #F4A6CA 74%, #EFA0C7 100%)',
     patternSize: 'auto',
@@ -126,13 +123,10 @@ export const THEME_STYLES = {
     buttonText: '#FFFFFF'
   },
   'moody-plum': {
-    radius: '14px',
     shadow: '0 10px 24px rgba(0, 0, 0, 0.24)',
     cardBackground: 'linear-gradient(145deg, #57213E 0%, #381424 55%, #28101F 100%)',
     pattern: 'linear-gradient(rgba(32, 13, 25, 0.1), rgba(32, 13, 25, 0.22)), url("/themes/moody-plum/damask-texture.webp")',
     patternSize: '100% 100%, cover',
-    cardPadding: '14px',
-    cardGap: '10px',
     cardBorder: 'rgba(211, 173, 118, 0.65)',
     dividerColor: 'rgba(211, 173, 118, 0.25)',
     clearedTransactionBackground: '#301522',
@@ -148,7 +142,6 @@ export const THEME_STYLES = {
     buttonText: '#F5E9E5'
   },
   midnight: {
-    radius: '12px',
     shadow: '0 8px 24px rgba(0, 0, 0, 0.28)',
     pattern: 'linear-gradient(45deg, transparent 42%, rgba(135, 152, 181, 0.12) 43% 46%, transparent 47% 100%), linear-gradient(135deg, transparent 42%, rgba(135, 152, 181, 0.08) 43% 46%, transparent 47% 100%), linear-gradient(90deg, transparent 48%, rgba(212, 220, 232, 0.06) 49% 51%, transparent 52%)',
     patternSize: '38px 38px, 38px 38px, 76px 76px',
@@ -156,7 +149,6 @@ export const THEME_STYLES = {
     buttonText: '#EEF2F4'
   },
   'forest-cabin': {
-    radius: '14px',
     shadow: '0 7px 18px rgba(36, 53, 42, 0.16)',
     pattern: 'radial-gradient(ellipse at 10px 8px, rgba(82, 116, 91, 0.14) 0 2px, transparent 2.5px), radial-gradient(ellipse at 28px 22px, rgba(36, 53, 42, 0.1) 0 3px, transparent 3.5px), linear-gradient(68deg, transparent 42%, rgba(82, 116, 91, 0.08) 43% 46%, transparent 47% 100%)',
     patternSize: '46px 38px, 62px 52px, 54px 58px',
@@ -166,7 +158,6 @@ export const THEME_STYLES = {
     buttonText: '#F7F1E5'
   },
   bookstore: {
-    radius: '8px',
     shadow: '0 5px 14px rgba(56, 39, 29, 0.16)',
     pattern: 'repeating-linear-gradient(0deg, rgba(141, 93, 59, 0.07) 0 1px, transparent 1px 7px), repeating-linear-gradient(90deg, rgba(93, 58, 38, 0.035) 0 1px, transparent 1px 11px), radial-gradient(circle at 22px 18px, rgba(141, 93, 59, 0.08) 0 1px, transparent 1.5px)',
     patternSize: '100% 7px, 11px 100%, 44px 36px',
@@ -174,7 +165,6 @@ export const THEME_STYLES = {
     buttonText: '#FFF9EC'
   },
   'desert-cactus': {
-    radius: '15px',
     shadow: '0 7px 18px rgba(117, 68, 46, 0.15)',
     pattern: 'conic-gradient(from 225deg at 50% 115%, rgba(185, 104, 77, 0.14) 0 8%, transparent 8% 16%, rgba(185, 104, 77, 0.14) 16% 24%, transparent 24% 32%, rgba(185, 104, 77, 0.14) 32% 40%, transparent 40% 100%), linear-gradient(45deg, transparent 0 44%, rgba(73, 51, 38, 0.08) 45% 48%, transparent 49% 100%)',
     patternSize: '92px 74px, 34px 26px',
@@ -182,7 +172,6 @@ export const THEME_STYLES = {
     buttonText: '#FFF9F1'
   },
   'sage-stone': {
-    radius: '12px',
     shadow: '0 5px 16px rgba(53, 64, 51, 0.12)',
     pattern: 'radial-gradient(ellipse at 15px 10px, rgba(125, 146, 112, 0.13) 0 3px, transparent 3.5px), radial-gradient(ellipse at 30px 24px, rgba(53, 64, 51, 0.07) 0 4px, transparent 4.5px), linear-gradient(112deg, transparent 0 46%, rgba(125, 146, 112, 0.07) 47% 49%, transparent 50% 100%)',
     patternSize: '48px 38px, 66px 54px, 72px 64px',
@@ -190,7 +179,6 @@ export const THEME_STYLES = {
     buttonText: '#FFFDF5'
   },
   pink: {
-    radius: '18px',
     shadow: '0 7px 18px rgba(216, 79, 139, 0.16)',
     pattern: 'radial-gradient(circle at 50% 100%, rgba(216, 79, 139, 0.1) 0 18px, transparent 19px), radial-gradient(circle at 0 0, rgba(248, 174, 202, 0.14) 0 14px, transparent 15px)',
     patternSize: '54px 34px, 58px 44px',
@@ -198,7 +186,6 @@ export const THEME_STYLES = {
     buttonText: '#FFFFFF'
   },
   sage: {
-    radius: '14px',
     shadow: '0 6px 16px rgba(48, 64, 53, 0.12)',
     pattern: 'linear-gradient(72deg, transparent 0 44%, rgba(113, 139, 107, 0.09) 45% 48%, transparent 49% 100%), radial-gradient(ellipse at 80% 20%, rgba(176, 196, 163, 0.12) 0 14px, transparent 15px)',
     patternSize: '42px 48px, 72px 58px',
@@ -206,7 +193,6 @@ export const THEME_STYLES = {
     buttonText: '#FFFFFF'
   },
   glam: {
-    radius: '18px',
     shadow: '0 7px 20px rgba(154, 78, 120, 0.18)',
     pattern: 'radial-gradient(circle at 20px 20px, rgba(212, 170, 114, 0.18) 0 2px, transparent 2.5px), conic-gradient(from 45deg at 72% 28%, transparent 0 22%, rgba(154, 78, 120, 0.08) 23% 27%, transparent 28% 100%)',
     patternSize: '36px 36px, 74px 74px',
@@ -214,7 +200,6 @@ export const THEME_STYLES = {
     buttonText: '#FFF8FC'
   },
   monstera: {
-    radius: '16px',
     shadow: '0 7px 18px rgba(35, 67, 49, 0.14)',
     pattern: 'radial-gradient(ellipse at 9px 12px, rgba(62, 120, 87, 0.14) 0 3px, transparent 3.5px), linear-gradient(64deg, transparent 45%, rgba(35, 67, 49, 0.08) 46% 49%, transparent 50% 100%)',
     patternSize: '24px 28px, 42px 50px',
@@ -222,7 +207,6 @@ export const THEME_STYLES = {
     buttonText: '#F5FFF6'
   },
   'retro-groovy': {
-    radius: '16px',
     shadow: '4px 4px 0 rgba(74, 46, 61, 0.15)',
     pattern: 'radial-gradient(ellipse at 50% 110%, transparent 0 18px, rgba(213, 107, 61, 0.12) 19px 22px, transparent 23px 34px, rgba(202, 154, 55, 0.1) 35px 38px, transparent 39px)',
     patternSize: '72px 52px',
@@ -230,7 +214,6 @@ export const THEME_STYLES = {
     buttonText: '#FFF9EC'
   },
   'modern-minimal': {
-    radius: '10px',
     shadow: '0 4px 12px rgba(36, 39, 43, 0.09)',
     pattern: 'linear-gradient(90deg, rgba(93, 102, 112, 0.06) 0 1px, transparent 1px 32px), linear-gradient(0deg, rgba(93, 102, 112, 0.04) 0 1px, transparent 1px 32px)',
     patternSize: '32px 32px',
@@ -238,7 +221,6 @@ export const THEME_STYLES = {
     buttonText: '#FFFFFF'
   },
   'preppy-navy': {
-    radius: '14px',
     shadow: '0 6px 16px rgba(41, 76, 115, 0.14)',
     pattern: 'linear-gradient(90deg, rgba(41, 76, 115, 0.08) 0 2px, transparent 2px 12px), linear-gradient(0deg, rgba(214, 91, 82, 0.07) 0 2px, transparent 2px 12px)',
     patternSize: '12px 12px',
@@ -246,7 +228,6 @@ export const THEME_STYLES = {
     buttonText: '#FFFFFF'
   },
   'coastal-clean': {
-    radius: '16px',
     shadow: '0 6px 16px rgba(36, 67, 70, 0.12)',
     pattern: 'radial-gradient(ellipse at 50% 100%, transparent 0 18px, rgba(76, 154, 153, 0.1) 19px 20px, transparent 21px 30px)',
     patternSize: '64px 32px',
@@ -256,7 +237,6 @@ export const THEME_STYLES = {
     buttonText: '#FFFFFF'
   },
   'sunflower-farmhouse': {
-    radius: '12px',
     shadow: '0 6px 16px rgba(75, 64, 40, 0.14)',
     pattern: 'radial-gradient(circle at 50% 50%, rgba(199, 149, 36, 0.16) 0 4px, transparent 4.5px), conic-gradient(from 0deg at 50% 50%, rgba(199, 149, 36, 0.08) 0 8%, transparent 8% 25%, rgba(199, 149, 36, 0.08) 25% 33%, transparent 33% 50%, rgba(199, 149, 36, 0.08) 50% 58%, transparent 58% 75%, rgba(199, 149, 36, 0.08) 75% 83%, transparent 83% 100%)',
     patternSize: '42px 42px',
@@ -264,7 +244,6 @@ export const THEME_STYLES = {
     buttonText: '#FFFDF5'
   },
   'lavender-garden': {
-    radius: '16px',
     shadow: '0 7px 18px rgba(59, 49, 80, 0.13)',
     pattern: 'radial-gradient(ellipse at 10px 10px, rgba(139, 118, 174, 0.13) 0 3px, transparent 3.5px), radial-gradient(ellipse at 22px 22px, rgba(114, 143, 111, 0.1) 0 3px, transparent 3.5px)',
     patternSize: '34px 36px',
@@ -272,7 +251,6 @@ export const THEME_STYLES = {
     buttonText: '#FFFFFF'
   },
   'cherry-cola': {
-    radius: '10px',
     shadow: '0 6px 16px rgba(64, 38, 40, 0.16)',
     pattern: 'radial-gradient(ellipse at 50% 120%, transparent 0 18px, rgba(165, 61, 69, 0.1) 19px 21px, transparent 22px 32px)',
     patternSize: '64px 40px',
