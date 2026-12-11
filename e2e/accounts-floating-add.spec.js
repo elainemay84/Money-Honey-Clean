@@ -31,7 +31,10 @@ test('transaction add stays fixed, clear of the register and navigation in every
       buttons.map(button => button.getAttribute('aria-pressed')))
     let firstRect
     for (const fraction of [0, 0.5, 1]) {
-      await page.evaluate(value => window.scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * value), fraction)
+      await page.evaluate(value => {
+        const scroll = document.querySelector('.app-scroll')
+        scroll.scrollTop = (scroll.scrollHeight - scroll.clientHeight) * value
+      }, fraction)
       const geometry = await page.evaluate(() => {
         const button = document.querySelector('.account-add-fixed')
         const nav = document.querySelector('nav')
@@ -39,7 +42,7 @@ test('transaction add stays fixed, clear of the register and navigation in every
           const box = element.getBoundingClientRect()
           return { left: box.left, right: box.right, top: box.top, bottom: box.bottom }
         }
-        return { button: rect(button), nav: rect(nav), position: getComputedStyle(button).position,
+        return { button: rect(button), nav: rect(nav), scroll: rect(document.querySelector('.app-scroll')), position: getComputedStyle(button).position,
           fields: [...document.querySelectorAll('.account-transaction-date, .account-transaction-amount, .account-transaction-running')].map(rect) }
       })
       expect(geometry.position, theme.id).toBe('fixed')
@@ -49,7 +52,8 @@ test('transaction add stays fixed, clear of the register and navigation in every
       if (firstRect) expect(Math.abs(geometry.button.top - firstRect.top), theme.id).toBeLessThan(1)
       firstRect = geometry.button
       for (const field of geometry.fields) {
-        const overlaps = field.left < geometry.button.right && field.right > geometry.button.left
+        const visible = field.bottom > geometry.scroll.top && field.top < geometry.scroll.bottom
+        const overlaps = visible && field.left < geometry.button.right && field.right > geometry.button.left
           && field.top < geometry.button.bottom && field.bottom > geometry.button.top
         expect(overlaps, theme.id).toBe(false)
       }

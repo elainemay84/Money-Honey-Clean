@@ -29,7 +29,7 @@ test('Moody Plum keeps long Bills cards and interior backgrounds consistent', as
       nested: nested.backgroundImage,
       nestedColor: nested.backgroundColor,
       headingTop: document.querySelector('.bills-page-header').getBoundingClientRect().top,
-      shellPadding: parseFloat(getComputedStyle(shell).paddingTop)
+      shellPadding: parseFloat(getComputedStyle(shell.querySelector('.app-scroll')).paddingTop)
     }
   })
   expect(styles.background).toBe(home.background)

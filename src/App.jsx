@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Accounts from './Accounts'
 import HomeAddMenu from './HomeAddMenu'
 import Debt from './Debt'
@@ -63,6 +63,8 @@ function readBillSchedules(storage, indexedSession) {
 }
 
 function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
+  const shellRef = useRef(null)
+  const navRef = useRef(null)
   const readStorage = indexedSession?.storage ?? localStorage
   const [today, setToday] = useState(getTodayDate)
   const [bills, setBills] = useState(() => readBillSchedules(readStorage, indexedSession).bills)
@@ -281,11 +283,23 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
 
     const appRoot = document.getElementById('root')
     if (!appRoot) return
-    const scrollableElements = [appRoot, ...appRoot.querySelectorAll('[role="dialog"]')]
+    const scrollableElements = [appRoot, ...appRoot.querySelectorAll('.app-scroll, [role="dialog"]')]
     scrollableElements.forEach(element => {
       element.scrollTop = 0
     })
   }, [activePage, settingsView])
+
+  useEffect(() => {
+    const nav = navRef.current
+    const shell = shellRef.current
+    if (!nav || !shell) return undefined
+    const updateHeight = () => shell.style.setProperty('--app-nav-height', `${nav.offsetHeight}px`)
+    updateHeight()
+    if (!window.ResizeObserver) return undefined
+    const observer = new window.ResizeObserver(updateHeight)
+    observer.observe(nav)
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     const refreshAccountData = () => setAccountData(loadSavedAccountData(readStorage))
@@ -363,9 +377,9 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
 
   return (
     <div
+      ref={shellRef}
       className={`app-shell appearance-${appearanceSize} theme-${activeTheme.themeId} theme-typography theme-customized`}
       style={{
-      minHeight: '100svh',
       boxSizing: 'border-box',
       color: activeTheme.colors.text,
       fontFamily: 'Arial, sans-serif',
@@ -405,10 +419,10 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
       '--theme-status-success-text': themeStyle.transactionIncomeText ?? '#1D6339',
       '--theme-danger-text': themeStyle.warningText ?? '#8F302D',
       '--theme-page-background-image': themeBackgroundImage,
-      '--theme-page-background-size': themeBackgroundSize,
-      padding: 'calc(24px + env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) calc(112px + env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left))'
+      '--theme-page-background-size': themeBackgroundSize
     }}
     >
+      <div className="app-scroll">
       {activeTheme.themeId === 'moody-plum' && (
         <span className={`theme-artwork ${activePage === 'Home' ? 'theme-home-floral' : 'theme-interior-floral'}`} aria-hidden="true" />
       )}
@@ -1130,15 +1144,11 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
     </section>
   </main>
 ) : null}
-
-
+      </div>
 
 <UpdateNotice />
-<nav style={{
-  position: 'fixed',
-  left: 24,
-  right: 24,
-  bottom: 'calc(env(safe-area-inset-bottom) + 8px)',
+<div className="app-navigation-dock">
+<nav ref={navRef} style={{
   zIndex: 15,
   display: 'flex',
   justifyContent: 'space-around',
@@ -1181,6 +1191,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
     </div>
   ))}
 </nav>
+</div>
 
     </div>
   )

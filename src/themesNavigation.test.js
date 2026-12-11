@@ -111,6 +111,22 @@ test('Themes back button returns to Settings without resetting the selected them
   assert.equal(browser.document.documentElement.style.getPropertyValue('--app-background'), '#171C24')
 })
 
+test('navigation stays outside the shared page scroller and changing pages resets its scroll position', async () => {
+  const container = await renderApp()
+  container.id = 'root'
+  const shell = container.querySelector('.app-shell')
+  const scroll = shell.querySelector('.app-scroll')
+  const nav = shell.querySelector('nav')
+  assert.ok(scroll.contains(shell.querySelector('main')))
+  assert.ok(!scroll.contains(nav))
+  assert.equal(nav.parentElement.className, 'app-navigation-dock')
+  scroll.scrollTop = 500
+  await click(findNavigationItem(container, 'Bills'))
+  assert.equal(scroll.scrollTop, 0)
+  assert.ok(scroll.contains(shell.querySelector('main')))
+  assert.equal(shell.querySelector('nav'), nav)
+})
+
 test('Settings no longer offers the Debt Integrity Audit or changes existing financial records', async () => {
   const schedule = createPaymentPlan([
     { dueDate: '2099-01-01', amount: 25, paid: true },
