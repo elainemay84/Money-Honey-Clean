@@ -3198,3 +3198,91 @@ code {
   border-color: var(--theme-danger-text) !important;
   color: #FFF4F2 !important;
 }
+
+.app-shell.theme-plain-jane nav > .theme-nav-item-active,
+.app-shell.theme-plain-jane .bill-list-month-heading {
+  background: #E5E7EB !important;
+}
+
+.app-shell.theme-plain-jane .responsive-page-title {
+  font-style: normal !important;
+}
+
+.app-shell.theme-plain-jane :is(button, input, select, textarea) {
+  font-family: var(--theme-body-font) !important;
+}
+
+.app-shell.theme-plain-jane.theme-customized main button:where(:not(main > button, .theme-preview, .budget-category-row, .report-row-button, .profile-action-button, .theme-primary-action, .theme-status-action, .theme-danger-action, .debt-fab-action, .settings-menu-list > button, .account-transaction-row button, [style*='transparent'], [style*='rgb(155, 70, 62)'], [style*='rgb(161, 40, 40)'], [style*='#9b463e' i], [style*='#a12828' i])),
+.app-shell.theme-plain-jane.theme-customized :is(.theme-secondary-action, .profile-action-button-secondary) {
+  background: #E5E7EB !important;
+  border-color: var(--theme-border) !important;
+  color: var(--theme-text) !important;
+}
+
+.app-shell.theme-plain-jane.theme-customized :is(
+  .theme-primary-action,
+  .debt-fab-action,
+  .settings-secure-storage button,
+  .profile-action-button:not(.profile-action-button-secondary):not(.profile-action-button-danger):not(:disabled),
+  main button[style*='background: rgb(184, 117, 34)']:not(:disabled),
+  main button[style*='background: #b87522' i]:not(:disabled),
+  main button[aria-pressed='true']:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+  main [role='tab'][aria-selected='true']
+) {
+  background: #42464D !important;
+  border-color: #42464D !important;
+  color: #FFFFFF !important;
+}
+
+.app-shell.theme-plain-jane :is(.theme-primary-action, .debt-fab-action, button[aria-pressed='true']:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button), [role='tab'][aria-selected='true']) :is(span, strong) {
+  color: inherit !important;
+}
+
+.app-shell.theme-plain-jane :is(.settings-appearance-icon, .settings-menu-icon, .theme-manual-icon) {
+  background: #E5E7EB !important;
+  color: #24272C !important;
+}
+
+.app-shell.theme-plain-jane :is(.account-transaction-row-cleared button, .theme-status-action-recorded, .profile-action-success),
+.app-shell.theme-plain-jane.theme-customized main [style*='color: rgb(33, 131, 75)'],
+.app-shell.theme-plain-jane.theme-customized main [style*='color: #21834b' i] {
+  color: #1D6339 !important;
+}
+
+.app-shell.theme-plain-jane.theme-customized :is([role='alert'], .profile-action-warning),
+.app-shell.theme-plain-jane.theme-customized main [style*='color: rgb(155, 70, 62)'],
+.app-shell.theme-plain-jane.theme-customized main [style*='color: #9b463e' i],
+.app-shell.theme-plain-jane.theme-customized main [style*='color: rgb(161, 40, 40)'],
+.app-shell.theme-plain-jane.theme-customized main [style*='color: #a12828' i] {
+  color: #9B2C2C !important;
+}
+
+.app-shell.theme-plain-jane.theme-customized main :is(
+  [style*='color: rgb(121, 80, 42)'],
+  [style*='color: #79502a' i],
+  [style*='color: rgb(155, 121, 85)'],
+  [style*='color: #9b7955' i]
+):not(.theme-preview):not(.theme-preview *):not(.theme-primary-action *):not(button[aria-pressed='true'] *):not([role='tab'][aria-selected='true'] *) {
+  color: #646970 !important;
+}
+
+.app-shell.theme-plain-jane progress,
+.app-shell.theme-plain-jane [role='progressbar'] {
+  accent-color: #42464D;
+}
+
+.app-shell.theme-plain-jane main :is(
+  [style*='background: rgb(184, 117, 34)'],
+  [style*='background: #b87522' i]
+):not(button):not(.theme-preview):not(.theme-preview *) {
+  background: #42464D !important;
+}
+
+.app-shell.theme-plain-jane main :is(
+  [style*='background: rgb(241, 238, 233)'],
+  [style*='background: #f1eee9' i],
+  [style*='background: rgb(245, 214, 165)'],
+  [style*='background: #f5d6a5' i]
+):not(button):not(.theme-preview):not(.theme-preview *) {
+  background: #E5E7EB !important;
+}

@@ -122,6 +122,28 @@ export const LINE_SPACING_LABELS = {
 }
 
 export const THEME_STYLES = {
+  'plain-jane': {
+    shadow: '0 1px 3px rgba(0, 0, 0, 0.06)',
+    cardBackground: '#FFFFFF',
+    pattern: 'none',
+    patternSize: 'auto',
+    border: '#D2D5DA',
+    cardBorder: '#D2D5DA',
+    dividerColor: '#D2D5DA',
+    clearedTransactionBackground: '#E5E7EB',
+    unclearedTransactionBackground: '#FFFFFF',
+    transactionIncomeText: '#1D6339',
+    transactionPendingText: '#646970',
+    secondaryText: '#646970',
+    warningText: '#9B2C2C',
+    buttonForeground: '#FFFFFF',
+    statusText: '#24272C',
+    separatorText: '#24272C',
+    nav: '#FFFFFF',
+    navActive: '#24272C',
+    navInactive: '#646970',
+    statusBar: '#F3F4F6'
+  },
   'honey-classic': {
     shadow: '0 8px 20px rgba(184, 115, 18, 0.12)',
     cardBackground: 'linear-gradient(145deg, #FFF5E3 0%, #F9E1B7 100%)',
@@ -488,6 +510,14 @@ export const THEME_PRESETS = [
     colors: { background: '#FFF1D6', card: '#F6DDAE', accent: '#D99516', text: '#482609' },
     headingFont: 'breeSerif',
     bodyFont: 'nunito'
+  },
+  {
+    id: 'plain-jane',
+    name: 'Plain Jane',
+    description: 'Simple, clean and distraction-free. Just your finances, without the extras.',
+    colors: { background: '#F3F4F6', card: '#FFFFFF', accent: '#42464D', text: '#24272C' },
+    headingFont: 'modernSans',
+    bodyFont: 'modernSans'
   },
   {
     id: 'moody-plum',
