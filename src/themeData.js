@@ -3,6 +3,7 @@ export const CUSTOM_THEME_STORAGE_KEY = 'money-honey-custom-themes'
 const THEME_PRESET_VERSION = 2
 const PINK_SUGAR_PRESET_VERSION = 3
 const AFTER_HOURS_PRESET_VERSION = 4
+const CABIN_PRESET_VERSION = 5
 const LEGACY_FUNKY_POP_COLORS = {
   background: '#FFF09A',
   card: '#FFF9ED',
@@ -20,6 +21,12 @@ const LEGACY_MIDNIGHT_COLORS = {
   card: '#2B333F',
   accent: '#8798B5',
   text: '#EEF2F4'
+}
+const LEGACY_CABIN_COLORS = {
+  background: '#E8EEE7',
+  card: '#FCFDFC',
+  accent: '#52745B',
+  text: '#24352A'
 }
 
 export const FONT_STYLES = {
@@ -234,13 +241,29 @@ export const THEME_STYLES = {
     buttonText: '#060E1C'
   },
   'forest-cabin': {
-    shadow: '0 7px 18px rgba(36, 53, 42, 0.16)',
-    pattern: 'radial-gradient(ellipse at 10px 8px, rgba(82, 116, 91, 0.14) 0 2px, transparent 2.5px), radial-gradient(ellipse at 28px 22px, rgba(36, 53, 42, 0.1) 0 3px, transparent 3.5px), linear-gradient(68deg, transparent 42%, rgba(82, 116, 91, 0.08) 43% 46%, transparent 47% 100%)',
-    patternSize: '46px 38px, 62px 52px, 54px 58px',
-    nav: '#2F4938',
-    navActive: '#F0DCB4',
-    navInactive: '#E8E9DC',
-    buttonText: '#F7F1E5'
+    shadow: '0 6px 18px rgba(24, 38, 25, 0.25)',
+    cardBackground: 'linear-gradient(145deg, #F2E4C8 0%, #D9C5A0 100%)',
+    pattern: 'url("/themes/forest-cabin/shared-background.png")',
+    homePattern: 'url("/themes/forest-cabin/home-background.png")',
+    interiorPattern: 'url("/themes/forest-cabin/shared-background.png")',
+    patternSize: 'cover',
+    border: '#79502E',
+    cardBorder: '#9E7C52',
+    dividerColor: '#B69B73',
+    clearedTransactionBackground: '#E7EED9',
+    unclearedTransactionBackground: '#FBF2DF',
+    transactionIncomeText: '#35782C',
+    transactionPendingText: '#79502E',
+    secondaryText: '#60482E',
+    warningText: '#8F302D',
+    buttonForeground: '#292319',
+    statusText: '#292319',
+    separatorText: '#F2E4C8',
+    nav: '#79502E',
+    navActive: '#DDA34F',
+    navInactive: '#F2E4C8',
+    statusBar: '#182619',
+    buttonText: '#292319'
   },
   bookstore: {
     shadow: '0 5px 14px rgba(56, 39, 29, 0.16)',
@@ -500,10 +523,10 @@ export const THEME_PRESETS = [
   },
   {
     id: 'forest-cabin',
-    name: 'Forest Cabin',
-    description: 'Evergreen, sage, and warm wood',
-    colors: { background: '#E8EEE7', card: '#FCFDFC', accent: '#52745B', text: '#24352A' },
-    headingFont: 'berkshireSwash',
+    name: 'The Cabin',
+    description: 'A cozy woodland retreat with rustic wood, warm parchment, evergreen forests and glowing cabin lights.',
+    colors: { background: '#182619', card: '#F2E4C8', accent: '#DDA34F', text: '#292319' },
+    headingFont: 'fraunces',
     bodyFont: 'outfit'
   },
   {
@@ -577,7 +600,9 @@ export function loadThemeSettings(storage = localStorage) {
       : saved?.presetVersion === THEME_PRESET_VERSION
       ? saved?.themeId
       : (saved?.themeId === 'funky-pop' ? 'pink-sugar' : saved?.themeId)
-    const savedColors = saved?.themeId === 'midnight' && saved?.presetVersion !== AFTER_HOURS_PRESET_VERSION
+    const savedColors = saved?.themeId === 'forest-cabin' && saved?.presetVersion !== CABIN_PRESET_VERSION
+      ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_CABIN_COLORS[key]))
+      : saved?.themeId === 'midnight' && saved?.presetVersion !== AFTER_HOURS_PRESET_VERSION
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_MIDNIGHT_COLORS[key]))
       : saved?.themeId === 'pink-sugar' && saved?.presetVersion !== PINK_SUGAR_PRESET_VERSION
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_PINK_SUGAR_COLORS[key]))
@@ -615,7 +640,8 @@ export function saveThemeSettings(settings, storage = localStorage) {
     ?? loadCustomThemes(storage).find(theme => theme.id === settings.themeId)
     ?? defaultTheme
   const value = {
-    presetVersion: preset.id === 'pink-sugar' ? PINK_SUGAR_PRESET_VERSION
+    presetVersion: preset.id === 'forest-cabin' ? CABIN_PRESET_VERSION
+      : preset.id === 'pink-sugar' ? PINK_SUGAR_PRESET_VERSION
       : preset.id === 'midnight' ? AFTER_HOURS_PRESET_VERSION : THEME_PRESET_VERSION,
     themeId: preset.id,
     headingFont: FONT_STYLES[settings.headingFont] ? settings.headingFont : preset.headingFont,
