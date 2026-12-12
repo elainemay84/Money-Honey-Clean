@@ -147,6 +147,20 @@ test('theme page backgrounds use the optional Home and shared interior artwork',
   await click(findButton(container, 'Settings'))
   await click(findButton(container, 'Themes & Fonts'))
   assert.match(rootStyle.getPropertyValue('--app-background-image'), /funky-pop\/shared-background\.png/)
+
+  await click(findButton(container, 'Pink Sugar'))
+  assert.match(rootStyle.getPropertyValue('--app-background-image'), /pink-sugar\/shared-background\.png/)
+  assert.equal(rootStyle.getPropertyValue('--app-background-size'), 'cover')
+  assert.equal(shell.style.getPropertyValue('--theme-transaction-cleared-bg'), '#F3B9C5')
+  assert.equal(shell.style.getPropertyValue('--theme-transaction-uncleared-bg'), '#FCE9ED')
+  assert.equal(shell.style.getPropertyValue('--theme-income-text'), '#1D6339')
+  await click(findNavigationItem(container, 'Home'))
+  assert.match(rootStyle.getPropertyValue('--app-background-image'), /pink-sugar\/home-background\.png/)
+  for (const page of ['Accounts', 'Bills', 'Debt', 'More']) {
+    await click(findNavigationItem(container, page))
+    assert.match(rootStyle.getPropertyValue('--app-background-image'), /pink-sugar\/shared-background\.png/)
+    assert.equal(rootStyle.getPropertyValue('--app-background-size'), 'cover')
+  }
 })
 
 test('Buzz Buzz Home decorates only the three requested cards without blocking Debt navigation', async () => {
@@ -196,13 +210,13 @@ test('Buzz Buzz settings use theme colors and theme previews show available Home
   assert.match(preview('Miami Vice').style.getPropertyValue('--preview-pattern'), /funky-pop\/home-background\.png/)
   assert.match(preview('Miami Vice').style.getPropertyValue('--preview-pattern'), /^linear-gradient\(#080B2040, #080B2040\)/)
   assert.match(preview('Midnight').style.getPropertyValue('--preview-pattern'), /linear-gradient/)
-  assert.equal(preview('Pink Sugar').style.getPropertyValue('--preview-pattern'), 'none')
+  assert.match(preview('Pink Sugar').style.getPropertyValue('--preview-pattern'), /^linear-gradient\(#FCE9ED40, #FCE9ED40\).*pink-sugar\/home-background\.png/)
   const presetNames = [...container.querySelectorAll('.theme-preview strong')].map(item => item.textContent)
   assert.ok(presetNames.includes('Sage & Stone'))
   assert.ok(presetNames.includes('Pink Sugar'))
   assert.ok(!presetNames.includes('Pink'))
   assert.ok(!presetNames.includes('Sage'))
-  for (const name of ['Buzz Buzz', 'Moody Plum', 'Miami Vice']) {
+  for (const name of ['Buzz Buzz', 'Moody Plum', 'Miami Vice', 'Pink Sugar']) {
     const card = preview(name)
     assert.match(card.style.getPropertyValue('--preview-pattern'), /^linear-gradient/)
     assert.equal(card.querySelectorAll('.theme-preview-swatch').length, 3)

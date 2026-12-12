@@ -26,26 +26,34 @@ test('focused themes use their coordinated navigation colors', () => {
   assert.equal(getThemeStyle('forest-cabin').nav, '#2F4938')
   assert.equal(getThemeStyle('forest-cabin').navActive, '#F0DCB4')
   assert.equal(getThemeStyle('forest-cabin').navInactive, '#E8E9DC')
-  assert.equal(getThemeStyle('pink-sugar').nav, '#F7D4E5')
-  assert.equal(getThemeStyle('pink-sugar').navActive, '#8B2854')
-  assert.equal(getThemeStyle('pink-sugar').navInactive, '#674457')
+  assert.equal(getThemeStyle('pink-sugar').nav, '#C77586')
+  assert.equal(getThemeStyle('pink-sugar').navActive, '#35101C')
+  assert.equal(getThemeStyle('pink-sugar').navInactive, '#35101C')
   assert.equal(getThemeStyle('funky-pop').nav, 'linear-gradient(145deg, #160D29 0%, #080B20 100%)')
   assert.equal(getThemeStyle('funky-pop').navActive, '#FF1493')
   assert.equal(getThemeStyle('funky-pop').navInactive, '#D7BFD9')
 })
 
-test('Pink Sugar keeps its soft rosy glass palette alongside Miami Vice', () => {
+test('Pink Sugar uses the approved palette and page-specific artwork', () => {
   const pinkSugar = THEME_PRESETS.find(theme => theme.id === 'pink-sugar')
+  const style = getThemeStyle('pink-sugar')
   assert.deepEqual(pinkSugar.colors, {
-    background: '#F4A6CA',
-    card: '#FBE2EF',
-    accent: '#D9367D',
-    text: '#4A1830'
+    background: '#FCE9ED',
+    card: '#F8CDD5',
+    accent: '#C77586',
+    text: '#851C3C'
   })
-  assert.equal(getThemeStyle('pink-sugar').statusBar, '#F4A6CA')
-  assert.match(getThemeStyle('pink-sugar').pattern, /linear-gradient/)
-  assert.match(getThemeStyle('pink-sugar').pattern, /radial-gradient\(ellipse/)
-  assert.doesNotMatch(getThemeStyle('pink-sugar').pattern, /repeating-linear-gradient/)
+  assert.equal(pinkSugar.headingFont, 'pacifico')
+  assert.equal(pinkSugar.bodyFont, 'poppins')
+  assert.match(style.cardBackground, /#FCE9ED.*#F8CDD5/)
+  assert.equal(style.clearedTransactionBackground, '#F3B9C5')
+  assert.equal(style.unclearedTransactionBackground, '#FCE9ED')
+  assert.equal(style.transactionIncomeText, '#1D6339')
+  assert.match(getThemeBackgroundPattern(style, 'Home'), /pink-sugar\/home-background\.png/)
+  for (const page of ['Accounts', 'Transactions', 'Bills', 'Budgets', 'Debt', 'Payoff Planner', 'Reports', 'More', 'Settings', 'Themes & Fonts']) {
+    assert.match(getThemeBackgroundPattern(style, page), /pink-sugar\/shared-background\.png/)
+  }
+  assert.equal(style.patternSize, 'cover')
   assert.equal(getThemeStyle('funky-pop').navActive, '#FF1493')
 })
 
@@ -354,7 +362,7 @@ test('all themes use the Moody Plum master layout while aesthetic tokens stay in
 
 test('protected presets retain their established visual treatments while named themes stay distinctive', () => {
   assert.equal(getThemeStyle('funky-pop').patternSize, 'cover')
-  assert.equal(getThemeStyle('pink-sugar').patternSize, 'auto')
+  assert.equal(getThemeStyle('pink-sugar').patternSize, 'cover')
   assert.match(getThemeStyle('bookstore').pattern, /repeating-linear-gradient/)
   assert.match(getThemeStyle('desert-cactus').pattern, /conic-gradient/)
   assert.match(getThemeStyle('midnight').pattern, /linear-gradient\(45deg/)
@@ -412,6 +420,41 @@ test('original Funky Pop colors migrate selectively while preserving overrides a
   assert.deepEqual(JSON.parse(globalThis.localStorage.getItem(THEME_STORAGE_KEY)), savedTheme)
   assert.equal(globalThis.localStorage.getItem('money-honey-account-data'), accountData)
 
+  restore()
+})
+
+test('Pink Sugar legacy preset colors migrate without changing overrides or other preferences', () => {
+  const savedTheme = {
+    presetVersion: 2,
+    themeId: 'pink-sugar',
+    headingFont: 'dancingScript',
+    bodyFont: 'poppins',
+    appFont: 'poppins',
+    lineSpacing: 'relaxed',
+    backgroundStyle: { type: 'gradient', color1: '#101020', color2: '#303040', direction: 'diagonal' },
+    colors: { background: '#F4A6CA', card: '#FBE2EF', accent: '#123456', text: '#4A1830' }
+  }
+  const customThemes = JSON.stringify([{ id: 'custom-test', name: 'Test', colors: { background: '#111111', card: '#222222', accent: '#333333', text: '#FFFFFF' } }])
+  const accountData = JSON.stringify({ accounts: [{ id: 'preserved' }] })
+  const restore = withStorage({
+    [THEME_STORAGE_KEY]: JSON.stringify(savedTheme),
+    [CUSTOM_THEME_STORAGE_KEY]: customThemes,
+    'money-honey-account-data': accountData
+  })
+  const loaded = loadThemeSettings()
+  assert.deepEqual(loaded.colors, { background: '#FCE9ED', card: '#F8CDD5', accent: '#123456', text: '#851C3C' })
+  assert.equal(loaded.themeId, 'pink-sugar')
+  assert.equal(loaded.headingFont, savedTheme.headingFont)
+  assert.equal(loaded.bodyFont, savedTheme.bodyFont)
+  assert.equal(loaded.lineSpacing, savedTheme.lineSpacing)
+  assert.deepEqual(loaded.backgroundStyle, savedTheme.backgroundStyle)
+  assert.equal(globalThis.localStorage.getItem(THEME_STORAGE_KEY), JSON.stringify(savedTheme))
+  assert.equal(globalThis.localStorage.getItem(CUSTOM_THEME_STORAGE_KEY), customThemes)
+  assert.equal(globalThis.localStorage.getItem('money-honey-account-data'), accountData)
+  saveThemeSettings(loaded)
+  assert.deepEqual(loadThemeSettings().colors, loaded.colors)
+  saveThemeSettings({ ...loaded, colors: { ...loaded.colors, accent: '#D9367D' } })
+  assert.equal(loadThemeSettings().colors.accent, '#D9367D')
   restore()
 })
 
