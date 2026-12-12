@@ -3276,7 +3276,7 @@ code {
   [style*='color: #79502a' i],
   [style*='color: rgb(155, 121, 85)'],
   [style*='color: #9b7955' i]
-):not(.theme-preview):not(.theme-preview *):not(.theme-primary-action *):not(button[aria-pressed='true'] *):not([role='tab'][aria-selected='true'] *) {
+):not(.theme-preview):not(.theme-preview *):not(.bills-segmented-option):not(.theme-primary-action *):not(button[aria-pressed='true'] *):not([role='tab'][aria-selected='true'] *) {
   color: #646970 !important;
 }
 

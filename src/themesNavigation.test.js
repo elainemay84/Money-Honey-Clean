@@ -94,6 +94,31 @@ test('Plain Jane preview and selection retain the shared layout without artwork'
   await click(findNavigationItem(container, 'Bills'))
   assert.equal(browser.document.documentElement.style.getPropertyValue('--app-background-image'), 'none')
   assert.equal(shell.querySelector('.theme-artwork'), null)
+
+  const style = browser.document.createElement('style')
+  const css = readFileSync(new URL('./index.css', import.meta.url), 'utf8')
+  style.textContent = css
+  browser.document.head.append(style)
+  try {
+    const rules = [...style.sheet.cssRules].filter(rule => rule.selectorText)
+    const mutedSelector = css.match(/(\.app-shell\.theme-plain-jane\.theme-customized main :is\(\s*\[style\*='color: rgb\(121, 80, 42\)'\][^{]+)\s*\{\s*color: #646970 !important;/)?.[1]
+    assert.ok(mutedSelector)
+    for (const labels of [['Money Out', 'Money In'], ['List', 'Calendar']]) {
+      const buttons = labels.map(label => findButton(container, label))
+      for (const selected of [0, 1, 0]) {
+        await click(buttons[selected])
+        buttons.forEach((button, index) => {
+          assert.equal(button.getAttribute('aria-pressed'), String(index === selected))
+          assert.equal(button.matches(mutedSelector.replace(':not(.bills-segmented-option)', '')), true)
+          assert.equal(button.matches(mutedSelector), false)
+          const colorRule = rules.find(rule => rule.selectorText.includes('.bills-segmented-option[aria-pressed=') && button.matches(rule.selectorText))
+          assert.equal(colorRule.style.color, index === selected ? '#FFFFFF' : '#42464D')
+        })
+      }
+    }
+  } finally {
+    style.remove()
+  }
 })
 
 test('Themes back button returns to Settings without resetting the selected theme', async () => {
