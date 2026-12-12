@@ -55,6 +55,14 @@ body::before {
   pointer-events: none;
 }
 
+html[style*='/themes/forest-cabin/home-background.png'] body::before {
+  background-image: linear-gradient(to bottom, transparent 80%, #182619 100%), var(--app-background-image);
+  /* Match the supplied wallpaper's 1672:941 height-to-width ratio. */
+  background-size: 100% 177.683316vw, 100% auto;
+  background-position: top center;
+  background-repeat: no-repeat;
+}
+
 @media (display-mode: standalone) {
   body::after {
     content: '';
