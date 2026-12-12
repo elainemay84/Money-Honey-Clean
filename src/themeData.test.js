@@ -385,12 +385,90 @@ test('Moody Plum semantic text colors meet contrast on transaction and card surf
   }
 })
 
+test('Desert Darling keeps the saved theme ID with its new palette, wallpaper, and readable fonts', () => {
+  const theme = THEME_PRESETS.find(item => item.id === 'desert-cactus')
+  const style = getThemeStyle('desert-cactus')
+  assert.equal(theme.name, 'Desert Darling')
+  assert.equal(theme.description, 'A sun-kissed desert escape with blush adobe walls, flowering cacti, vintage Southwestern charm and soft earthy colors.')
+  assert.deepEqual(theme.colors, {
+    background: '#F4C2B9',
+    card: '#FFF1E2',
+    accent: '#A64D38',
+    text: '#392D26'
+  })
+  assert.equal(theme.headingFont, 'playfairDisplay')
+  assert.equal(theme.bodyFont, 'workSans')
+  assert.equal(style.cardBackground, 'linear-gradient(145deg, #FFF1E2 0%, #F6DDCA 100%)')
+  assert.equal(style.cardBorder, '#F6DDCA')
+  assert.equal(style.dividerColor, '#C7696C')
+  assert.equal(style.clearedTransactionBackground, 'rgba(141, 166, 142, 0.2)')
+  assert.equal(style.unclearedTransactionBackground, '#FFF1E2')
+  assert.equal(style.transactionIncomeText, '#1D6339')
+  assert.equal(style.warningText, '#9B2C2C')
+  assert.equal(style.nav, '#3F5B4B')
+  assert.equal(style.navActive, '#3F5B4B')
+  assert.equal(style.navInactive, '#FFF1E2')
+  assert.equal(style.buttonForeground, '#FFFFFF')
+  assert.equal(style.homePattern, 'url("/themes/desert-cactus/home-background.png")')
+  assert.equal(style.interiorPattern, 'url("/themes/desert-cactus/shared-background.png")')
+  assert.equal(style.pattern, style.interiorPattern)
+  assert.equal(style.patternSize, 'cover')
+  assert.equal(getThemeBackgroundPattern(style, 'Home'), style.homePattern)
+  for (const page of ['Accounts', 'Transactions', 'Bills', 'Budgets', 'Debt', 'Payoff Planner', 'Reports', 'More', 'Settings', 'Themes & Fonts']) {
+    assert.equal(getThemeBackgroundPattern(style, page), style.interiorPattern)
+  }
+})
+
+test('legacy Desert Cactus selections keep their ID and custom values while migrating preset defaults', () => {
+  const restore = withStorage({
+    [THEME_STORAGE_KEY]: JSON.stringify({
+      presetVersion: 2,
+      themeId: 'desert-cactus',
+      headingFont: 'rye',
+      bodyFont: 'nunito',
+      appFont: 'nunito',
+      colors: {
+        background: '#F4E3CF',
+        card: '#FFF9F1',
+        accent: '#123456',
+        text: '#493326'
+      }
+    })
+  })
+  const settings = loadThemeSettings()
+  assert.equal(settings.themeId, 'desert-cactus')
+  assert.equal(settings.headingFont, 'playfairDisplay')
+  assert.equal(settings.bodyFont, 'workSans')
+  assert.equal(settings.appFont, 'workSans')
+  assert.deepEqual(settings.colors, {
+    background: '#F4C2B9',
+    card: '#FFF1E2',
+    accent: '#123456',
+    text: '#392D26'
+  })
+  const saved = saveThemeSettings(settings)
+  assert.equal(saved.presetVersion, 6)
+  assert.equal(loadThemeSettings().themeId, 'desert-cactus')
+  restore()
+
+  const restoreLegacyFont = withStorage({
+    [THEME_STORAGE_KEY]: JSON.stringify({
+      themeId: 'desert-cactus',
+      headingFont: 'rye',
+      appFont: 'nunito'
+    })
+  })
+  assert.equal(loadThemeSettings().headingFont, 'playfairDisplay')
+  assert.equal(loadThemeSettings().bodyFont, 'workSans')
+  restoreLegacyFont()
+})
+
 test('named presets use their requested heading and body font pairings', () => {
   const pairings = {
     'forest-cabin': ['fraunces', 'outfit'],
     bookstore: ['imFellEnglish', 'libreBaskerville'],
     'moody-plum': ['cormorantGaramond', 'workSans'],
-    'desert-cactus': ['rye', 'nunito'],
+    'desert-cactus': ['playfairDisplay', 'workSans'],
     midnight: ['dancingScript', 'dmSans'],
     'sage-stone': ['marcellus', 'workSans'],
     'retro-groovy': ['shrikhand', 'poppins'],
@@ -436,7 +514,7 @@ test('protected presets retain their established visual treatments while named t
   assert.equal(getThemeStyle('funky-pop').patternSize, 'cover')
   assert.equal(getThemeStyle('pink-sugar').patternSize, 'cover')
   assert.match(getThemeStyle('bookstore').pattern, /repeating-linear-gradient/)
-  assert.match(getThemeStyle('desert-cactus').pattern, /conic-gradient/)
+  assert.match(getThemeStyle('desert-cactus').homePattern, /desert-cactus\/home-background\.png/)
   assert.match(getThemeStyle('midnight').pattern, /midnight\/shared-background\.png/)
   assert.notEqual(getThemeStyle('sage-stone').pattern, getThemeStyle('forest-cabin').pattern)
 })

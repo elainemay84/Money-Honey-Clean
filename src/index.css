@@ -3300,3 +3300,85 @@ code {
 ):not(button):not(.theme-preview):not(.theme-preview *) {
   background: #E5E7EB !important;
 }
+
+.app-shell.theme-desert-cactus.theme-customized .home-projected-card {
+  border-color: #3F5B4B !important;
+  background: #3F5B4B !important;
+  color: #FFF1E2 !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized .home-projected-card :is(h2, h3, p, span, strong) {
+  color: #FFF1E2 !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized .bill-list-month-heading,
+.app-shell.theme-desert-cactus.theme-customized .theme-month-separator {
+  background: #F4C2B9 !important;
+  color: #392D26 !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized .bill-list-month-heading :is(h2, strong),
+.app-shell.theme-desert-cactus.theme-customized .theme-month-separator :is(h2, strong) {
+  color: #392D26 !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized nav > .theme-nav-item-active {
+  background: #F6DDCA !important;
+  color: #3F5B4B !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized :is(
+  .bills-segmented-control .bills-segmented-option[aria-pressed='true'],
+  .settings-appearance-options button[aria-pressed='true'],
+  [role='tab'][aria-selected='true']
+) {
+  border-color: #A64D38 !important;
+  background: #A64D38 !important;
+  color: #FFFFFF !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized :is(
+  .bills-segmented-control .bills-segmented-option[aria-pressed='true'],
+  .settings-appearance-options button[aria-pressed='true'],
+  [role='tab'][aria-selected='true']
+) :is(span, strong) {
+  color: #FFFFFF !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized :is(
+  .bills-segmented-control .bills-segmented-option[aria-pressed='false'],
+  .settings-appearance-options button[aria-pressed='false'],
+  [role='tab'][aria-selected='false']
+) {
+  border-color: #F6DDCA !important;
+  background: #FFF1E2 !important;
+  color: #392D26 !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized :is(
+  .bills-segmented-control .bills-segmented-option[aria-pressed='false'],
+  .settings-appearance-options button[aria-pressed='false'],
+  [role='tab'][aria-selected='false']
+) :is(span, strong) {
+  color: #392D26 !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized .theme-primary-action,
+.app-shell.theme-desert-cactus.theme-customized .theme-floating-add {
+  border-color: #A64D38 !important;
+  background: #A64D38 !important;
+  color: #FFFFFF !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized .theme-primary-action :is(span, strong),
+.app-shell.theme-desert-cactus.theme-customized .theme-floating-add :is(span, strong) {
+  color: #FFFFFF !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized .account-transaction-row-cleared button[aria-pressed='true'] {
+  color: #21834B !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized section .account-transaction-row .account-transaction-amount:not(.account-transaction-income) {
+  color: #9B2C2C !important;
+}

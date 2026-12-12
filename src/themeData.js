@@ -4,6 +4,7 @@ const THEME_PRESET_VERSION = 2
 const PINK_SUGAR_PRESET_VERSION = 3
 const AFTER_HOURS_PRESET_VERSION = 4
 const CABIN_PRESET_VERSION = 5
+const DESERT_DARLING_PRESET_VERSION = 6
 const LEGACY_FUNKY_POP_COLORS = {
   background: '#FFF09A',
   card: '#FFF9ED',
@@ -27,6 +28,12 @@ const LEGACY_CABIN_COLORS = {
   card: '#FCFDFC',
   accent: '#52745B',
   text: '#24352A'
+}
+const LEGACY_DESERT_CACTUS_COLORS = {
+  background: '#F4E3CF',
+  card: '#FFF9F1',
+  accent: '#B9684D',
+  text: '#493326'
 }
 
 export const FONT_STYLES = {
@@ -295,11 +302,28 @@ export const THEME_STYLES = {
     buttonText: '#FFF9EC'
   },
   'desert-cactus': {
-    shadow: '0 7px 18px rgba(117, 68, 46, 0.15)',
-    pattern: 'conic-gradient(from 225deg at 50% 115%, rgba(185, 104, 77, 0.14) 0 8%, transparent 8% 16%, rgba(185, 104, 77, 0.14) 16% 24%, transparent 24% 32%, rgba(185, 104, 77, 0.14) 32% 40%, transparent 40% 100%), linear-gradient(45deg, transparent 0 44%, rgba(73, 51, 38, 0.08) 45% 48%, transparent 49% 100%)',
-    patternSize: '92px 74px, 34px 26px',
-    nav: '#6E4839',
-    buttonText: '#FFF9F1'
+    shadow: '0 6px 18px rgba(63, 91, 75, 0.14)',
+    pattern: 'url("/themes/desert-cactus/shared-background.png")',
+    homePattern: 'url("/themes/desert-cactus/home-background.png")',
+    interiorPattern: 'url("/themes/desert-cactus/shared-background.png")',
+    patternSize: 'cover',
+    cardBackground: 'linear-gradient(145deg, #FFF1E2 0%, #F6DDCA 100%)',
+    border: '#F6DDCA',
+    cardBorder: '#F6DDCA',
+    dividerColor: '#C7696C',
+    clearedTransactionBackground: 'rgba(141, 166, 142, 0.2)',
+    unclearedTransactionBackground: '#FFF1E2',
+    transactionIncomeText: '#1D6339',
+    transactionPendingText: '#392D26',
+    secondaryText: '#68564A',
+    warningText: '#9B2C2C',
+    buttonForeground: '#FFFFFF',
+    statusText: '#392D26',
+    separatorText: '#392D26',
+    nav: '#3F5B4B',
+    navActive: '#3F5B4B',
+    navInactive: '#FFF1E2',
+    statusBar: '#F4C2B9'
   },
   'sage-stone': {
     shadow: '0 5px 16px rgba(53, 64, 51, 0.12)',
@@ -569,11 +593,11 @@ export const THEME_PRESETS = [
   },
   {
     id: 'desert-cactus',
-    name: 'Desert Cactus',
-    description: 'Terracotta, sand, and cactus green',
-    colors: { background: '#F4E3CF', card: '#FFF9F1', accent: '#B9684D', text: '#493326' },
-    headingFont: 'rye',
-    bodyFont: 'nunito'
+    name: 'Desert Darling',
+    description: 'A sun-kissed desert escape with blush adobe walls, flowering cacti, vintage Southwestern charm and soft earthy colors.',
+    colors: { background: '#F4C2B9', card: '#FFF1E2', accent: '#A64D38', text: '#392D26' },
+    headingFont: 'playfairDisplay',
+    bodyFont: 'workSans'
   },
   {
     id: 'sage-stone',
@@ -630,8 +654,12 @@ export function loadThemeSettings(storage = localStorage) {
       : saved?.presetVersion === THEME_PRESET_VERSION
       ? saved?.themeId
       : (saved?.themeId === 'funky-pop' ? 'pink-sugar' : saved?.themeId)
+    const legacyDesertSelection = saved?.themeId === 'desert-cactus'
+      && saved?.presetVersion !== DESERT_DARLING_PRESET_VERSION
     const savedColors = saved?.themeId === 'forest-cabin' && saved?.presetVersion !== CABIN_PRESET_VERSION
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_CABIN_COLORS[key]))
+      : legacyDesertSelection
+      ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_DESERT_CACTUS_COLORS[key]))
       : saved?.themeId === 'midnight' && saved?.presetVersion !== AFTER_HOURS_PRESET_VERSION
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_MIDNIGHT_COLORS[key]))
       : saved?.themeId === 'pink-sugar' && saved?.presetVersion !== PINK_SUGAR_PRESET_VERSION
@@ -647,11 +675,18 @@ export function loadThemeSettings(storage = localStorage) {
       ...fallback,
       ...saved,
       themeId: preset.id,
-      headingFont: FONT_STYLES[saved?.headingFont] ? saved.headingFont : preset.headingFont,
-      bodyFont: FONT_STYLES[saved?.bodyFont]
-        ? saved.bodyFont
-        : (FONT_STYLES[saved?.appFont] ? saved.appFont : preset.bodyFont),
-      appFont: FONT_STYLES[saved?.appFont] ? saved.appFont : (preset.bodyFont ?? defaultTheme.bodyFont),
+      headingFont: legacyDesertSelection && saved?.headingFont === 'rye'
+        ? preset.headingFont
+        : FONT_STYLES[saved?.headingFont] ? saved.headingFont : preset.headingFont,
+      bodyFont: legacyDesertSelection
+        && (saved?.bodyFont === 'nunito' || (!saved?.bodyFont && saved?.appFont === 'nunito'))
+        ? preset.bodyFont
+        : FONT_STYLES[saved?.bodyFont]
+          ? saved.bodyFont
+          : (FONT_STYLES[saved?.appFont] ? saved.appFont : preset.bodyFont),
+      appFont: legacyDesertSelection && saved?.appFont === 'nunito'
+        ? preset.bodyFont
+        : FONT_STYLES[saved?.appFont] ? saved.appFont : (preset.bodyFont ?? defaultTheme.bodyFont),
       lineSpacing: LINE_SPACING[saved?.lineSpacing] ? saved.lineSpacing : 'normal',
       backgroundStyle: saved?.backgroundStyle?.type === 'gradient'
         ? { ...saved.backgroundStyle }
@@ -671,6 +706,7 @@ export function saveThemeSettings(settings, storage = localStorage) {
     ?? defaultTheme
   const value = {
     presetVersion: preset.id === 'forest-cabin' ? CABIN_PRESET_VERSION
+      : preset.id === 'desert-cactus' ? DESERT_DARLING_PRESET_VERSION
       : preset.id === 'pink-sugar' ? PINK_SUGAR_PRESET_VERSION
       : preset.id === 'midnight' ? AFTER_HOURS_PRESET_VERSION : THEME_PRESET_VERSION,
     themeId: preset.id,
