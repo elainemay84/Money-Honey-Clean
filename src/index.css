@@ -2880,6 +2880,133 @@ code {
   }
 }
 
+.app-shell.theme-forest-cabin :is(.responsive-page-title, .page-header h1, .page-header-title-group h1),
+.app-shell.theme-forest-cabin main > p {
+  color: #F2E4C8 !important;
+  text-shadow: 0 1px 4px #182619;
+}
+
+.app-shell.theme-forest-cabin.theme-customized section.home-projected-card {
+  background: linear-gradient(145deg, #79502E, #4D301B) !important;
+  border-color: #DDA34F !important;
+}
+
+.app-shell.theme-forest-cabin .home-projected-card :is(h2, p, span, strong) {
+  color: #F2E4C8 !important;
+}
+
+.app-shell.theme-forest-cabin :is(.bill-list-month-heading, .theme-month-separator) {
+  background: #354326 !important;
+  border-color: #79502E !important;
+  color: #F2E4C8 !important;
+}
+
+.app-shell.theme-forest-cabin :is(.bill-list-month-heading, .theme-month-separator) :is(h2, strong, span) {
+  color: #F2E4C8 !important;
+}
+
+.app-shell.theme-forest-cabin .debt-payment-history h3 {
+  color: #354326 !important;
+}
+
+.app-shell.theme-forest-cabin.theme-customized main button:where(:not(main > button, .theme-preview, .budget-category-row, .report-row-button, .profile-action-button, .theme-primary-action, .theme-status-action, .theme-danger-action, .debt-fab-action, .settings-menu-list > button, .account-transaction-row button, [style*='transparent'], [style*='rgb(155, 70, 62)'], [style*='rgb(161, 40, 40)'], [style*='#9b463e' i], [style*='#a12828' i])),
+.app-shell.theme-forest-cabin :is(.bills-segmented-control, .font-picker-trigger, .font-picker-option, input[type='file']) {
+  background: #F2E4C8 !important;
+  border-color: #79502E !important;
+  color: #292319 !important;
+}
+
+.app-shell.theme-forest-cabin.theme-customized main :is(
+  .theme-primary-action,
+  .theme-floating-add,
+  .debt-fab-action,
+  .theme-status-action:not(.theme-status-action-recorded),
+  .settings-secure-storage button,
+  button[style*='background: rgb(184, 117, 34)'],
+  button[style*='background: #b87522' i],
+  button[aria-pressed='true']:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+  [role='tab'][aria-selected='true']
+),
+.app-shell.theme-forest-cabin .profile-action-screen .profile-action-button:not(.profile-action-button-secondary):not(.profile-action-button-danger):not(:disabled),
+.app-shell.theme-forest-cabin input[type='file']::file-selector-button {
+  background: var(--theme-accent) !important;
+  border-color: #79502E !important;
+  color: #292319 !important;
+}
+
+.app-shell.theme-forest-cabin.theme-customized main :is(.theme-primary-action, .debt-fab-action, button[aria-pressed='true']:not(.theme-preview):not(.account-transaction-row button), [role='tab'][aria-selected='true']) :is(span, strong) {
+  color: #292319 !important;
+}
+
+.app-shell.theme-forest-cabin :is(.settings-menu-list > button, .theme-manual-card, .debt-active-list > button) {
+  background: var(--theme-card-surface) !important;
+  color: var(--theme-text) !important;
+}
+
+.app-shell.theme-forest-cabin :is(.settings-appearance-icon, .settings-menu-icon, .theme-manual-icon) {
+  background: #354326 !important;
+  color: #F2E4C8 !important;
+}
+
+.app-shell.theme-forest-cabin nav > .theme-nav-item-active {
+  color: #DDA34F !important;
+}
+
+.app-shell.theme-forest-cabin :is(input, select, textarea, option) {
+  background: #F2E4C8 !important;
+  border-color: #79502E !important;
+  color: #292319 !important;
+}
+
+.app-shell.theme-forest-cabin .account-transaction-row-cleared {
+  background: var(--theme-transaction-cleared-bg) !important;
+}
+
+.app-shell.theme-forest-cabin .account-transaction-row-uncleared {
+  background: var(--theme-transaction-uncleared-bg) !important;
+}
+
+.app-shell.theme-forest-cabin .account-transaction-row-cleared button[aria-pressed='true'],
+.app-shell.theme-forest-cabin .theme-status-action-recorded,
+.app-shell.theme-forest-cabin .profile-action-success {
+  color: #35782C !important;
+}
+
+.app-shell.theme-forest-cabin [role='progressbar'],
+.app-shell.theme-forest-cabin progress {
+  background: #D9C5A0 !important;
+}
+
+.app-shell.theme-forest-cabin progress::-webkit-progress-bar {
+  background: #D9C5A0 !important;
+}
+
+.app-shell.theme-forest-cabin [role='progressbar'] > div {
+  background: #DDA34F !important;
+}
+
+.app-shell.theme-forest-cabin progress::-webkit-progress-value {
+  background: #DDA34F !important;
+}
+
+.app-shell.theme-forest-cabin progress::-moz-progress-bar {
+  background: #DDA34F !important;
+}
+
+.app-shell.theme-forest-cabin .profile-action-screen .profile-action-warning {
+  color: #8F302D !important;
+}
+
+.app-shell.theme-forest-cabin .profile-action-screen .profile-action-button-secondary {
+  background: #F2E4C8 !important;
+  color: #292319 !important;
+}
+
+.app-shell.theme-forest-cabin .profile-action-screen .profile-action-button-danger {
+  background: #B43D2D !important;
+  color: #FFF8EE !important;
+}
+
 .app-shell.theme-midnight {
   --theme-status-success-text: #8DEBC7;
   --theme-danger-text: #FF9B92;
