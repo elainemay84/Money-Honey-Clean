@@ -18,6 +18,29 @@ import {
 } from './themeData.js'
 import { MASTER_LAYOUT } from './layoutData.js'
 
+test('Plain Jane follows Buzz Buzz with a neutral, artwork-free palette', () => {
+  const theme = THEME_PRESETS[1]
+  const style = getThemeStyle(theme.id)
+  assert.equal(theme.id, 'plain-jane')
+  assert.equal(theme.name, 'Plain Jane')
+  assert.equal(theme.description, 'Simple, clean and distraction-free. Just your finances, without the extras.')
+  assert.deepEqual(theme.colors, { background: '#F3F4F6', card: '#FFFFFF', accent: '#42464D', text: '#24272C' })
+  assert.equal(theme.headingFont, 'modernSans')
+  assert.equal(theme.bodyFont, 'modernSans')
+  assert.equal(style.cardBackground, '#FFFFFF')
+  assert.equal(style.border, '#D2D5DA')
+  assert.equal(style.dividerColor, '#D2D5DA')
+  assert.equal(style.secondaryText, '#646970')
+  assert.equal(style.buttonForeground, '#FFFFFF')
+  assert.equal(style.clearedTransactionBackground, '#E5E7EB')
+  assert.equal(style.unclearedTransactionBackground, '#FFFFFF')
+  assert.equal(style.transactionIncomeText, '#1D6339')
+  assert.equal(style.nav, '#FFFFFF')
+  for (const page of ['Home', 'Bills', 'Settings']) {
+    assert.equal(getThemeBackgroundPattern(style, page), 'none')
+  }
+})
+
 test('focused themes use their coordinated navigation colors', () => {
   const coastal = getThemeStyle('coastal-clean')
   assert.equal(coastal.nav, '#D6F0F0')

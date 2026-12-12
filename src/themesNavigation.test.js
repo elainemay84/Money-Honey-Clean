@@ -71,6 +71,56 @@ after(async () => {
   await vite.close()
 })
 
+test('Plain Jane preview and selection retain the shared layout without artwork', async () => {
+  const container = await renderApp()
+  await click(findNavigationItem(container, 'More'))
+  await click(findButton(container, 'Settings'))
+  await click(findButton(container, 'Themes & Fonts'))
+
+  const previews = [...container.querySelectorAll('.theme-preview')]
+  assert.match(previews[0].textContent, /Buzz Buzz/)
+  assert.match(previews[1].textContent, /Plain Jane/)
+  assert.equal(previews[1].style.getPropertyValue('--preview-pattern'), 'none')
+  await click(previews[1])
+
+  const shell = container.querySelector('.app-shell')
+  assert.equal(JSON.parse(browser.localStorage.getItem('money-honey-theme-settings')).themeId, 'plain-jane')
+  assert.equal(shell.style.getPropertyValue('--theme-page-background-image'), 'none')
+  assert.equal(shell.style.getPropertyValue('--theme-card-padding'), '14px')
+  assert.equal(shell.style.getPropertyValue('--theme-card-gap'), '10px')
+  assert.equal(shell.style.getPropertyValue('--theme-radius'), '14px')
+  assert.equal(shell.style.getPropertyValue('--theme-transaction-cleared-bg'), '#E5E7EB')
+  assert.equal(shell.style.getPropertyValue('--theme-transaction-uncleared-bg'), '#FFFFFF')
+  await click(findNavigationItem(container, 'Bills'))
+  assert.equal(browser.document.documentElement.style.getPropertyValue('--app-background-image'), 'none')
+  assert.equal(shell.querySelector('.theme-artwork'), null)
+
+  const style = browser.document.createElement('style')
+  const css = readFileSync(new URL('./index.css', import.meta.url), 'utf8')
+  style.textContent = css
+  browser.document.head.append(style)
+  try {
+    const rules = [...style.sheet.cssRules].filter(rule => rule.selectorText)
+    const mutedSelector = css.match(/(\.app-shell\.theme-plain-jane\.theme-customized main :is\(\s*\[style\*='color: rgb\(121, 80, 42\)'\][^{]+)\s*\{\s*color: #646970 !important;/)?.[1]
+    assert.ok(mutedSelector)
+    for (const labels of [['Money Out', 'Money In'], ['List', 'Calendar']]) {
+      const buttons = labels.map(label => findButton(container, label))
+      for (const selected of [0, 1, 0]) {
+        await click(buttons[selected])
+        buttons.forEach((button, index) => {
+          assert.equal(button.getAttribute('aria-pressed'), String(index === selected))
+          assert.equal(button.matches(mutedSelector.replace(':not(.bills-segmented-option)', '')), true)
+          assert.equal(button.matches(mutedSelector), false)
+          const colorRule = rules.find(rule => rule.selectorText.includes('.bills-segmented-option[aria-pressed=') && button.matches(rule.selectorText))
+          assert.equal(colorRule.style.color, index === selected ? '#FFFFFF' : '#42464D')
+        })
+      }
+    }
+  } finally {
+    style.remove()
+  }
+})
+
 test('Themes back button returns to Settings without resetting the selected theme', async () => {
   const container = await renderApp()
 
