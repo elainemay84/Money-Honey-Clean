@@ -339,6 +339,17 @@ test('Buzz Buzz settings use theme colors and theme previews show available Home
   assert.equal(desertDarling.style.getPropertyValue('--preview-pattern-size'), 'cover')
   assert.equal(desertDarling.style.getPropertyValue('--preview-background'), '#F4C2B9')
   assert.equal(desertDarling.style.getPropertyValue('--preview-text'), '#241b14')
+  const oneMoreChapter = preview('One More Chapter')
+  assert.equal(oneMoreChapter.style.getPropertyValue('--preview-pattern'), 'url("/themes/bookstore/home-background.png")')
+  assert.equal(oneMoreChapter.style.getPropertyValue('--preview-pattern-size'), 'cover')
+  assert.equal(oneMoreChapter.style.getPropertyValue('--preview-background'), '#F9E7D2')
+  assert.equal(oneMoreChapter.style.getPropertyValue('--preview-heading-font'), "'Playfair Display', 'Palatino Linotype', Palatino, Georgia, serif")
+  assert.match(oneMoreChapter.textContent, /A cozy literary escape with vintage botanical books, delicate wildflowers, warm linen and rich, timeless colors\./)
+  assert.deepEqual([...oneMoreChapter.querySelectorAll('.theme-preview-swatch')].map(swatch => swatch.style.background), [
+    '#C4868E',
+    '#F9E7D2',
+    '#493329'
+  ])
   const afterHoursCss = readFileSync(new URL('./index.css', import.meta.url), 'utf8')
   assert.match(afterHoursCss, /\.app-shell\.theme-midnight \.settings-menu-list > button\s*\{[^}]*color:\s*var\(--theme-text\)/s)
   assert.match(afterHoursCss, /\.app-shell\.theme-midnight :is\(\.bill-list-month-heading, \.theme-month-separator\)\s*\{[^}]*linear-gradient\(110deg, #2C435E 0%, #505D98 100%\)/s)
@@ -365,6 +376,65 @@ test('Buzz Buzz settings use theme colors and theme previews show available Home
   assert.match(css, /\.app-shell\.theme-desert-cactus\.theme-customized :is\([\s\S]*?bills-segmented-option\[aria-pressed='true'\][\s\S]*?\) :is\(span, strong\) \{\s*color: #FFFFFF !important;/)
   assert.match(css, /\.app-shell\.theme-desert-cactus\.theme-customized :is\([\s\S]*?bills-segmented-option\[aria-pressed='false'\][\s\S]*?\) \{\s*border-color: #F6DDCA !important;\s*background: #FFF1E2 !important;\s*color: #392D26 !important;/)
   assert.match(css, /\.app-shell\.theme-desert-cactus\.theme-customized :is\([\s\S]*?bills-segmented-option\[aria-pressed='false'\][\s\S]*?\) :is\(span, strong\) \{\s*color: #392D26 !important;/)
+})
+
+test('One More Chapter renders its approved wallpaper and warm theme colors', async () => {
+  const container = await renderApp()
+  await click(findNavigationItem(container, 'More'))
+  await click(findButton(container, 'Settings'))
+  await click(findButton(container, 'Themes & Fonts'))
+  await click(findButton(container, 'One More Chapter'))
+
+  const shell = container.querySelector('.app-shell')
+  assert.ok(shell.classList.contains('theme-bookstore'))
+  assert.equal(JSON.parse(browser.localStorage.getItem('money-honey-theme-settings')).themeId, 'bookstore')
+  assert.equal(shell.style.getPropertyValue('--theme-accent'), '#C4868E')
+  assert.equal(shell.style.getPropertyValue('--theme-text'), '#493329')
+  assert.equal(shell.style.getPropertyValue('--theme-card-surface'), 'linear-gradient(145deg, #F9E7D2 0%, #EED7C3 100%)')
+  assert.equal(browser.document.documentElement.style.getPropertyValue('--app-background-image'), 'url("/themes/bookstore/shared-background.png")')
+
+  const style = browser.document.createElement('style')
+  style.textContent = readFileSync(new URL('./index.css', import.meta.url), 'utf8').replace(/^@import.*$/gm, '')
+  browser.document.head.append(style)
+
+  await click(findNavigationItem(container, 'Home'))
+  assert.equal(browser.document.documentElement.style.getPropertyValue('--app-background-image'), 'url("/themes/bookstore/home-background.png")')
+  const projected = shell.querySelector('.home-projected-card')
+  const projectedCss = browser.getComputedStyle(projected)
+  assert.match(projectedCss.backgroundImage.toLowerCase(), /#702d3b/)
+  assert.equal(browser.getComputedStyle(projected.querySelector('h2')).color.toLowerCase(), '#f9e7d2')
+  assert.equal(browser.getComputedStyle(projected.querySelector('p')).color.toLowerCase(), '#f9e7d2')
+  const homeCard = shell.querySelector('.home-bills-card')
+  assert.match(browser.getComputedStyle(homeCard).backgroundImage.toLowerCase(), /#f9e7d2/)
+  assert.equal(browser.getComputedStyle(homeCard).borderTopColor.toLowerCase(), '#cfb59d')
+
+  const plus = shell.querySelector('.home-fab .theme-floating-add')
+  assert.equal(browser.getComputedStyle(plus).backgroundColor.toLowerCase(), '#c4868e')
+  assert.equal(browser.getComputedStyle(plus).color.toLowerCase(), '#493329')
+  const nav = shell.querySelector('nav')
+  assert.equal(browser.getComputedStyle(nav).backgroundColor.toLowerCase(), '#702d3b')
+  const activeNav = nav.querySelector('.theme-nav-item-active')
+  assert.equal(browser.getComputedStyle(activeNav).backgroundColor.toLowerCase(), '#626b45')
+  assert.equal(browser.getComputedStyle(activeNav).color.toLowerCase(), '#f9e7d2')
+
+  for (const page of ['Accounts', 'Bills', 'Budgets', 'Debt', 'More']) {
+    await click(findNavigationItem(container, page))
+    assert.equal(browser.document.documentElement.style.getPropertyValue('--app-background-image'), 'url("/themes/bookstore/shared-background.png")')
+    if (page === 'Bills') {
+      const [selected, unselected] = shell.querySelector('.bills-segmented-control').querySelectorAll('button')
+      assert.equal(browser.getComputedStyle(selected).backgroundColor.toLowerCase(), '#702d3b')
+      assert.equal(browser.getComputedStyle(selected).color.toLowerCase(), '#f9e7d2')
+      assert.equal(browser.getComputedStyle(selected.querySelector('span')).color.toLowerCase(), '#f9e7d2')
+      assert.equal(browser.getComputedStyle(unselected).backgroundColor.toLowerCase(), '#eed7c3')
+      assert.equal(browser.getComputedStyle(unselected).color.toLowerCase(), '#79543b')
+      assert.equal(browser.getComputedStyle(unselected.querySelector('span')).color.toLowerCase(), '#79543b')
+    }
+  }
+  await click(findButton(container, 'Settings'))
+  const settingsCard = shell.querySelector('.settings-menu-list > button')
+  assert.match(browser.getComputedStyle(settingsCard).backgroundImage.toLowerCase(), /#f9e7d2/)
+  assert.equal(browser.getComputedStyle(settingsCard.querySelector('.settings-menu-icon')).backgroundColor.toLowerCase(), '#c4868e')
+  assert.equal(browser.getComputedStyle(settingsCard.querySelector('.settings-menu-chevron')).backgroundColor, 'transparent')
 })
 
 test('navigation stays outside the shared page scroller and changing pages resets its scroll position', async () => {

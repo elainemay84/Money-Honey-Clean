@@ -390,11 +390,12 @@ export default function Themes({
               : theme.id === 'funky-pop' || theme.id === 'pink-sugar' || theme.id === 'midnight' || theme.id === 'forest-cabin' ? '40' : 'BF'
             const previewPattern = homeArtwork
               ? theme.id === 'desert-cactus'
+                || theme.id === 'bookstore'
                 ? homeArtwork
                 : `linear-gradient(${theme.colors.background}${previewOverlay}, ${theme.colors.background}${previewOverlay}), ${homeArtwork}`
               : fallbackPattern
             const previewPatternSize = homeArtwork
-              ? theme.id === 'desert-cactus' ? style.patternSize : '100% 100%, cover'
+              ? theme.id === 'desert-cactus' || theme.id === 'bookstore' ? style.patternSize : '100% 100%, cover'
               : theme.id !== 'funky-pop' && theme.id !== 'pink-sugar' ? style.patternSize : 'auto'
             return (
             <button
@@ -411,7 +412,9 @@ export default function Themes({
                 ...(homeArtwork || (theme.id !== 'funky-pop' && theme.id !== 'pink-sugar')
                   ? { backgroundImage: previewPattern, backgroundSize: previewPatternSize }
                   : {}),
-                ...(theme.id === 'pink-sugar' ? { backgroundPosition: 'center, center 35%' } : {}),
+                ...(theme.id === 'pink-sugar'
+                  ? { backgroundPosition: 'center, center 35%' }
+                  : theme.id === 'bookstore' ? { backgroundPosition: 'center top' } : {}),
                 color: previewTextColor(theme.colors.background),
                 '--preview-background': theme.colors.background,
                 '--preview-text': previewTextColor(theme.colors.background),
