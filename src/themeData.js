@@ -2,6 +2,7 @@ export const THEME_STORAGE_KEY = 'money-honey-theme-settings'
 export const CUSTOM_THEME_STORAGE_KEY = 'money-honey-custom-themes'
 const THEME_PRESET_VERSION = 2
 const PINK_SUGAR_PRESET_VERSION = 3
+const AFTER_HOURS_PRESET_VERSION = 4
 const LEGACY_FUNKY_POP_COLORS = {
   background: '#FFF09A',
   card: '#FFF9ED',
@@ -13,6 +14,12 @@ const LEGACY_PINK_SUGAR_COLORS = {
   card: '#FBE2EF',
   accent: '#D9367D',
   text: '#4A1830'
+}
+const LEGACY_MIDNIGHT_COLORS = {
+  background: '#171C24',
+  card: '#2B333F',
+  accent: '#8798B5',
+  text: '#EEF2F4'
 }
 
 export const FONT_STYLES = {
@@ -203,10 +210,28 @@ export const THEME_STYLES = {
   },
   midnight: {
     shadow: '0 8px 24px rgba(0, 0, 0, 0.28)',
-    pattern: 'linear-gradient(45deg, transparent 42%, rgba(135, 152, 181, 0.12) 43% 46%, transparent 47% 100%), linear-gradient(135deg, transparent 42%, rgba(135, 152, 181, 0.08) 43% 46%, transparent 47% 100%), linear-gradient(90deg, transparent 48%, rgba(212, 220, 232, 0.06) 49% 51%, transparent 52%)',
-    patternSize: '38px 38px, 38px 38px, 76px 76px',
-    nav: '#252D38',
-    buttonText: '#EEF2F4'
+    cardBackground: 'linear-gradient(145deg, #2C435E 0%, #14263D 55%, #060E1C 100%)',
+    pattern: 'url("/themes/midnight/shared-background.png")',
+    homePattern: 'url("/themes/midnight/home-background.png")',
+    interiorPattern: 'url("/themes/midnight/shared-background.png")',
+    patternSize: 'cover',
+    border: 'rgba(165, 181, 245, 0.45)',
+    cardBorder: 'rgba(196, 209, 229, 0.35)',
+    dividerColor: 'rgba(196, 209, 229, 0.25)',
+    clearedTransactionBackground: '#1D3850',
+    unclearedTransactionBackground: '#14263D',
+    transactionIncomeText: '#8DEBC7',
+    transactionPendingText: '#C4D1E5',
+    secondaryText: '#C4D1E5',
+    warningText: '#FF9B92',
+    buttonForeground: '#060E1C',
+    statusText: '#F2F5FC',
+    separatorText: '#C4D1E5',
+    nav: '#060E1C',
+    navActive: '#A5B5F5',
+    navInactive: '#C4D1E5',
+    statusBar: '#060E1C',
+    buttonText: '#060E1C'
   },
   'forest-cabin': {
     shadow: '0 7px 18px rgba(36, 53, 42, 0.16)',
@@ -467,10 +492,10 @@ export const THEME_PRESETS = [
   },
   {
     id: 'midnight',
-    name: 'Midnight',
-    description: 'Deep charcoal, slate, and cool violet',
-    colors: { background: '#171C24', card: '#2B333F', accent: '#8798B5', text: '#EEF2F4' },
-    headingFont: 'poiretOne',
+    name: 'After Hours',
+    description: 'Dreamy midnight skies, golden fairy lights and cozy blue evenings.',
+    colors: { background: '#060E1C', card: '#14263D', accent: '#A5B5F5', text: '#F2F5FC' },
+    headingFont: 'dancingScript',
     bodyFont: 'dmSans'
   },
   {
@@ -552,7 +577,9 @@ export function loadThemeSettings(storage = localStorage) {
       : saved?.presetVersion === THEME_PRESET_VERSION
       ? saved?.themeId
       : (saved?.themeId === 'funky-pop' ? 'pink-sugar' : saved?.themeId)
-    const savedColors = saved?.themeId === 'pink-sugar' && saved?.presetVersion !== PINK_SUGAR_PRESET_VERSION
+    const savedColors = saved?.themeId === 'midnight' && saved?.presetVersion !== AFTER_HOURS_PRESET_VERSION
+      ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_MIDNIGHT_COLORS[key]))
+      : saved?.themeId === 'pink-sugar' && saved?.presetVersion !== PINK_SUGAR_PRESET_VERSION
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_PINK_SUGAR_COLORS[key]))
       : saved?.themeId === 'funky-pop'
       && saved?.presetVersion === THEME_PRESET_VERSION
@@ -588,7 +615,8 @@ export function saveThemeSettings(settings, storage = localStorage) {
     ?? loadCustomThemes(storage).find(theme => theme.id === settings.themeId)
     ?? defaultTheme
   const value = {
-    presetVersion: preset.id === 'pink-sugar' ? PINK_SUGAR_PRESET_VERSION : THEME_PRESET_VERSION,
+    presetVersion: preset.id === 'pink-sugar' ? PINK_SUGAR_PRESET_VERSION
+      : preset.id === 'midnight' ? AFTER_HOURS_PRESET_VERSION : THEME_PRESET_VERSION,
     themeId: preset.id,
     headingFont: FONT_STYLES[settings.headingFont] ? settings.headingFont : preset.headingFont,
     bodyFont: FONT_STYLES[settings.bodyFont] ? settings.bodyFont : preset.bodyFont,
