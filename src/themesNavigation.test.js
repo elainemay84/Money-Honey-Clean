@@ -121,6 +121,30 @@ test('Plain Jane preview and selection retain the shared layout without artwork'
   }
 })
 
+test('Desert Darling segmented controls keep selected and unselected text colors at the button and label', async () => {
+  const container = await renderApp()
+  await click(findNavigationItem(container, 'More'))
+  await click(findButton(container, 'Settings'))
+  await click(findButton(container, 'Themes & Fonts'))
+  await click(findButton(container, 'Desert Darling'))
+  await click(findNavigationItem(container, 'Bills'))
+
+  const style = browser.document.createElement('style')
+  style.textContent = readFileSync(new URL('./index.css', import.meta.url), 'utf8')
+  browser.document.head.append(style)
+  try {
+    const [selected, unselected] = container.querySelectorAll('.bills-segmented-control')[0].querySelectorAll('button')
+    assert.equal(selected.getAttribute('aria-pressed'), 'true')
+    assert.equal(unselected.getAttribute('aria-pressed'), 'false')
+    assert.match(browser.getComputedStyle(selected).color, /^(#ffffff|rgb\(255, 255, 255\))$/i)
+    assert.match(browser.getComputedStyle(selected.querySelector('span')).color, /^(#ffffff|rgb\(255, 255, 255\))$/i)
+    assert.match(browser.getComputedStyle(unselected).color, /^(#392d26|rgb\(57, 45, 38\))$/i)
+    assert.match(browser.getComputedStyle(unselected.querySelector('span')).color, /^(#392d26|rgb\(57, 45, 38\))$/i)
+  } finally {
+    style.remove()
+  }
+})
+
 test('Themes back button returns to Settings without resetting the selected theme', async () => {
   const container = await renderApp()
 
@@ -310,6 +334,11 @@ test('Buzz Buzz settings use theme colors and theme previews show available Home
   assert.match(preview('After Hours').style.getPropertyValue('--preview-pattern'), /^linear-gradient\(#060E1C40, #060E1C40\).*midnight\/home-background\.png/)
   assert.match(preview('Pink Sugar').style.getPropertyValue('--preview-pattern'), /^linear-gradient\(#FCE9ED40, #FCE9ED40\).*pink-sugar\/home-background\.png/)
   assert.match(preview('Unplugged').style.getPropertyValue('--preview-pattern'), /^linear-gradient\(#18261940, #18261940\).*forest-cabin\/home-background\.png/)
+  const desertDarling = preview('Desert Darling')
+  assert.equal(desertDarling.style.getPropertyValue('--preview-pattern'), 'url("/themes/desert-cactus/home-background.png")')
+  assert.equal(desertDarling.style.getPropertyValue('--preview-pattern-size'), 'cover')
+  assert.equal(desertDarling.style.getPropertyValue('--preview-background'), '#F4C2B9')
+  assert.equal(desertDarling.style.getPropertyValue('--preview-text'), '#241b14')
   const afterHoursCss = readFileSync(new URL('./index.css', import.meta.url), 'utf8')
   assert.match(afterHoursCss, /\.app-shell\.theme-midnight \.settings-menu-list > button\s*\{[^}]*color:\s*var\(--theme-text\)/s)
   assert.match(afterHoursCss, /\.app-shell\.theme-midnight :is\(\.bill-list-month-heading, \.theme-month-separator\)\s*\{[^}]*linear-gradient\(110deg, #2C435E 0%, #505D98 100%\)/s)
@@ -332,6 +361,10 @@ test('Buzz Buzz settings use theme colors and theme previews show available Home
   assert.match(css, /\.theme-honey-classic \.settings-appearance-icon,[^{]+\.theme-manual-icon\s*\{\s*background: var\(--theme-accent\)/)
   assert.match(css, /\.theme-honey-classic \.settings-page \.settings-appearance-options button\[aria-pressed='true'\]\s*\{\s*background: var\(--theme-accent\)/)
   assert.match(css, /\.theme-honey-classic \.settings-secure-storage button\s*\{\s*background: var\(--theme-accent\)/)
+  assert.match(css, /\.app-shell\.theme-desert-cactus\.theme-customized :is\([\s\S]*?bills-segmented-option\[aria-pressed='true'\][\s\S]*?\) \{\s*border-color: #A64D38 !important;\s*background: #A64D38 !important;\s*color: #FFFFFF !important;/)
+  assert.match(css, /\.app-shell\.theme-desert-cactus\.theme-customized :is\([\s\S]*?bills-segmented-option\[aria-pressed='true'\][\s\S]*?\) :is\(span, strong\) \{\s*color: #FFFFFF !important;/)
+  assert.match(css, /\.app-shell\.theme-desert-cactus\.theme-customized :is\([\s\S]*?bills-segmented-option\[aria-pressed='false'\][\s\S]*?\) \{\s*border-color: #F6DDCA !important;\s*background: #FFF1E2 !important;\s*color: #392D26 !important;/)
+  assert.match(css, /\.app-shell\.theme-desert-cactus\.theme-customized :is\([\s\S]*?bills-segmented-option\[aria-pressed='false'\][\s\S]*?\) :is\(span, strong\) \{\s*color: #392D26 !important;/)
 })
 
 test('navigation stays outside the shared page scroller and changing pages resets its scroll position', async () => {

@@ -389,9 +389,12 @@ export default function Themes({
               ? 'B3'
               : theme.id === 'funky-pop' || theme.id === 'pink-sugar' || theme.id === 'midnight' || theme.id === 'forest-cabin' ? '40' : 'BF'
             const previewPattern = homeArtwork
-              ? `linear-gradient(${theme.colors.background}${previewOverlay}, ${theme.colors.background}${previewOverlay}), ${homeArtwork}`
+              ? theme.id === 'desert-cactus'
+                ? homeArtwork
+                : `linear-gradient(${theme.colors.background}${previewOverlay}, ${theme.colors.background}${previewOverlay}), ${homeArtwork}`
               : fallbackPattern
-            const previewPatternSize = homeArtwork ? '100% 100%, cover'
+            const previewPatternSize = homeArtwork
+              ? theme.id === 'desert-cactus' ? style.patternSize : '100% 100%, cover'
               : theme.id !== 'funky-pop' && theme.id !== 'pink-sugar' ? style.patternSize : 'auto'
             return (
             <button
