@@ -3508,3 +3508,246 @@ code {
   border-color: #F6DDCA !important;
   color: #392D26 !important;
 }
+
+.app-shell.theme-bookstore main:has(> .home-projected-card) > .responsive-page-title {
+  color: #493329 !important;
+}
+
+.app-shell.theme-bookstore main:has(> .home-projected-card) > p {
+  color: #705747 !important;
+}
+
+.app-shell.theme-bookstore.theme-customized section.home-projected-card {
+  background: linear-gradient(110deg, #702D3B 0%, #7D3947 100%) !important;
+  color: #F9E7D2 !important;
+}
+
+.app-shell.theme-bookstore .home-projected-card :is(h2, p, span, strong, small) {
+  color: #F9E7D2 !important;
+}
+
+.app-shell.theme-bookstore :is(.home-bills-card, .home-debt-card) h2,
+.app-shell.theme-bookstore .bill-list-month-heading :is(h2, strong),
+.app-shell.theme-bookstore .theme-month-separator :is(h2, strong) {
+  font-family: var(--theme-heading-font) !important;
+}
+
+.app-shell.theme-bookstore nav {
+  background: #702D3B !important;
+  border-color: #CFB59D !important;
+  font-family: var(--theme-body-font) !important;
+}
+
+.app-shell.theme-bookstore nav > .theme-nav-item {
+  background: transparent !important;
+  color: #F9E7D2 !important;
+}
+
+.app-shell.theme-bookstore nav > .theme-nav-item-active {
+  background: #626B45 !important;
+  color: #F9E7D2 !important;
+}
+
+.app-shell.theme-bookstore nav > :is(.theme-nav-item, .theme-nav-item-active) :is(span, svg) {
+  color: #F9E7D2 !important;
+}
+
+.app-shell.theme-bookstore .theme-primary-action,
+.financial-storage-upgrade.theme-bookstore button:not(:last-child) {
+  border-color: #702D3B !important;
+  background: #702D3B !important;
+  color: #F9E7D2 !important;
+}
+
+.app-shell.theme-bookstore .theme-primary-action :is(span, strong, svg) {
+  color: #F9E7D2 !important;
+}
+
+.app-shell.theme-bookstore .theme-floating-add {
+  border-color: #C4868E !important;
+  background: #C4868E !important;
+  color: #493329 !important;
+}
+
+.app-shell.theme-bookstore .theme-floating-add :is(span, strong, svg) {
+  color: #493329 !important;
+  stroke: #493329 !important;
+}
+
+.app-shell.theme-bookstore main button:not(.theme-primary-action):not(.theme-status-action):not(.theme-danger-action):not(.theme-preview):not(.report-row-button):not(.budget-category-row):not(.profile-action-button-danger):not(.debt-delete-action):not(.settings-menu-chevron):not([aria-pressed]):not([style*='transparent']):not([style*='rgb(155, 70, 62)']):not([style*='#9b463e' i]):not([style*='rgb(161, 40, 40)']):not([style*='#a12828' i]) {
+  border-color: #CFB59D !important;
+  background: #EED7C3 !important;
+  color: #79543B !important;
+}
+
+.app-shell.theme-bookstore :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select, textarea) {
+  border-color: #CFB59D !important;
+  background: #EED7C3 !important;
+  color: #493329 !important;
+}
+
+.app-shell.theme-bookstore input[type='checkbox'],
+.app-shell.theme-bookstore input[type='radio'] {
+  accent-color: #626B45;
+}
+
+.app-shell.theme-bookstore input[type='file']::file-selector-button {
+  border: 1px solid #CFB59D;
+  border-radius: 7px;
+  background: #EED7C3;
+  color: #79543B;
+}
+
+.app-shell.theme-bookstore .settings-menu-list > button,
+.app-shell.theme-bookstore .theme-picker-page .theme-manual-card,
+.app-shell.theme-bookstore .debt-active-list > button,
+.app-shell.theme-bookstore .account-overview-card {
+  border-color: #CFB59D !important;
+  background: var(--theme-card-surface) !important;
+  color: #493329 !important;
+}
+
+.app-shell.theme-bookstore .settings-menu-list > button {
+  background: linear-gradient(145deg, #F9E7D2 0%, #EED7C3 100%) !important;
+}
+
+.app-shell.theme-bookstore :is(.settings-appearance-icon, .settings-menu-icon, .theme-manual-icon) {
+  background: #C4868E !important;
+  color: #493329 !important;
+}
+
+.app-shell.theme-bookstore .settings-secure-storage button {
+  border-color: #702D3B !important;
+  background: #702D3B !important;
+  color: #F9E7D2 !important;
+}
+
+.app-shell.theme-bookstore .settings-menu-chevron {
+  background: transparent !important;
+  color: #C4868E !important;
+}
+
+.app-shell.theme-bookstore .settings-appearance-options button[aria-pressed='true'] {
+  border-color: #C4868E !important;
+  background: #C4868E !important;
+  color: #493329 !important;
+}
+
+.app-shell.theme-bookstore .settings-appearance-options button[aria-pressed='false'] {
+  border-color: #CFB59D !important;
+  background: #EED7C3 !important;
+  color: #79543B !important;
+}
+
+.app-shell.theme-bookstore .bills-segmented-control button[aria-pressed='true'],
+.app-shell.theme-bookstore main [role='tab'][aria-selected='true'] {
+  border-color: #702D3B !important;
+  background: #702D3B !important;
+  color: #F9E7D2 !important;
+}
+
+.app-shell.theme-bookstore .bills-segmented-control button[aria-pressed='false'],
+.app-shell.theme-bookstore main [role='tab'][aria-selected='false'] {
+  border-color: #CFB59D !important;
+  background: #EED7C3 !important;
+  color: #79543B !important;
+}
+
+.app-shell.theme-bookstore :is(
+  .bills-segmented-control button[aria-pressed='true'],
+  main [role='tab'][aria-selected='true']
+) :is(span, strong) {
+  color: #F9E7D2 !important;
+}
+
+.app-shell.theme-bookstore :is(
+  .bills-segmented-control button[aria-pressed='false'],
+  main [role='tab'][aria-selected='false']
+) :is(span, strong) {
+  color: #79543B !important;
+}
+
+.app-shell.theme-bookstore :is(.bill-list-month-heading, .theme-month-separator) {
+  border-color: #702D3B !important;
+  background: #702D3B !important;
+  color: #F9E7D2 !important;
+}
+
+.app-shell.theme-bookstore :is(.bill-list-month-heading, .theme-month-separator) :is(h2, strong) {
+  color: #F9E7D2 !important;
+}
+
+.app-shell.theme-bookstore .account-transaction-row-cleared {
+  background-color: #D4DDC2 !important;
+}
+
+.app-shell.theme-bookstore .account-transaction-row-uncleared {
+  background-color: #F9E7D2 !important;
+}
+
+.app-shell.theme-bookstore .account-transaction-row-cleared > button[aria-pressed='true'] {
+  background: #47713D !important;
+  color: #FFFFFF !important;
+}
+
+.app-shell.theme-bookstore .account-transaction-row-uncleared > button[aria-pressed='false'] {
+  background: transparent !important;
+  color: #9B948B !important;
+}
+
+#root .app-shell.theme-bookstore .account-transaction-row-cleared > button[aria-pressed='true'],
+#root .app-shell.theme-bookstore .account-transaction-row-uncleared > button[aria-pressed='false'] {
+  border: 0 !important;
+  border-radius: 50% !important;
+}
+
+.app-shell.theme-bookstore .theme-status-action-recorded,
+.app-shell.theme-bookstore .profile-action-screen .profile-action-success {
+  color: #1D6339 !important;
+}
+
+.app-shell.theme-bookstore section .account-transaction-row .account-transaction-amount:not(.account-transaction-income) {
+  color: #9B2C2C !important;
+}
+
+.app-shell.theme-bookstore :is(.profile-action-screen .profile-action-warning, [role='alert'] p, p[role='alert']) {
+  color: #9B2C2C !important;
+}
+
+.app-shell.theme-bookstore :is(
+  button.theme-danger-action,
+  button.debt-delete-action,
+  .profile-action-screen .profile-action-button-danger
+) {
+  border-color: #9B2C2C !important;
+  background: #9B2C2C !important;
+  color: #FFF4F2 !important;
+}
+
+.app-shell.theme-bookstore :is(progress, [role='progressbar']) {
+  accent-color: #626B45;
+  background: #EED7C3 !important;
+}
+
+.app-shell.theme-bookstore progress::-webkit-progress-bar {
+  background: #EED7C3 !important;
+}
+
+.app-shell.theme-bookstore progress::-webkit-progress-value,
+.app-shell.theme-bookstore progress::-moz-progress-bar,
+.app-shell.theme-bookstore [role='progressbar'] > div {
+  background: linear-gradient(90deg, #626B45 0%, #702D3B 100%) !important;
+}
+
+.financial-storage-upgrade.theme-bookstore {
+  background: var(--theme-card-surface) !important;
+  color: #493329 !important;
+}
+
+.financial-storage-upgrade.theme-bookstore div > button:last-child,
+.app-shell.theme-bookstore .theme-secondary-action,
+.app-shell.theme-bookstore .profile-action-screen .profile-action-button-secondary {
+  border-color: #CFB59D !important;
+  background: #EED7C3 !important;
+  color: #79543B !important;
+}

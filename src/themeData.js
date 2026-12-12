@@ -5,6 +5,7 @@ const PINK_SUGAR_PRESET_VERSION = 3
 const AFTER_HOURS_PRESET_VERSION = 4
 const CABIN_PRESET_VERSION = 5
 const DESERT_DARLING_PRESET_VERSION = 6
+const ONE_MORE_CHAPTER_PRESET_VERSION = 7
 const LEGACY_FUNKY_POP_COLORS = {
   background: '#FFF09A',
   card: '#FFF9ED',
@@ -34,6 +35,12 @@ const LEGACY_DESERT_CACTUS_COLORS = {
   card: '#FFF9F1',
   accent: '#B9684D',
   text: '#493326'
+}
+const LEGACY_BOOKSTORE_COLORS = {
+  background: '#F2E8D5',
+  card: '#FFF9EC',
+  accent: '#8D5D3B',
+  text: '#38271D'
 }
 
 export const FONT_STYLES = {
@@ -295,11 +302,29 @@ export const THEME_STYLES = {
     buttonText: '#292319'
   },
   bookstore: {
-    shadow: '0 5px 14px rgba(56, 39, 29, 0.16)',
-    pattern: 'repeating-linear-gradient(0deg, rgba(141, 93, 59, 0.07) 0 1px, transparent 1px 7px), repeating-linear-gradient(90deg, rgba(93, 58, 38, 0.035) 0 1px, transparent 1px 11px), radial-gradient(circle at 22px 18px, rgba(141, 93, 59, 0.08) 0 1px, transparent 1.5px)',
-    patternSize: '100% 7px, 11px 100%, 44px 36px',
-    nav: '#38271D',
-    buttonText: '#FFF9EC'
+    shadow: '0 5px 16px rgba(73, 51, 41, 0.14)',
+    cardBackground: 'linear-gradient(145deg, #F9E7D2 0%, #EED7C3 100%)',
+    pattern: 'url("/themes/bookstore/shared-background.png")',
+    homePattern: 'url("/themes/bookstore/home-background.png")',
+    interiorPattern: 'url("/themes/bookstore/shared-background.png")',
+    patternSize: 'cover',
+    border: '#CFB59D',
+    cardBorder: '#CFB59D',
+    dividerColor: '#702D3B',
+    clearedTransactionBackground: '#D4DDC2',
+    unclearedTransactionBackground: '#F9E7D2',
+    transactionIncomeText: '#1D6339',
+    transactionPendingText: '#705747',
+    secondaryText: '#705747',
+    warningText: '#9B2C2C',
+    buttonForeground: '#F9E7D2',
+    statusText: '#493329',
+    separatorText: '#F9E7D2',
+    nav: '#702D3B',
+    navActive: '#626B45',
+    navInactive: '#F9E7D2',
+    statusBar: '#F9E7D2',
+    buttonText: '#493329'
   },
   'desert-cactus': {
     shadow: '0 6px 18px rgba(63, 91, 75, 0.14)',
@@ -585,11 +610,11 @@ export const THEME_PRESETS = [
   },
   {
     id: 'bookstore',
-    name: 'Bookstore',
-    description: 'Espresso, parchment, and vintage neutrals',
-    colors: { background: '#F2E8D5', card: '#FFF9EC', accent: '#8D5D3B', text: '#38271D' },
-    headingFont: 'imFellEnglish',
-    bodyFont: 'libreBaskerville'
+    name: 'One More Chapter',
+    description: 'A cozy literary escape with vintage botanical books, delicate wildflowers, warm linen and rich, timeless colors.',
+    colors: { background: '#F9E7D2', card: '#F9E7D2', accent: '#C4868E', text: '#493329' },
+    headingFont: 'playfairDisplay',
+    bodyFont: 'workSans'
   },
   {
     id: 'desert-cactus',
@@ -656,10 +681,14 @@ export function loadThemeSettings(storage = localStorage) {
       : (saved?.themeId === 'funky-pop' ? 'pink-sugar' : saved?.themeId)
     const legacyDesertSelection = saved?.themeId === 'desert-cactus'
       && saved?.presetVersion !== DESERT_DARLING_PRESET_VERSION
+    const legacyBookstoreSelection = saved?.themeId === 'bookstore'
+      && saved?.presetVersion !== ONE_MORE_CHAPTER_PRESET_VERSION
     const savedColors = saved?.themeId === 'forest-cabin' && saved?.presetVersion !== CABIN_PRESET_VERSION
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_CABIN_COLORS[key]))
       : legacyDesertSelection
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_DESERT_CACTUS_COLORS[key]))
+      : legacyBookstoreSelection
+      ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_BOOKSTORE_COLORS[key]))
       : saved?.themeId === 'midnight' && saved?.presetVersion !== AFTER_HOURS_PRESET_VERSION
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_MIDNIGHT_COLORS[key]))
       : saved?.themeId === 'pink-sugar' && saved?.presetVersion !== PINK_SUGAR_PRESET_VERSION
@@ -676,15 +705,19 @@ export function loadThemeSettings(storage = localStorage) {
       ...saved,
       themeId: preset.id,
       headingFont: legacyDesertSelection && saved?.headingFont === 'rye'
+        || legacyBookstoreSelection && saved?.headingFont === 'imFellEnglish'
         ? preset.headingFont
         : FONT_STYLES[saved?.headingFont] ? saved.headingFont : preset.headingFont,
       bodyFont: legacyDesertSelection
         && (saved?.bodyFont === 'nunito' || (!saved?.bodyFont && saved?.appFont === 'nunito'))
+        || legacyBookstoreSelection
+        && (saved?.bodyFont === 'libreBaskerville' || (!saved?.bodyFont && saved?.appFont === 'libreBaskerville'))
         ? preset.bodyFont
         : FONT_STYLES[saved?.bodyFont]
           ? saved.bodyFont
           : (FONT_STYLES[saved?.appFont] ? saved.appFont : preset.bodyFont),
       appFont: legacyDesertSelection && saved?.appFont === 'nunito'
+        || legacyBookstoreSelection && saved?.appFont === 'libreBaskerville'
         ? preset.bodyFont
         : FONT_STYLES[saved?.appFont] ? saved.appFont : (preset.bodyFont ?? defaultTheme.bodyFont),
       lineSpacing: LINE_SPACING[saved?.lineSpacing] ? saved.lineSpacing : 'normal',
@@ -707,6 +740,7 @@ export function saveThemeSettings(settings, storage = localStorage) {
   const value = {
     presetVersion: preset.id === 'forest-cabin' ? CABIN_PRESET_VERSION
       : preset.id === 'desert-cactus' ? DESERT_DARLING_PRESET_VERSION
+      : preset.id === 'bookstore' ? ONE_MORE_CHAPTER_PRESET_VERSION
       : preset.id === 'pink-sugar' ? PINK_SUGAR_PRESET_VERSION
       : preset.id === 'midnight' ? AFTER_HOURS_PRESET_VERSION : THEME_PRESET_VERSION,
     themeId: preset.id,

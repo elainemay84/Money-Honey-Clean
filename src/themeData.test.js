@@ -466,7 +466,7 @@ test('legacy Desert Cactus selections keep their ID and custom values while migr
 test('named presets use their requested heading and body font pairings', () => {
   const pairings = {
     'forest-cabin': ['fraunces', 'outfit'],
-    bookstore: ['imFellEnglish', 'libreBaskerville'],
+    bookstore: ['playfairDisplay', 'workSans'],
     'moody-plum': ['cormorantGaramond', 'workSans'],
     'desert-cactus': ['playfairDisplay', 'workSans'],
     midnight: ['dancingScript', 'dmSans'],
@@ -481,6 +481,71 @@ test('named presets use their requested heading and body font pairings', () => {
     assert.equal(theme.headingFont, headingFont)
     assert.equal(theme.bodyFont, bodyFont)
   }
+})
+
+test('One More Chapter keeps its saved identity while updating its approved aesthetic', () => {
+  const theme = THEME_PRESETS.find(item => item.id === 'bookstore')
+  const style = getThemeStyle('bookstore')
+  assert.equal(theme.name, 'One More Chapter')
+  assert.equal(theme.description, 'A cozy literary escape with vintage botanical books, delicate wildflowers, warm linen and rich, timeless colors.')
+  assert.deepEqual(theme.colors, {
+    background: '#F9E7D2',
+    card: '#F9E7D2',
+    accent: '#C4868E',
+    text: '#493329'
+  })
+  assert.equal(style.cardBackground, 'linear-gradient(145deg, #F9E7D2 0%, #EED7C3 100%)')
+  assert.equal(style.border, '#CFB59D')
+  assert.equal(style.cardBorder, '#CFB59D')
+  assert.equal(style.dividerColor, '#702D3B')
+  assert.equal(style.clearedTransactionBackground, '#D4DDC2')
+  assert.equal(style.unclearedTransactionBackground, '#F9E7D2')
+  assert.equal(style.secondaryText, '#705747')
+  assert.equal(style.nav, '#702D3B')
+  assert.equal(style.navActive, '#626B45')
+  assert.equal(style.navInactive, '#F9E7D2')
+  assert.equal(style.pattern, 'url("/themes/bookstore/shared-background.png")')
+  assert.equal(style.homePattern, 'url("/themes/bookstore/home-background.png")')
+  assert.equal(style.interiorPattern, style.pattern)
+  assert.equal(style.patternSize, 'cover')
+  assert.equal(getThemeBackgroundPattern(style, 'Home'), style.homePattern)
+  for (const page of ['Accounts', 'Transactions', 'Bills', 'Budgets', 'Debt', 'Reports', 'More', 'Settings']) {
+    assert.equal(getThemeBackgroundPattern(style, page), style.interiorPattern)
+  }
+})
+
+test('legacy Bookstore colors and serif body migrate without changing user overrides or financial data', () => {
+  const accountData = JSON.stringify({ accounts: [{ id: 'preserved' }] })
+  const restore = withStorage({
+    [THEME_STORAGE_KEY]: JSON.stringify({
+      presetVersion: 2,
+      themeId: 'bookstore',
+      headingFont: 'imFellEnglish',
+      bodyFont: 'libreBaskerville',
+      appFont: 'libreBaskerville',
+      lineSpacing: 'relaxed',
+      colors: { background: '#F2E8D5', card: '#FFF9EC', accent: '#123456', text: '#38271D' }
+    }),
+    'money-honey-account-data': accountData
+  })
+  const settings = loadThemeSettings()
+  assert.equal(settings.themeId, 'bookstore')
+  assert.deepEqual(settings.colors, {
+    background: '#F9E7D2',
+    card: '#F9E7D2',
+    accent: '#123456',
+    text: '#493329'
+  })
+  assert.equal(settings.headingFont, 'playfairDisplay')
+  assert.equal(settings.bodyFont, 'workSans')
+  assert.equal(settings.appFont, 'workSans')
+  assert.equal(settings.lineSpacing, 'relaxed')
+  assert.equal(globalThis.localStorage.getItem('money-honey-account-data'), accountData)
+  const saved = saveThemeSettings(settings)
+  assert.equal(saved.themeId, 'bookstore')
+  assert.equal(saved.presetVersion, 7)
+  assert.equal(loadThemeSettings().colors.accent, '#123456')
+  restore()
 })
 
 test('all themes use the Moody Plum master layout while aesthetic tokens stay independent', () => {
@@ -513,7 +578,8 @@ test('all themes use the Moody Plum master layout while aesthetic tokens stay in
 test('protected presets retain their established visual treatments while named themes stay distinctive', () => {
   assert.equal(getThemeStyle('funky-pop').patternSize, 'cover')
   assert.equal(getThemeStyle('pink-sugar').patternSize, 'cover')
-  assert.match(getThemeStyle('bookstore').pattern, /repeating-linear-gradient/)
+  assert.match(getThemeStyle('bookstore').pattern, /bookstore\/shared-background\.png/)
+  assert.match(getThemeStyle('bookstore').homePattern, /bookstore\/home-background\.png/)
   assert.match(getThemeStyle('desert-cactus').homePattern, /desert-cactus\/home-background\.png/)
   assert.match(getThemeStyle('midnight').pattern, /midnight\/shared-background\.png/)
   assert.notEqual(getThemeStyle('sage-stone').pattern, getThemeStyle('forest-cabin').pattern)
