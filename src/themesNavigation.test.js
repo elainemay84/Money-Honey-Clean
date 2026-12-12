@@ -379,7 +379,14 @@ test('Buzz Buzz settings use theme colors and theme previews show available Home
 })
 
 test('One More Chapter renders its approved wallpaper and warm theme colors', async () => {
+  saveAccountData([
+    { id: 1, name: 'Checking', type: 'Checking', openingBalance: 1000, isMain: true }
+  ], [
+    { id: 1, accountId: 1, name: 'Cleared purchase', amount: -25, date: '2026-12-11', cleared: true },
+    { id: 2, accountId: 1, name: 'Pending purchase', amount: -15, date: '2026-12-10', cleared: false }
+  ], browser.localStorage)
   const container = await renderApp()
+  container.id = 'root'
   await click(findNavigationItem(container, 'More'))
   await click(findButton(container, 'Settings'))
   await click(findButton(container, 'Themes & Fonts'))
@@ -420,6 +427,23 @@ test('One More Chapter renders its approved wallpaper and warm theme colors', as
   for (const page of ['Accounts', 'Bills', 'Budgets', 'Debt', 'More']) {
     await click(findNavigationItem(container, page))
     assert.equal(browser.document.documentElement.style.getPropertyValue('--app-background-image'), 'url("/themes/bookstore/shared-background.png")')
+    if (page === 'Accounts') {
+      await click(shell.querySelector('[data-account-id="1"]'))
+      const clearedRow = shell.querySelector('[data-transaction-id="1"]')
+      const unclearedRow = shell.querySelector('[data-transaction-id="2"]')
+      const clearedIndicator = clearedRow.querySelector('button[aria-pressed="true"]')
+      const unclearedIndicator = unclearedRow.querySelector('button[aria-pressed="false"]')
+      assert.equal(browser.getComputedStyle(clearedRow).backgroundColor.toLowerCase(), '#d4ddc2')
+      assert.equal(browser.getComputedStyle(unclearedRow).backgroundColor.toLowerCase(), '#f9e7d2')
+      assert.equal(clearedIndicator.textContent.trim(), '✓')
+      assert.equal(browser.getComputedStyle(clearedIndicator).backgroundColor.toLowerCase(), '#47713d')
+      assert.equal(browser.getComputedStyle(clearedIndicator).color.toLowerCase(), '#ffffff')
+      assert.equal(browser.getComputedStyle(clearedIndicator).borderRadius, '50%')
+      assert.equal(unclearedIndicator.textContent.trim(), '○')
+      assert.equal(browser.getComputedStyle(unclearedIndicator).backgroundColor, 'transparent')
+      assert.equal(browser.getComputedStyle(unclearedIndicator).color.toLowerCase(), '#9b948b')
+      assert.equal(browser.getComputedStyle(unclearedIndicator).borderRadius, '50%')
+    }
     if (page === 'Bills') {
       const [selected, unselected] = shell.querySelector('.bills-segmented-control').querySelectorAll('button')
       assert.equal(browser.getComputedStyle(selected).backgroundColor.toLowerCase(), '#702d3b')
@@ -433,8 +457,75 @@ test('One More Chapter renders its approved wallpaper and warm theme colors', as
   await click(findButton(container, 'Settings'))
   const settingsCard = shell.querySelector('.settings-menu-list > button')
   assert.match(browser.getComputedStyle(settingsCard).backgroundImage.toLowerCase(), /#f9e7d2/)
+  assert.equal(browser.getComputedStyle(settingsCard).borderColor.toLowerCase(), '#cfb59d')
   assert.equal(browser.getComputedStyle(settingsCard.querySelector('.settings-menu-icon')).backgroundColor.toLowerCase(), '#c4868e')
   assert.equal(browser.getComputedStyle(settingsCard.querySelector('.settings-menu-chevron')).backgroundColor, 'transparent')
+
+  const sizeButtons = [...shell.querySelectorAll('.settings-appearance-options button')]
+  for (const size of ['small', 'medium', 'large']) {
+    const selected = sizeButtons.find(button => button.textContent.trim().toLowerCase() === size)
+    await click(selected)
+    assert.equal(selected.getAttribute('aria-pressed'), 'true')
+    assert.deepEqual(sizeButtons.filter(button => button !== selected).map(button => button.getAttribute('aria-pressed')), ['false', 'false'])
+    assert.equal(browser.getComputedStyle(selected).backgroundColor.toLowerCase(), '#c4868e')
+    assert.equal(browser.getComputedStyle(selected).color.toLowerCase(), '#493329')
+    for (const unselected of sizeButtons.filter(button => button !== selected)) {
+      assert.equal(browser.getComputedStyle(unselected).backgroundColor.toLowerCase(), '#eed7c3')
+      assert.equal(browser.getComputedStyle(unselected).color.toLowerCase(), '#79543b')
+    }
+  }
+})
+
+test('One More Chapter renders Appearance Size and cleared transaction state colors', async () => {
+  saveAccountData([
+    { id: 1, name: 'Checking', type: 'Checking', openingBalance: 1000, isMain: true }
+  ], [
+    { id: 1, accountId: 1, name: 'Cleared purchase', amount: -25, date: '2026-12-11', cleared: true },
+    { id: 2, accountId: 1, name: 'Pending purchase', amount: -15, date: '2026-12-10', cleared: false }
+  ], browser.localStorage)
+  const container = await renderApp()
+  container.id = 'root'
+  await click(findNavigationItem(container, 'More'))
+  await click(findButton(container, 'Settings'))
+  await click(findButton(container, 'Themes & Fonts'))
+  await click(findButton(container, 'One More Chapter'))
+
+  const shell = container.querySelector('.app-shell')
+  const style = browser.document.createElement('style')
+  style.textContent = readFileSync(new URL('./index.css', import.meta.url), 'utf8').replace(/^@import.*$/gm, '')
+  browser.document.head.append(style)
+
+  await click(findNavigationItem(container, 'Accounts'))
+  await click(shell.querySelector('[data-account-id="1"]'))
+  const clearedRow = shell.querySelector('[data-transaction-id="1"]')
+  const unclearedRow = shell.querySelector('[data-transaction-id="2"]')
+  const clearedIndicator = clearedRow.querySelector('button[aria-pressed="true"]')
+  const unclearedIndicator = unclearedRow.querySelector('button[aria-pressed="false"]')
+  assert.equal(browser.getComputedStyle(clearedRow).backgroundColor.toLowerCase(), '#d4ddc2')
+  assert.equal(browser.getComputedStyle(unclearedRow).backgroundColor.toLowerCase(), '#f9e7d2')
+  assert.equal(browser.getComputedStyle(clearedIndicator).backgroundColor.toLowerCase(), '#47713d')
+  assert.equal(browser.getComputedStyle(clearedIndicator).color.toLowerCase(), '#ffffff')
+  assert.equal(browser.getComputedStyle(clearedIndicator).borderRadius, '50%')
+  assert.equal(browser.getComputedStyle(unclearedIndicator).backgroundColor, 'transparent')
+  assert.equal(browser.getComputedStyle(unclearedIndicator).borderRadius, '50%')
+
+  await click(findNavigationItem(container, 'More'))
+  await click(findButton(container, 'Settings'))
+  const settingsCard = shell.querySelector('.settings-menu-list > button')
+  assert.equal(browser.getComputedStyle(settingsCard).borderColor.toLowerCase(), '#cfb59d')
+  const sizeButtons = [...shell.querySelectorAll('.settings-appearance-options button')]
+  for (const size of ['small', 'medium', 'large']) {
+    const selected = sizeButtons.find(button => button.textContent.trim().toLowerCase() === size)
+    await click(selected)
+    assert.equal(selected.getAttribute('aria-pressed'), 'true')
+    assert.deepEqual(sizeButtons.filter(button => button !== selected).map(button => button.getAttribute('aria-pressed')), ['false', 'false'])
+    assert.equal(browser.getComputedStyle(selected).backgroundColor.toLowerCase(), '#c4868e')
+    assert.equal(browser.getComputedStyle(selected).color.toLowerCase(), '#493329')
+    for (const unselected of sizeButtons.filter(button => button !== selected)) {
+      assert.equal(browser.getComputedStyle(unselected).backgroundColor.toLowerCase(), '#eed7c3')
+      assert.equal(browser.getComputedStyle(unselected).color.toLowerCase(), '#79543b')
+    }
+  }
 })
 
 test('navigation stays outside the shared page scroller and changing pages resets its scroll position', async () => {

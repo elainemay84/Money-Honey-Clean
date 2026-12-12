@@ -3574,7 +3574,7 @@ code {
   stroke: #493329 !important;
 }
 
-.app-shell.theme-bookstore main button:not(.theme-primary-action):not(.theme-status-action):not(.theme-danger-action):not(.theme-preview):not(.report-row-button):not(.budget-category-row):not(.profile-action-button-danger):not(.debt-delete-action):not(.settings-menu-chevron):not([style*='transparent']):not([style*='rgb(155, 70, 62)']):not([style*='#9b463e' i]):not([style*='rgb(161, 40, 40)']):not([style*='#a12828' i]) {
+.app-shell.theme-bookstore main button:not(.theme-primary-action):not(.theme-status-action):not(.theme-danger-action):not(.theme-preview):not(.report-row-button):not(.budget-category-row):not(.profile-action-button-danger):not(.debt-delete-action):not(.settings-menu-chevron):not([aria-pressed]):not([style*='transparent']):not([style*='rgb(155, 70, 62)']):not([style*='#9b463e' i]):not([style*='rgb(161, 40, 40)']):not([style*='#a12828' i]) {
   border-color: #CFB59D !important;
   background: #EED7C3 !important;
   color: #79543B !important;
@@ -3607,6 +3607,10 @@ code {
   color: #493329 !important;
 }
 
+.app-shell.theme-bookstore .settings-menu-list > button {
+  background: linear-gradient(145deg, #F9E7D2 0%, #EED7C3 100%) !important;
+}
+
 .app-shell.theme-bookstore :is(.settings-appearance-icon, .settings-menu-icon, .theme-manual-icon) {
   background: #C4868E !important;
   color: #493329 !important;
@@ -3623,9 +3627,19 @@ code {
   color: #C4868E !important;
 }
 
+.app-shell.theme-bookstore .settings-appearance-options button[aria-pressed='true'] {
+  border-color: #C4868E !important;
+  background: #C4868E !important;
+  color: #493329 !important;
+}
+
+.app-shell.theme-bookstore .settings-appearance-options button[aria-pressed='false'] {
+  border-color: #CFB59D !important;
+  background: #EED7C3 !important;
+  color: #79543B !important;
+}
+
 .app-shell.theme-bookstore .bills-segmented-control button[aria-pressed='true'],
-.app-shell.theme-bookstore .settings-appearance-options button[aria-pressed='true'],
-.app-shell.theme-bookstore main button[aria-pressed='true']:not(.theme-preview):not(.theme-status-action):not(.theme-floating-add),
 .app-shell.theme-bookstore main [role='tab'][aria-selected='true'] {
   border-color: #702D3B !important;
   background: #702D3B !important;
@@ -3633,7 +3647,6 @@ code {
 }
 
 .app-shell.theme-bookstore .bills-segmented-control button[aria-pressed='false'],
-.app-shell.theme-bookstore .settings-appearance-options button[aria-pressed='false'],
 .app-shell.theme-bookstore main [role='tab'][aria-selected='false'] {
   border-color: #CFB59D !important;
   background: #EED7C3 !important;
@@ -3642,8 +3655,6 @@ code {
 
 .app-shell.theme-bookstore :is(
   .bills-segmented-control button[aria-pressed='true'],
-  .settings-appearance-options button[aria-pressed='true'],
-  main button[aria-pressed='true']:not(.theme-preview):not(.theme-status-action):not(.theme-floating-add),
   main [role='tab'][aria-selected='true']
 ) :is(span, strong) {
   color: #F9E7D2 !important;
@@ -3651,7 +3662,6 @@ code {
 
 .app-shell.theme-bookstore :is(
   .bills-segmented-control button[aria-pressed='false'],
-  .settings-appearance-options button[aria-pressed='false'],
   main [role='tab'][aria-selected='false']
 ) :is(span, strong) {
   color: #79543B !important;
@@ -3668,14 +3678,29 @@ code {
 }
 
 .app-shell.theme-bookstore .account-transaction-row-cleared {
-  background-color: #E9EAD9 !important;
+  background-color: #D4DDC2 !important;
 }
 
 .app-shell.theme-bookstore .account-transaction-row-uncleared {
   background-color: #F9E7D2 !important;
 }
 
-.app-shell.theme-bookstore .account-transaction-row-cleared button[aria-pressed='true'],
+.app-shell.theme-bookstore .account-transaction-row-cleared > button[aria-pressed='true'] {
+  background: #47713D !important;
+  color: #FFFFFF !important;
+}
+
+.app-shell.theme-bookstore .account-transaction-row-uncleared > button[aria-pressed='false'] {
+  background: transparent !important;
+  color: #9B948B !important;
+}
+
+#root .app-shell.theme-bookstore .account-transaction-row-cleared > button[aria-pressed='true'],
+#root .app-shell.theme-bookstore .account-transaction-row-uncleared > button[aria-pressed='false'] {
+  border: 0 !important;
+  border-radius: 50% !important;
+}
+
 .app-shell.theme-bookstore .theme-status-action-recorded,
 .app-shell.theme-bookstore .profile-action-screen .profile-action-success {
   color: #1D6339 !important;

@@ -498,7 +498,7 @@ test('One More Chapter keeps its saved identity while updating its approved aest
   assert.equal(style.border, '#CFB59D')
   assert.equal(style.cardBorder, '#CFB59D')
   assert.equal(style.dividerColor, '#702D3B')
-  assert.equal(style.clearedTransactionBackground, '#E9EAD9')
+  assert.equal(style.clearedTransactionBackground, '#D4DDC2')
   assert.equal(style.unclearedTransactionBackground, '#F9E7D2')
   assert.equal(style.secondaryText, '#705747')
   assert.equal(style.nav, '#702D3B')
