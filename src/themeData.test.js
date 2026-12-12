@@ -97,11 +97,11 @@ test('After Hours uses the approved palette and page-specific wallpaper', () => 
   assert.notEqual(style.clearedTransactionBackground, style.unclearedTransactionBackground)
 })
 
-test('The Cabin uses the woodland palette and page-specific wallpapers', () => {
+test('Unplugged uses the woodland palette and page-specific wallpapers', () => {
   const theme = THEME_PRESETS.find(item => item.id === 'forest-cabin')
   const style = getThemeStyle(theme.id)
-  assert.equal(theme.name, 'The Cabin')
-  assert.equal(theme.description, 'A cozy woodland retreat with rustic wood, warm parchment, evergreen forests and glowing cabin lights.')
+  assert.equal(theme.name, 'Unplugged')
+  assert.equal(theme.description, 'Escape to the woods with glowing cabin lights, towering evergreens, rustic walnut and warm parchment tones.')
   assert.deepEqual(theme.colors, { background: '#182619', card: '#F2E4C8', accent: '#DDA34F', text: '#292319' })
   assert.match(style.cardBackground, /#F2E4C8.*#D9C5A0/)
   assert.match(getThemeBackgroundPattern(style, 'Home'), /forest-cabin\/home-background\.png/)
@@ -112,7 +112,7 @@ test('The Cabin uses the woodland palette and page-specific wallpapers', () => {
   assert.notEqual(style.clearedTransactionBackground, style.unclearedTransactionBackground)
 })
 
-test('The Cabin income and warning text remain readable on their surfaces', () => {
+test('Unplugged income and warning text remain readable on their surfaces', () => {
   const luminance = hex => hex.slice(1).match(/../g).map(channel => {
     const value = Number.parseInt(channel, 16) / 255
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4

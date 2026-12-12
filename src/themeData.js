@@ -523,8 +523,8 @@ export const THEME_PRESETS = [
   },
   {
     id: 'forest-cabin',
-    name: 'The Cabin',
-    description: 'A cozy woodland retreat with rustic wood, warm parchment, evergreen forests and glowing cabin lights.',
+    name: 'Unplugged',
+    description: 'Escape to the woods with glowing cabin lights, towering evergreens, rustic walnut and warm parchment tones.',
     colors: { background: '#182619', card: '#F2E4C8', accent: '#DDA34F', text: '#292319' },
     headingFont: 'fraunces',
     bodyFont: 'outfit'
