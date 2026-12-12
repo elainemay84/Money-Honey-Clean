@@ -3204,6 +3204,20 @@ code {
   background: #E5E7EB !important;
 }
 
+.app-shell.theme-plain-jane .bills-segmented-control .bills-segmented-option[aria-pressed='true'] {
+  background: #42464D !important;
+  color: #FFFFFF !important;
+}
+
+.app-shell.theme-plain-jane .bills-segmented-control .bills-segmented-option[aria-pressed='false'] {
+  background: #E5E7EB !important;
+  color: #42464D !important;
+}
+
+.app-shell.theme-plain-jane .bills-segmented-control .bills-segmented-option :is(span, strong) {
+  color: inherit !important;
+}
+
 .app-shell.theme-plain-jane .responsive-page-title {
   font-style: normal !important;
 }
