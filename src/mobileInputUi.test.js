@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { after, afterEach, test } from 'node:test'
 import { Window } from 'happy-dom'
 import { createServer } from 'vite'
-import { THEME_PRESETS, saveCustomThemes, saveThemeSettings } from './themeData.js'
+import { THEME_PRESETS, getThemeStyle, saveCustomThemes, saveThemeSettings } from './themeData.js'
 
 const browser = new Window({ url: 'http://localhost/', width: 390, height: 844 })
 for (const key of ['window', 'document', 'navigator', 'localStorage', 'Event', 'MouseEvent', 'HTMLElement', 'Node']) {
@@ -246,7 +246,7 @@ test('page titles stay centered in full-width rows independently of navigation a
   checkTitle('Themes & Fonts', true)
 })
 
-test('Funky Pop overview uses the full-height root gradient without changing other pages or themes', async () => {
+test('Miami Vice uses full-height page artwork without changing other themes or financial data', async () => {
   const container = browser.document.createElement('div')
   container.id = 'root'
   browser.document.body.append(container)
@@ -255,38 +255,34 @@ test('Funky Pop overview uses the full-height root gradient without changing oth
   await navigate('More')
   await click(button('Settings'))
   await click(button('Themes & Fonts'))
-  await click(button('Funky Pop'))
-  const gradient = browser.getComputedStyle(container).backgroundImage
-  assert.match(gradient, /linear-gradient/)
+  await click(button('Miami Vice'))
+  const readPageBackground = () => browser.document.documentElement.style.getPropertyValue('--app-background-image')
+  const themePageBackground = readPageBackground()
+  assert.match(themePageBackground, /funky-pop\/shared-background\.png/)
+  assert.match(getThemeStyle('funky-pop').cardBackground, /linear-gradient/)
   const before = browser.localStorage.getItem('money-honey-account-data')
   await navigate('Accounts')
   const shell = container.querySelector('.app-shell')
-  const readShellBackground = () => {
-    // happy-dom caches :has matches when only a component's descendants change.
-    const copy = shell.cloneNode(true)
-    browser.document.body.append(copy)
-    const image = browser.getComputedStyle(copy).backgroundImage
-    copy.remove()
-    return image
-  }
-  assert.equal(browser.getComputedStyle(shell).backgroundImage, 'none')
-  assert.equal(browser.getComputedStyle(shell).backgroundColor, 'transparent')
-  assert.equal(browser.getComputedStyle(container).backgroundImage, gradient)
+  const appCss = readFileSync(new URL('./index.css', import.meta.url), 'utf8')
+  assert.match(appCss, /\.app-shell\.theme-customized\s*\{\s*background:\s*transparent !important;/)
+  const interiorBackground = readPageBackground()
+  assert.match(interiorBackground, /funky-pop\/shared-background\.png/)
+  assert.equal(interiorBackground, themePageBackground)
   assert.equal(browser.getComputedStyle(container).minHeight, '100svh')
   assert.equal(browser.getComputedStyle(shell).minHeight, '0')
   assert.ok(container.querySelector('nav'))
   await click(container.querySelector('[data-account-id]'))
-  assert.equal(readShellBackground(), gradient)
+  assert.match(readPageBackground(), /funky-pop\/shared-background\.png/)
   await navigate('Home')
-  assert.equal(readShellBackground(), gradient)
+  assert.match(readPageBackground(), /funky-pop\/home-background\.png/)
   await navigate('More')
   await click(button('Settings'))
   await click(button('Themes & Fonts'))
   await click(button('Pink Sugar'))
-  const pattern = readShellBackground()
+  const pinkSugarBackground = readPageBackground()
   await navigate('Accounts')
-  assert.equal(readShellBackground(), pattern)
-  assert.notEqual(pattern, gradient)
+  assert.equal(readPageBackground(), pinkSugarBackground)
+  assert.notEqual(pinkSugarBackground, themePageBackground)
   assert.equal(browser.localStorage.getItem('money-honey-account-data'), before)
 })
 

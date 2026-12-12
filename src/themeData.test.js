@@ -29,12 +29,12 @@ test('focused themes use their coordinated navigation colors', () => {
   assert.equal(getThemeStyle('pink-sugar').nav, '#F7D4E5')
   assert.equal(getThemeStyle('pink-sugar').navActive, '#8B2854')
   assert.equal(getThemeStyle('pink-sugar').navInactive, '#674457')
-  assert.equal(getThemeStyle('funky-pop').nav, 'linear-gradient(135deg, #FF55B5 0%, #9C40B9 100%)')
-  assert.equal(getThemeStyle('funky-pop').navActive, '#FFF08A')
-  assert.equal(getThemeStyle('funky-pop').navInactive, '#FFFFFF')
+  assert.equal(getThemeStyle('funky-pop').nav, 'linear-gradient(145deg, #160D29 0%, #080B20 100%)')
+  assert.equal(getThemeStyle('funky-pop').navActive, '#FF1493')
+  assert.equal(getThemeStyle('funky-pop').navInactive, '#D7BFD9')
 })
 
-test('Pink Sugar uses a soft rosy glass palette without changing Funky Pop', () => {
+test('Pink Sugar keeps its soft rosy glass palette alongside Miami Vice', () => {
   const pinkSugar = THEME_PRESETS.find(theme => theme.id === 'pink-sugar')
   assert.deepEqual(pinkSugar.colors, {
     background: '#F4A6CA',
@@ -46,14 +46,38 @@ test('Pink Sugar uses a soft rosy glass palette without changing Funky Pop', () 
   assert.match(getThemeStyle('pink-sugar').pattern, /linear-gradient/)
   assert.match(getThemeStyle('pink-sugar').pattern, /radial-gradient\(ellipse/)
   assert.doesNotMatch(getThemeStyle('pink-sugar').pattern, /repeating-linear-gradient/)
-  assert.equal(getThemeStyle('funky-pop').nav, 'linear-gradient(135deg, #FF55B5 0%, #9C40B9 100%)')
+  assert.equal(getThemeStyle('funky-pop').navActive, '#FF1493')
 })
 
-test('Funky Pop keeps its gradient without decorative dot artifacts', () => {
+test('Miami Vice uses the neon palette and separate full-screen tropical backgrounds', () => {
+  const miamiVice = THEME_PRESETS.find(theme => theme.id === 'funky-pop')
   const funkyPop = getThemeStyle('funky-pop')
-  assert.match(funkyPop.pattern, /^linear-gradient/)
-  assert.doesNotMatch(funkyPop.pattern, /radial-gradient/)
-  assert.equal(funkyPop.patternSize, '100% 100%')
+  assert.equal(miamiVice.name, 'Miami Vice')
+  assert.equal(miamiVice.description, '80s neon glamour, electric turquoise, and tropical sunsets.')
+  assert.deepEqual(miamiVice.colors, {
+    background: '#080B20',
+    card: '#21112E',
+    accent: '#FF1493',
+    text: '#FFF5FF'
+  })
+  assert.equal(miamiVice.headingFont, 'pacifico')
+  assert.equal(miamiVice.bodyFont, 'outfit')
+  assert.match(funkyPop.homePattern, /funky-pop\/home-background\.png/)
+  assert.match(funkyPop.interiorPattern, /funky-pop\/shared-background\.png/)
+  assert.equal(getThemeBackgroundPattern(funkyPop, 'Home'), funkyPop.homePattern)
+  for (const page of ['Accounts', 'Transactions', 'Bills', 'Budgets', 'Debt', 'Payoff Planner', 'Reports', 'More', 'Settings', 'Themes & Fonts']) {
+    assert.equal(getThemeBackgroundPattern(funkyPop, page), funkyPop.interiorPattern)
+  }
+  assert.equal(funkyPop.pattern, funkyPop.interiorPattern)
+  assert.equal(funkyPop.patternSize, 'cover')
+})
+
+test('only the original Pink and Sage presets are removed', () => {
+  const presetIds = THEME_PRESETS.map(theme => theme.id)
+  assert.equal(presetIds.includes('pink'), false)
+  assert.equal(presetIds.includes('sage'), false)
+  assert.equal(presetIds.includes('pink-sugar'), true)
+  assert.equal(presetIds.includes('sage-stone'), true)
 })
 
 test('navigation colors maintain contrast against light and dark theme nav backgrounds', () => {
@@ -329,7 +353,7 @@ test('all themes use the Moody Plum master layout while aesthetic tokens stay in
 })
 
 test('protected presets retain their established visual treatments while named themes stay distinctive', () => {
-  assert.equal(getThemeStyle('funky-pop').patternSize, '100% 100%')
+  assert.equal(getThemeStyle('funky-pop').patternSize, 'cover')
   assert.equal(getThemeStyle('pink-sugar').patternSize, 'auto')
   assert.match(getThemeStyle('bookstore').pattern, /repeating-linear-gradient/)
   assert.match(getThemeStyle('desert-cactus').pattern, /conic-gradient/)
@@ -349,6 +373,72 @@ test('legacy Funky Pop selections migrate to Pink Sugar without blocking the new
   assert.equal(saved.themeId, 'funky-pop')
   assert.equal(loadThemeSettings().themeId, 'funky-pop')
   restore()
+})
+
+test('original Funky Pop colors migrate selectively while preserving overrides and saved preferences', () => {
+  const savedTheme = {
+    presetVersion: 2,
+    themeId: 'funky-pop',
+    headingFont: 'dancingScript',
+    bodyFont: 'outfit',
+    appFont: 'outfit',
+    lineSpacing: 'relaxed',
+    backgroundStyle: { type: 'gradient', color1: '#101020', color2: '#303040', direction: 'diagonal' },
+    colors: {
+      background: '#FFF09A',
+      card: '#FFF9ED',
+      accent: '#00AABB',
+      text: '#3E2140'
+    }
+  }
+  const accountData = JSON.stringify({ accounts: [{ id: 'preserved' }] })
+  const restore = withStorage({
+    [THEME_STORAGE_KEY]: JSON.stringify(savedTheme),
+    'money-honey-account-data': accountData
+  })
+
+  const loaded = loadThemeSettings()
+  assert.equal(loaded.themeId, 'funky-pop')
+  assert.deepEqual(loaded.colors, {
+    background: '#080B20',
+    card: '#21112E',
+    accent: '#00AABB',
+    text: '#FFF5FF'
+  })
+  assert.equal(loaded.headingFont, 'dancingScript')
+  assert.equal(loaded.bodyFont, 'outfit')
+  assert.equal(loaded.lineSpacing, 'relaxed')
+  assert.deepEqual(loaded.backgroundStyle, savedTheme.backgroundStyle)
+  assert.deepEqual(JSON.parse(globalThis.localStorage.getItem(THEME_STORAGE_KEY)), savedTheme)
+  assert.equal(globalThis.localStorage.getItem('money-honey-account-data'), accountData)
+
+  restore()
+})
+
+test('removed Pink and Sage selections fall back to Buzz Buzz without resetting other preferences or data', () => {
+  for (const removedThemeId of ['pink', 'sage']) {
+    const accountData = JSON.stringify({ accounts: [{ id: 'preserved' }] })
+    const restore = withStorage({
+      [THEME_STORAGE_KEY]: JSON.stringify({
+        presetVersion: 2,
+        themeId: removedThemeId,
+        headingFont: 'pacifico',
+        bodyFont: 'outfit',
+        appFont: 'outfit',
+        lineSpacing: 'relaxed',
+        colors: { background: '#E8EEE7', card: '#FFFFFF', accent: '#718B6B', text: '#304035' }
+      }),
+      'money-honey-account-data': accountData
+    })
+    const saved = loadThemeSettings()
+    assert.equal(saved.themeId, 'honey-classic')
+    assert.equal(saved.headingFont, 'pacifico')
+    assert.equal(saved.bodyFont, 'outfit')
+    assert.equal(saved.lineSpacing, 'relaxed')
+    assert.deepEqual(saved.colors, THEME_PRESETS[0].colors)
+    assert.equal(globalThis.localStorage.getItem('money-honey-account-data'), accountData)
+    restore()
+  }
 })
 
 test('named custom themes persist independently and can be edited or removed', () => {

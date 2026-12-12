@@ -1,6 +1,12 @@
 export const THEME_STORAGE_KEY = 'money-honey-theme-settings'
 export const CUSTOM_THEME_STORAGE_KEY = 'money-honey-custom-themes'
 const THEME_PRESET_VERSION = 2
+const LEGACY_FUNKY_POP_COLORS = {
+  background: '#FFF09A',
+  card: '#FFF9ED',
+  accent: '#F33C9A',
+  text: '#3E2140'
+}
 
 export const FONT_STYLES = {
   classicSerif: {
@@ -120,14 +126,29 @@ export const THEME_STYLES = {
     statusBar: '#FFF1D6'
   },
   'funky-pop': {
-    shadow: '5px 5px 0 rgba(62, 33, 64, 0.16)',
-    pattern: 'linear-gradient(135deg, #F33C9A 0%, #FF8F68 48%, #FFF09A 100%)',
-    patternSize: '100% 100%',
-    nav: 'linear-gradient(135deg, #FF55B5 0%, #9C40B9 100%)',
-    navActive: '#FFF08A',
-    navInactive: '#FFFFFF',
-    statusBar: '#F33C9A',
-    buttonText: '#FFFFFF'
+    shadow: '0 6px 18px rgba(0, 0, 0, 0.34), 0 0 8px rgba(0, 229, 232, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06)',
+    cardBackground: 'linear-gradient(145deg, #2C173B 0%, #21112E 55%, #0E1B35 100%)',
+    pattern: 'url("/themes/funky-pop/shared-background.png")',
+    homePattern: 'url("/themes/funky-pop/home-background.png")',
+    interiorPattern: 'url("/themes/funky-pop/shared-background.png")',
+    patternSize: 'cover',
+    border: 'rgba(0, 229, 232, 0.62)',
+    cardBorder: 'rgba(255, 20, 147, 0.62)',
+    dividerColor: 'rgba(0, 229, 232, 0.3)',
+    clearedTransactionBackground: '#052C48',
+    unclearedTransactionBackground: '#21112E',
+    transactionIncomeText: '#8DEBC7',
+    transactionPendingText: '#FFD166',
+    secondaryText: '#D7BFD9',
+    warningText: '#FF9B92',
+    buttonForeground: '#080B20',
+    statusText: '#FFF5FF',
+    separatorText: '#00E5E8',
+    nav: 'linear-gradient(145deg, #160D29 0%, #080B20 100%)',
+    navActive: '#FF1493',
+    navInactive: '#D7BFD9',
+    statusBar: '#080B20',
+    buttonText: '#080B20'
   },
   'pink-sugar': {
     shadow: '0 14px 32px rgba(142, 53, 94, 0.2), 0 4px 10px rgba(142, 53, 94, 0.1)',
@@ -372,8 +393,6 @@ export function getNavigationColors(background, accent) {
 }
 
 const extraPresets = [
-  ['pink', 'Pink', 'Soft pink and berry', '#FFF0F4', '#FFFFFF', '#D84F8B', '#4A2338', 'poppins', 'nunito'],
-  ['sage', 'Sage', 'Calm sage and ivory', '#E8EEE7', '#FFFFFF', '#718B6B', '#304035', 'cormorantGaramond', 'workSans'],
   ['glam', 'Glam', 'Plum, rose, and champagne', '#F6EDF3', '#FFFFFF', '#9A4E78', '#402638', 'parisienne', 'poppins'],
   ['monstera', 'Monstera', 'Leafy green and cream', '#E7F0E7', '#FFFFFF', '#3E7857', '#234331', 'fraunces', 'outfit'],
   ['retro-groovy', 'Retro Groovy', 'Warm orange and violet', '#FFF0D7', '#FFF9EC', '#D56B3D', '#4A2E3D', 'shrikhand', 'poppins'],
@@ -411,11 +430,11 @@ export const THEME_PRESETS = [
   },
   {
     id: 'funky-pop',
-    name: 'Funky Pop',
-    description: 'Hot pink, citrus, and retro geometry',
-    colors: { background: '#FFF09A', card: '#FFF9ED', accent: '#F33C9A', text: '#3E2140' },
-    headingFont: 'abrilFatface',
-    bodyFont: 'poppins'
+    name: 'Miami Vice',
+    description: '80s neon glamour, electric turquoise, and tropical sunsets.',
+    colors: { background: '#080B20', card: '#21112E', accent: '#FF1493', text: '#FFF5FF' },
+    headingFont: 'pacifico',
+    bodyFont: 'outfit'
   },
   {
     id: 'pink-sugar',
@@ -506,9 +525,16 @@ export function loadThemeSettings(storage = localStorage) {
   const fallback = getDefaultThemeSettings()
   try {
     const saved = JSON.parse(storage.getItem(THEME_STORAGE_KEY) ?? 'null')
-    const savedThemeId = saved?.presetVersion === THEME_PRESET_VERSION
+    const removedPresetSelected = ['pink', 'sage'].includes(saved?.themeId)
+    const savedThemeId = removedPresetSelected
+      ? defaultTheme.id
+      : saved?.presetVersion === THEME_PRESET_VERSION
       ? saved?.themeId
       : (saved?.themeId === 'funky-pop' ? 'pink-sugar' : saved?.themeId)
+    const savedColors = saved?.themeId === 'funky-pop'
+      && saved?.presetVersion === THEME_PRESET_VERSION
+      ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_FUNKY_POP_COLORS[key]))
+      : saved?.colors
     const preset = THEME_PRESETS.find(theme => theme.id === savedThemeId)
       ?? loadCustomThemes(storage).find(theme => theme.id === savedThemeId)
       ?? defaultTheme
@@ -527,7 +553,7 @@ export function loadThemeSettings(storage = localStorage) {
         : saved?.backgroundStyle?.type === 'solid'
         ? { ...saved.backgroundStyle }
         : undefined,
-      colors: { ...preset.colors, ...(saved?.colors ?? {}) }
+      colors: { ...preset.colors, ...(!removedPresetSelected ? savedColors : {}) }
     }
   } catch {
     return fallback
