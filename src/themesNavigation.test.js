@@ -194,6 +194,21 @@ test('theme page backgrounds use the optional Home and shared interior artwork',
     assert.match(rootStyle.getPropertyValue('--app-background-image'), /midnight\/shared-background\.png/)
     assert.equal(rootStyle.getPropertyValue('--app-background-size'), 'cover')
   }
+
+  await click(findButton(container, 'Settings'))
+  await click(findButton(container, 'Themes & Fonts'))
+  await click(findButton(container, 'The Cabin'))
+  assert.match(rootStyle.getPropertyValue('--app-background-image'), /forest-cabin\/shared-background\.png/)
+  assert.equal(shell.style.getPropertyValue('--theme-income-text'), '#35782C')
+  assert.notEqual(shell.style.getPropertyValue('--theme-transaction-cleared-bg'), shell.style.getPropertyValue('--theme-transaction-uncleared-bg'))
+  await click(findNavigationItem(container, 'Home'))
+  assert.match(rootStyle.getPropertyValue('--app-background-image'), /forest-cabin\/home-background\.png/)
+  assert.equal(rootStyle.getPropertyValue('--app-background-size'), 'cover')
+  assert.equal(shell.querySelector('.home-projected-card').previousElementSibling.style.margin, buzzSubtitleMargin)
+  for (const page of ['Accounts', 'Bills', 'Debt', 'More']) {
+    await click(findNavigationItem(container, page))
+    assert.match(rootStyle.getPropertyValue('--app-background-image'), /forest-cabin\/shared-background\.png/)
+  }
 })
 
 test('Buzz Buzz Home decorates only the three requested cards without blocking Debt navigation', async () => {
@@ -244,6 +259,7 @@ test('Buzz Buzz settings use theme colors and theme previews show available Home
   assert.match(preview('Miami Vice').style.getPropertyValue('--preview-pattern'), /^linear-gradient\(#080B2040, #080B2040\)/)
   assert.match(preview('After Hours').style.getPropertyValue('--preview-pattern'), /^linear-gradient\(#060E1C40, #060E1C40\).*midnight\/home-background\.png/)
   assert.match(preview('Pink Sugar').style.getPropertyValue('--preview-pattern'), /^linear-gradient\(#FCE9ED40, #FCE9ED40\).*pink-sugar\/home-background\.png/)
+  assert.match(preview('The Cabin').style.getPropertyValue('--preview-pattern'), /^linear-gradient\(#18261940, #18261940\).*forest-cabin\/home-background\.png/)
   const afterHoursCss = readFileSync(new URL('./index.css', import.meta.url), 'utf8')
   assert.match(afterHoursCss, /\.app-shell\.theme-midnight \.settings-menu-list > button\s*\{[^}]*color:\s*var\(--theme-text\)/s)
   assert.match(afterHoursCss, /\.app-shell\.theme-midnight :is\(\.bill-list-month-heading, \.theme-month-separator\)\s*\{[^}]*linear-gradient\(110deg, #2C435E 0%, #505D98 100%\)/s)

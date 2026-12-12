@@ -23,9 +23,9 @@ test('focused themes use their coordinated navigation colors', () => {
   assert.equal(coastal.nav, '#D6F0F0')
   assert.equal(coastal.navActive, '#144F5D')
   assert.equal(coastal.navInactive, '#436F79')
-  assert.equal(getThemeStyle('forest-cabin').nav, '#2F4938')
-  assert.equal(getThemeStyle('forest-cabin').navActive, '#F0DCB4')
-  assert.equal(getThemeStyle('forest-cabin').navInactive, '#E8E9DC')
+  assert.equal(getThemeStyle('forest-cabin').nav, '#79502E')
+  assert.equal(getThemeStyle('forest-cabin').navActive, '#DDA34F')
+  assert.equal(getThemeStyle('forest-cabin').navInactive, '#F2E4C8')
   assert.equal(getThemeStyle('pink-sugar').nav, '#FCE9ED')
   assert.equal(getThemeStyle('pink-sugar').navActive, '#851C3C')
   assert.equal(getThemeStyle('pink-sugar').navInactive, '#851C3C')
@@ -95,6 +95,38 @@ test('After Hours uses the approved palette and page-specific wallpaper', () => 
   }
   assert.equal(style.patternSize, 'cover')
   assert.notEqual(style.clearedTransactionBackground, style.unclearedTransactionBackground)
+})
+
+test('The Cabin uses the woodland palette and page-specific wallpapers', () => {
+  const theme = THEME_PRESETS.find(item => item.id === 'forest-cabin')
+  const style = getThemeStyle(theme.id)
+  assert.equal(theme.name, 'The Cabin')
+  assert.equal(theme.description, 'A cozy woodland retreat with rustic wood, warm parchment, evergreen forests and glowing cabin lights.')
+  assert.deepEqual(theme.colors, { background: '#182619', card: '#F2E4C8', accent: '#DDA34F', text: '#292319' })
+  assert.match(style.cardBackground, /#F2E4C8.*#D9C5A0/)
+  assert.match(getThemeBackgroundPattern(style, 'Home'), /forest-cabin\/home-background\.png/)
+  for (const page of ['Accounts', 'Transactions', 'Bills', 'Calendar', 'Budgets', 'Debt', 'Reports', 'Settings', 'Themes & Fonts']) {
+    assert.match(getThemeBackgroundPattern(style, page), /forest-cabin\/shared-background\.png/)
+  }
+  assert.equal(style.patternSize, 'cover')
+  assert.notEqual(style.clearedTransactionBackground, style.unclearedTransactionBackground)
+})
+
+test('The Cabin income and warning text remain readable on their surfaces', () => {
+  const luminance = hex => hex.slice(1).match(/../g).map(channel => {
+    const value = Number.parseInt(channel, 16) / 255
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+  }).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0)
+  const style = getThemeStyle('forest-cabin')
+  for (const [foreground, background] of [
+    [style.transactionIncomeText, style.clearedTransactionBackground],
+    [style.transactionIncomeText, style.unclearedTransactionBackground],
+    [style.warningText, '#D9C5A0']
+  ]) {
+    const values = [luminance(foreground), luminance(background)]
+    const ratio = (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05)
+    assert.ok(ratio >= 4.5, `${foreground} on ${background}: ${ratio.toFixed(2)}:1`)
+  }
 })
 
 test('only the original Pink and Sage presets are removed', () => {
@@ -332,7 +364,7 @@ test('Moody Plum semantic text colors meet contrast on transaction and card surf
 
 test('named presets use their requested heading and body font pairings', () => {
   const pairings = {
-    'forest-cabin': ['berkshireSwash', 'outfit'],
+    'forest-cabin': ['fraunces', 'outfit'],
     bookstore: ['imFellEnglish', 'libreBaskerville'],
     'moody-plum': ['cormorantGaramond', 'workSans'],
     'desert-cactus': ['rye', 'nunito'],
@@ -373,7 +405,7 @@ test('all themes use the Moody Plum master layout while aesthetic tokens stay in
   assert.match(getThemeStyle('moody-plum').pattern, /damask-texture\.webp/)
   assert.equal(moodyPlum.colors.background, '#200D19')
   assert.notEqual(getThemeStyle('midnight').nav, getThemeStyle('moody-plum').nav)
-  assert.match(getThemeStyle('forest-cabin').pattern, /radial-gradient/)
+  assert.match(getThemeStyle('forest-cabin').pattern, /forest-cabin\/shared-background\.png/)
   assert.equal(getThemeStyle('unknown').nav, getThemeStyle('honey-classic').nav)
 })
 
@@ -493,6 +525,7 @@ test('legacy Midnight colors migrate without changing overrides, preferences or 
     [CUSTOM_THEME_STORAGE_KEY]: customThemes,
     'money-honey-account-data': accounts
   })
+
   const loaded = loadThemeSettings()
   assert.deepEqual(loaded.colors, { background: '#060E1C', card: '#14263D', accent: '#123456', text: '#F2F5FC' })
   assert.equal(loaded.headingFont, savedTheme.headingFont)
@@ -508,6 +541,39 @@ test('legacy Midnight colors migrate without changing overrides, preferences or 
   assert.deepEqual(loadThemeSettings().colors, loaded.colors)
   saveThemeSettings({ ...loaded, colors: { ...loaded.colors, accent: '#8798B5' } })
   assert.equal(loadThemeSettings().colors.accent, '#8798B5')
+  restore()
+})
+
+test('legacy Cabin colors migrate selectively without changing preferences or other data', () => {
+  const savedTheme = {
+    presetVersion: 2,
+    themeId: 'forest-cabin',
+    headingFont: 'berkshireSwash',
+    bodyFont: 'outfit',
+    appFont: 'outfit',
+    lineSpacing: 'relaxed',
+    backgroundStyle: { type: 'gradient', color1: '#101020', color2: '#303040', direction: 'diagonal' },
+    colors: { background: '#E8EEE7', card: '#FCFDFC', accent: '#123456', text: '#24352A' }
+  }
+  const customThemes = JSON.stringify([{ id: 'custom-test', name: 'Test', colors: { background: '#E8EEE7', card: '#FCFDFC', accent: '#52745B', text: '#24352A' } }])
+  const accounts = JSON.stringify({ accounts: [{ id: 'preserved' }] })
+  const restore = withStorage({
+    [THEME_STORAGE_KEY]: JSON.stringify(savedTheme),
+    [CUSTOM_THEME_STORAGE_KEY]: customThemes,
+    'money-honey-account-data': accounts
+  })
+  const loaded = loadThemeSettings()
+  assert.deepEqual(loaded.colors, { background: '#182619', card: '#F2E4C8', accent: '#123456', text: '#292319' })
+  for (const key of ['headingFont', 'bodyFont', 'appFont', 'lineSpacing', 'backgroundStyle']) {
+    assert.deepEqual(loaded[key], savedTheme[key])
+  }
+  assert.equal(globalThis.localStorage.getItem(THEME_STORAGE_KEY), JSON.stringify(savedTheme))
+  assert.equal(globalThis.localStorage.getItem(CUSTOM_THEME_STORAGE_KEY), customThemes)
+  assert.equal(globalThis.localStorage.getItem('money-honey-account-data'), accounts)
+  saveThemeSettings(loaded)
+  assert.deepEqual(loadThemeSettings().colors, loaded.colors)
+  saveThemeSettings({ ...loaded, colors: { ...loaded.colors, accent: '#52745B' } })
+  assert.equal(loadThemeSettings().colors.accent, '#52745B')
   restore()
 })
 
