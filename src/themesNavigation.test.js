@@ -87,12 +87,13 @@ test('Themes back button returns to Settings without resetting the selected them
   assert.ok(header)
   assert.equal(header.querySelector('h1').textContent, 'Themes & Fonts')
 
-  await click(findButton(container, 'Funky Pop'))
-  assert.match(browser.document.documentElement.style.getPropertyValue('--app-background-image'), /linear-gradient/)
-  assert.equal(browser.document.documentElement.style.getPropertyValue('--app-status-background'), '#F33C9A')
-  assert.match(container.querySelector('.app-shell').style.getPropertyValue('--theme-page-background-image'), /linear-gradient/)
-  assert.equal(browser.document.querySelector('meta[name="theme-color"]').content, '#F33C9A')
-  assert.equal(browser.document.documentElement.style.getPropertyValue('--app-status-scrim'), 'rgba(0, 0, 0, 0.65)')
+  await click(findButton(container, 'Miami Vice'))
+  assert.match(browser.document.documentElement.style.getPropertyValue('--app-background-image'), /funky-pop\/shared-background\.png/)
+  assert.equal(browser.document.documentElement.style.getPropertyValue('--app-status-background'), '#080B20')
+  assert.match(container.querySelector('.app-shell').style.getPropertyValue('--theme-page-background-image'), /funky-pop\/shared-background\.png/)
+  assert.equal(JSON.parse(browser.localStorage.getItem('money-honey-theme-settings')).themeId, 'funky-pop')
+  assert.equal(browser.document.querySelector('meta[name="theme-color"]').content, '#080B20')
+  assert.equal(browser.document.documentElement.style.getPropertyValue('--app-status-scrim'), 'transparent')
   assert.equal(statusBarMeta.content, 'black-translucent')
 
   const midnight = findButton(container, 'Midnight')
@@ -127,6 +128,25 @@ test('theme page backgrounds use the optional Home and shared interior artwork',
 
   await click(findNavigationItem(container, 'More'))
   assert.match(rootStyle.getPropertyValue('--app-background-image'), /buzz-buzz\/shared-background\.png/)
+
+  await click(findButton(container, 'Settings'))
+  await click(findButton(container, 'Themes & Fonts'))
+  await click(findButton(container, 'Miami Vice'))
+  assert.match(rootStyle.getPropertyValue('--app-background-image'), /funky-pop\/shared-background\.png/)
+  assert.match(shell.style.getPropertyValue('--theme-page-background-image'), /funky-pop\/shared-background\.png/)
+
+  await click(findNavigationItem(container, 'Home'))
+  assert.match(rootStyle.getPropertyValue('--app-background-image'), /funky-pop\/home-background\.png/)
+  await click(findNavigationItem(container, 'Accounts'))
+  assert.match(rootStyle.getPropertyValue('--app-background-image'), /funky-pop\/shared-background\.png/)
+  assert.match(shell.style.getPropertyValue('--theme-page-background-image'), /funky-pop\/shared-background\.png/)
+  await click(findNavigationItem(container, 'Bills'))
+  assert.match(rootStyle.getPropertyValue('--app-background-image'), /funky-pop\/shared-background\.png/)
+  await click(findNavigationItem(container, 'More'))
+  assert.match(rootStyle.getPropertyValue('--app-background-image'), /funky-pop\/shared-background\.png/)
+  await click(findButton(container, 'Settings'))
+  await click(findButton(container, 'Themes & Fonts'))
+  assert.match(rootStyle.getPropertyValue('--app-background-image'), /funky-pop\/shared-background\.png/)
 })
 
 test('Buzz Buzz Home decorates only the three requested cards without blocking Debt navigation', async () => {
@@ -173,9 +193,16 @@ test('Buzz Buzz settings use theme colors and theme previews show available Home
   assert.match(preview('Moody Plum').style.getPropertyValue('--preview-pattern'), /moody-plum\/home-floral\.webp/)
   assert.match(preview('Moody Plum').style.getPropertyValue('--preview-pattern'), /^linear-gradient\(#200D19B3, #200D19B3\)/)
   assert.match(preview('Buzz Buzz').style.getPropertyValue('--preview-pattern'), /^linear-gradient\(#.*BF, #.*BF\)/)
+  assert.match(preview('Miami Vice').style.getPropertyValue('--preview-pattern'), /funky-pop\/home-background\.png/)
+  assert.match(preview('Miami Vice').style.getPropertyValue('--preview-pattern'), /^linear-gradient\(#080B2040, #080B2040\)/)
   assert.match(preview('Midnight').style.getPropertyValue('--preview-pattern'), /linear-gradient/)
   assert.equal(preview('Pink Sugar').style.getPropertyValue('--preview-pattern'), 'none')
-  for (const name of ['Buzz Buzz', 'Moody Plum']) {
+  const presetNames = [...container.querySelectorAll('.theme-preview strong')].map(item => item.textContent)
+  assert.ok(presetNames.includes('Sage & Stone'))
+  assert.ok(presetNames.includes('Pink Sugar'))
+  assert.ok(!presetNames.includes('Pink'))
+  assert.ok(!presetNames.includes('Sage'))
+  for (const name of ['Buzz Buzz', 'Moody Plum', 'Miami Vice']) {
     const card = preview(name)
     assert.match(card.style.getPropertyValue('--preview-pattern'), /^linear-gradient/)
     assert.equal(card.querySelectorAll('.theme-preview-swatch').length, 3)

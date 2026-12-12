@@ -385,7 +385,9 @@ export default function Themes({
             const fallbackPattern = theme.id !== 'funky-pop' && theme.id !== 'pink-sugar'
               ? style.pattern
               : 'none'
-            const previewOverlay = theme.id === 'moody-plum' ? 'B3' : 'BF'
+            const previewOverlay = theme.id === 'moody-plum'
+              ? 'B3'
+              : theme.id === 'funky-pop' ? '40' : 'BF'
             const previewPattern = homeArtwork
               ? `linear-gradient(${theme.colors.background}${previewOverlay}, ${theme.colors.background}${previewOverlay}), ${homeArtwork}`
               : fallbackPattern
