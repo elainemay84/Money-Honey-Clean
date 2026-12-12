@@ -1709,21 +1709,6 @@ body::before {
   height: 1em;
 }
 
-body:has(.app-shell.theme-pink-sugar .home-projected-card)::before {
-  /* Keep the TV near the heading without exposing space below the covered wallpaper. */
-  --pink-home-image-height: max(301.77vw, var(--app-viewport-height, 100svh));
-  --pink-home-tv-offset: max(94.30vw, 31.25svh);
-  background-position: center clamp(
-    calc(var(--app-viewport-height, 100svh) - var(--pink-home-image-height)),
-    calc(20px - var(--pink-home-tv-offset)),
-    0px
-  );
-}
-
-.app-shell.theme-pink-sugar main:has(> .home-projected-card) > p:first-of-type {
-  margin-bottom: clamp(100px, 20svh, 190px) !important;
-}
-
 .app-shell.theme-pink-sugar main [style*='color: rgb(121, 80, 42)']:not(.theme-preview):not(.theme-preview *),
 .app-shell.theme-pink-sugar main [style*='color: rgb(155, 121, 85)']:not(.theme-preview):not(.theme-preview *),
 .app-shell.theme-pink-sugar main [style*='color: rgb(154, 118, 82)']:not(.theme-preview):not(.theme-preview *) {

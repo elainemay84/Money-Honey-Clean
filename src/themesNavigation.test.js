@@ -121,6 +121,9 @@ test('theme page backgrounds use the optional Home and shared interior artwork',
   assert.match(rootStyle.getPropertyValue('--app-background-image'), /buzz-buzz\/home-background\.png/)
   assert.equal(rootStyle.getPropertyValue('--app-background-size'), 'cover')
   assert.match(shell.querySelector('main').textContent, /Money, Honey 🍯/)
+  const buzzSubtitle = shell.querySelector('.home-projected-card').previousElementSibling
+  assert.equal(buzzSubtitle.textContent.trim(), 'Your financial snapshot')
+  const buzzSubtitleMargin = buzzSubtitle.style.margin
 
   await click(findNavigationItem(container, 'Bills'))
   assert.match(rootStyle.getPropertyValue('--app-background-image'), /buzz-buzz\/shared-background\.png/)
@@ -159,6 +162,13 @@ test('theme page backgrounds use the optional Home and shared interior artwork',
   assert.match(shell.style.getPropertyValue('--theme-page-background-image'), /pink-sugar\/home-background\.png/)
   assert.equal(rootStyle.getPropertyValue('--app-background-size'), 'cover')
   assert.equal(shell.querySelector('.pink-sugar-home-artwork'), null)
+  const pinkSubtitle = shell.querySelector('.home-projected-card').previousElementSibling
+  assert.equal(pinkSubtitle.textContent.trim(), 'Your financial snapshot')
+  assert.equal(pinkSubtitle.style.margin, buzzSubtitleMargin)
+  const css = readFileSync(new URL('./index.css', import.meta.url), 'utf8')
+  assert.match(css, /body::before\s*\{[^}]*position:\s*fixed/s)
+  assert.doesNotMatch(css, /body:has\(\.app-shell\.theme-pink-sugar[^}]*::before\s*\{/s)
+  assert.doesNotMatch(css, /\.theme-pink-sugar main:has\(> \.home-projected-card\)/)
   for (const page of ['Accounts', 'Bills', 'Debt', 'More']) {
     await click(findNavigationItem(container, page))
     assert.match(rootStyle.getPropertyValue('--app-background-image'), /pink-sugar\/shared-background\.png/)
