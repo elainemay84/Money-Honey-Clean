@@ -1709,220 +1709,169 @@ body::before {
   height: 1em;
 }
 
-.app-shell.theme-pink-sugar {
-  color: #4A1830;
-  --pink-glass-base: linear-gradient(145deg, #F9D4E5 0%, #F5C4DA 54%, #EEA9CA 100%);
-  --pink-glass-border: rgba(255, 255, 255, 0.88);
-  --pink-glass-shadow: 0 10px 22px rgba(151, 35, 91, 0.2), 0 3px 8px rgba(151, 35, 91, 0.12), inset 0 2px 3px rgba(255, 255, 255, 0.95), inset 0 -4px 9px rgba(191, 54, 115, 0.1);
-  --pink-glass-reflection: radial-gradient(ellipse 72% 54% at 18% 0%, rgba(255, 255, 255, 0.42), transparent 74%), radial-gradient(ellipse 54% 46% at 100% 100%, rgba(255, 255, 255, 0.2), transparent 72%);
-  --pink-glass-button: linear-gradient(150deg, #FFB5DD 0%, #F74A9C 48%, #BF246B 100%);
-  --pink-glass-track: linear-gradient(180deg, #E9BBD2 0%, #F7DCE9 100%);
-  --pink-glass-fill: linear-gradient(180deg, #FFB5DD 0%, #F74A9C 48%, #BF246B 100%);
+.app-shell.theme-pink-sugar main [style*='color: rgb(121, 80, 42)']:not(.theme-preview):not(.theme-preview *):not(button):not(.theme-primary-action *),
+.app-shell.theme-pink-sugar main [style*='color: rgb(155, 121, 85)']:not(.theme-preview):not(.theme-preview *):not(button):not(.theme-primary-action *),
+.app-shell.theme-pink-sugar main [style*='color: rgb(154, 118, 82)']:not(.theme-preview):not(.theme-preview *):not(button):not(.theme-primary-action *) {
+  color: #713246 !important;
 }
 
-.app-shell.theme-pink-sugar section,
-.app-shell.theme-pink-sugar .account-overview-card,
-.app-shell.theme-pink-sugar main > button:not(.theme-primary-action),
-.app-shell.theme-pink-sugar [role='dialog'] {
-  position: relative;
-  isolation: isolate;
-  background: var(--pink-glass-reflection), var(--pink-glass-base) !important;
-  box-shadow: var(--pink-glass-shadow) !important;
+.app-shell.theme-pink-sugar main [style*='color: rgb(73, 51, 32)']:not(.theme-preview):not(.theme-preview *):not(button):not(.theme-primary-action *),
+.app-shell.theme-pink-sugar main [style*='color: rgb(184, 117, 34)']:not(.theme-preview):not(.theme-preview *):not(button):not(.theme-primary-action *) {
+  color: #851C3C !important;
 }
 
-.app-shell.theme-pink-sugar section::before,
-.app-shell.theme-pink-sugar section::after,
-.app-shell.theme-pink-sugar .account-overview-card::before,
-.app-shell.theme-pink-sugar .account-overview-card::after,
-.app-shell.theme-pink-sugar main > button:not(.theme-primary-action)::before,
-.app-shell.theme-pink-sugar main > button:not(.theme-primary-action)::after,
-.app-shell.theme-pink-sugar [role='dialog']::before,
-.app-shell.theme-pink-sugar [role='dialog']::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-  border-radius: inherit;
+.app-shell.theme-pink-sugar .debt-active-list > button,
+.app-shell.theme-pink-sugar .settings-menu-list > button,
+.app-shell.theme-pink-sugar .theme-picker-page .theme-manual-card,
+.app-shell.theme-pink-sugar [role='dialog'] > div {
+  background: var(--theme-card-surface) !important;
 }
 
-.app-shell.theme-pink-sugar section::before,
-.app-shell.theme-pink-sugar .account-overview-card::before,
-.app-shell.theme-pink-sugar main > button:not(.theme-primary-action)::before,
-.app-shell.theme-pink-sugar [role='dialog']::before {
-  inset: 2px 4px auto;
-  height: 48%;
-  background: radial-gradient(ellipse 72% 118% at 18% -8%, rgba(255, 255, 255, 0.82) 0%, rgba(255, 246, 251, 0.38) 38%, transparent 76%), radial-gradient(ellipse 42% 100% at 92% -12%, rgba(255, 255, 255, 0.62), transparent 72%);
-  clip-path: inset(0 round var(--theme-radius));
+.app-shell.theme-pink-sugar.theme-customized main button:where(:not(main > button, .theme-preview, .budget-category-row, .report-row-button, .profile-action-button, .theme-primary-action, .theme-status-action, .theme-danger-action, .debt-fab-action, .settings-menu-list > button, .account-transaction-row button, [style*='transparent'], [style*='rgb(155, 70, 62)'], [style*='rgb(161, 40, 40)'], [style*='#9b463e' i], [style*='#a12828' i])) {
+  background: var(--theme-card) !important;
+  border-color: var(--theme-border) !important;
+  color: var(--theme-text) !important;
 }
 
-.app-shell.theme-pink-sugar section::after,
-.app-shell.theme-pink-sugar .account-overview-card::after,
-.app-shell.theme-pink-sugar main > button:not(.theme-primary-action)::after,
-.app-shell.theme-pink-sugar [role='dialog']::after {
-  inset: 0;
-  background: radial-gradient(ellipse 86% 78% at 112% 94%, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.1) 34%, transparent 70%), radial-gradient(ellipse 86% 80% at 112% 94%, transparent 57%, rgba(255, 255, 255, 0.62) 58%, rgba(255, 255, 255, 0.22) 59%, transparent 62%);
-  clip-path: inset(0 round var(--theme-radius));
+.app-shell.theme-pink-sugar.theme-customized :is(.bills-segmented-control, input[type='file']) {
+  background: var(--theme-background) !important;
+  border-color: var(--theme-border) !important;
+  color: var(--theme-text) !important;
 }
 
-.app-shell.theme-pink-sugar section:nth-of-type(even)::after,
-.app-shell.theme-pink-sugar main > button:nth-of-type(even):not(.theme-primary-action)::after {
-  background: radial-gradient(ellipse 86% 78% at -12% 94%, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.09) 34%, transparent 70%), radial-gradient(ellipse 86% 80% at -12% 94%, transparent 57%, rgba(255, 255, 255, 0.56) 58%, rgba(255, 255, 255, 0.2) 59%, transparent 62%);
+.app-shell.theme-pink-sugar.theme-customized main button[aria-pressed='false']:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+.app-shell.theme-pink-sugar.theme-customized main [role='tab'][aria-selected='false'] {
+  background: var(--theme-background) !important;
+  border-color: var(--theme-border) !important;
+  color: var(--theme-text) !important;
 }
 
-.app-shell.theme-pink-sugar section:nth-of-type(3n)::after,
-.app-shell.theme-pink-sugar main > button:nth-of-type(3n):not(.theme-primary-action)::after {
-  background: radial-gradient(ellipse 92% 78% at 94% 114%, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.1) 34%, transparent 70%), radial-gradient(ellipse 92% 80% at 94% 114%, transparent 57%, rgba(255, 255, 255, 0.6) 58%, rgba(255, 255, 255, 0.22) 59%, transparent 62%);
-}
-
-.app-shell.theme-pink-sugar .font-picker-menu,
-.app-shell.theme-pink-sugar .payee-autocomplete-menu {
-  border-color: var(--pink-glass-border) !important;
-  background: var(--pink-glass-reflection), var(--pink-glass-base) !important;
-  box-shadow: var(--pink-glass-shadow) !important;
-}
-
-.app-shell.theme-pink-sugar nav {
-  position: relative;
-  isolation: isolate;
-  background: var(--pink-glass-reflection), var(--pink-glass-base) !important;
-  box-shadow: var(--pink-glass-shadow) !important;
-}
-
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .app-shell.theme-pink-sugar section,
-  .app-shell.theme-pink-sugar .account-overview-card,
-  .app-shell.theme-pink-sugar main > button:not(.theme-primary-action),
-  .app-shell.theme-pink-sugar [role='dialog'],
-  .app-shell.theme-pink-sugar nav,
-  .app-shell.theme-pink-sugar .font-picker-menu,
-  .app-shell.theme-pink-sugar .payee-autocomplete-menu {
-    -webkit-backdrop-filter: blur(12px) saturate(135%);
-    backdrop-filter: blur(12px) saturate(135%);
-  }
-
-  .app-shell.theme-pink-sugar section,
-  .app-shell.theme-pink-sugar .account-overview-card,
-  .app-shell.theme-pink-sugar main > button:not(.theme-primary-action),
-  .app-shell.theme-pink-sugar [role='dialog'],
-  .app-shell.theme-pink-sugar .font-picker-menu,
-  .app-shell.theme-pink-sugar .payee-autocomplete-menu {
-    background: var(--pink-glass-reflection), linear-gradient(145deg, rgba(255, 235, 245, 0.78) 0%, rgba(247, 195, 220, 0.74) 54%, rgba(235, 166, 202, 0.78) 100%) !important;
-  }
-
-  .app-shell.theme-pink-sugar nav {
-    background: var(--pink-glass-reflection), linear-gradient(145deg, rgba(255, 240, 247, 0.78), rgba(246, 196, 221, 0.72)) !important;
-  }
-}
-
-.app-shell.theme-pink-sugar nav > .theme-nav-item-active {
-  border-radius: 11px;
-  background: radial-gradient(ellipse 90% 60% at 30% 0%, rgba(255, 255, 255, 0.62), transparent 76%), linear-gradient(150deg, #FF92C7 0%, #F04496 52%, #C62C73 100%) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82), inset 0 -2px 4px rgba(120, 25, 68, 0.18), 0 4px 10px rgba(142, 53, 94, 0.25);
+.app-shell.theme-pink-sugar.theme-customized main .theme-primary-action,
+.app-shell.theme-pink-sugar.theme-customized main .theme-status-action:not(.theme-status-action-recorded),
+.app-shell.theme-pink-sugar.theme-customized main .debt-fab-action,
+.app-shell.theme-pink-sugar.theme-customized main button[aria-pressed='true']:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+.app-shell.theme-pink-sugar.theme-customized main [role='tab'][aria-selected='true'],
+.app-shell.theme-pink-sugar.theme-customized main button[style*='background: rgb(184, 117, 34)'],
+.app-shell.theme-pink-sugar.theme-customized main button[style*='background: #b87522' i],
+.app-shell.theme-pink-sugar.theme-customized main .settings-secure-storage button,
+.app-shell.theme-pink-sugar.theme-customized .profile-action-screen .profile-action-button:not(.profile-action-button-secondary):not(.profile-action-button-danger),
+.app-shell.theme-pink-sugar.theme-customized input[type='file']::file-selector-button {
+  background: #A64E64 !important;
+  border-color: var(--theme-border) !important;
   color: #FFFFFF !important;
 }
 
-.app-shell.theme-pink-sugar .theme-primary-action {
-  position: relative;
-  isolation: isolate;
-  background: var(--pink-glass-button) !important;
-  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.88), inset 0 -3px 5px rgba(120, 25, 68, 0.26), 0 5px 14px rgba(151, 35, 91, 0.3) !important;
+.app-shell.theme-pink-sugar.theme-customized main .theme-primary-action :is(span, strong),
+.app-shell.theme-pink-sugar.theme-customized main button[aria-pressed='true']:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button) :is(span, strong),
+.app-shell.theme-pink-sugar.theme-customized main [role='tab'][aria-selected='true'] :is(span, strong) {
+  color: inherit !important;
+}
+
+.app-shell.theme-pink-sugar.theme-customized :is(.settings-appearance-icon, .settings-menu-icon, .theme-manual-icon) {
+  background: var(--theme-card) !important;
+  color: var(--theme-text) !important;
+}
+
+.app-shell.theme-pink-sugar.theme-customized main .theme-status-action-recorded,
+.app-shell.theme-pink-sugar.theme-customized main [style*='color: rgb(33, 131, 75)'],
+.app-shell.theme-pink-sugar.theme-customized main [style*='color: #21834b' i] {
+  color: var(--theme-income-text) !important;
+}
+
+.app-shell.theme-pink-sugar.theme-customized main button[style*='color: rgb(155, 70, 62)'],
+.app-shell.theme-pink-sugar.theme-customized main button[style*='color: #9b463e' i] {
+  color: #9B463E !important;
+}
+
+.app-shell.theme-pink-sugar.theme-customized main button[style*='background: rgb(155, 70, 62)'],
+.app-shell.theme-pink-sugar.theme-customized main button[style*='background: rgb(161, 40, 40)'],
+.app-shell.theme-pink-sugar.theme-customized main button[style*='background: #9b463e' i],
+.app-shell.theme-pink-sugar.theme-customized main button[style*='background: #a12828' i] {
   color: #FFFFFF !important;
-  transition: filter 120ms ease, transform 120ms ease, box-shadow 120ms ease;
 }
 
-.app-shell.theme-pink-sugar .theme-primary-action::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 1px;
-  pointer-events: none;
-  border-radius: 12px;
-  background: radial-gradient(ellipse 76% 112% at 18% -18%, rgba(255, 255, 255, 0.82) 0%, rgba(255, 240, 248, 0.34) 42%, transparent 78%), radial-gradient(ellipse 52% 72% at 100% 100%, rgba(255, 214, 235, 0.24), transparent 76%);
-}
-
-.app-shell.theme-pink-sugar .theme-floating-add::before {
-  border-radius: 50%;
-}
-
-.app-shell.theme-pink-sugar .theme-secondary-action {
-  border-color: var(--pink-glass-border) !important;
-  background: var(--pink-glass-reflection), var(--pink-glass-base) !important;
-  box-shadow: var(--pink-glass-shadow) !important;
-  color: #4A1830 !important;
-}
-
-.app-shell.theme-pink-sugar .debt-fab-action {
-  border: 1px solid rgba(255, 245, 251, 0.82);
-  background: var(--pink-glass-button);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), inset 0 -2px 4px rgba(120, 25, 68, 0.2), 0 6px 14px rgba(151, 35, 91, 0.26);
-}
-
-.app-shell.theme-pink-sugar .debt-fab-action .debt-fab-label,
-.app-shell.theme-pink-sugar .debt-fab-action .debt-fab-circle {
+.app-shell.theme-pink-sugar .debt-fab-action :is(.debt-fab-label, .debt-fab-circle) {
   background: transparent;
   color: #FFFFFF !important;
 }
 
-.app-shell.theme-pink-sugar .theme-primary-action:hover:not(:disabled) {
-  filter: brightness(1.05);
-  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.94), inset 0 -3px 5px rgba(120, 25, 68, 0.22), 0 7px 17px rgba(151, 35, 91, 0.34) !important;
+.app-shell.theme-pink-sugar .profile-action-screen .profile-action-button-secondary {
+  border-color: var(--theme-border) !important;
+  background: var(--theme-card) !important;
+  color: var(--theme-text) !important;
 }
 
-.app-shell.theme-pink-sugar .theme-primary-action:active:not(:disabled) {
-  transform: translateY(1px);
-  filter: brightness(0.96);
-  box-shadow: inset 0 2px 5px rgba(120, 25, 68, 0.26), 0 2px 6px rgba(151, 35, 91, 0.2) !important;
+.app-shell.theme-pink-sugar nav > .theme-nav-item-active {
+  background: #E5A4B3 !important;
+  color: #851C3C !important;
 }
 
-.app-shell.theme-pink-sugar [role='tab'][aria-selected='true'] {
-  border-color: rgba(255, 245, 251, 0.92) !important;
-  background: radial-gradient(ellipse 90% 60% at 30% 0%, rgba(255, 255, 255, 0.6), transparent 76%), var(--pink-glass-button) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82), 0 3px 9px rgba(151, 35, 91, 0.24);
+.app-shell.theme-pink-sugar .theme-floating-add {
   color: #FFFFFF !important;
 }
 
+.app-shell.theme-pink-sugar .home-projected-card > h2,
+.app-shell.theme-pink-sugar .bill-list-month-heading strong {
+  font-family: var(--theme-body-font) !important;
+}
+
+.app-shell.theme-pink-sugar .account-transaction-row-cleared button[aria-pressed='true'] {
+  color: var(--theme-income-text) !important;
+}
+
+.app-shell.theme-pink-sugar .account-transaction-row-cleared {
+  background-color: var(--theme-transaction-cleared-bg) !important;
+}
+
+.app-shell.theme-pink-sugar .account-transaction-row-uncleared {
+  background-color: var(--theme-transaction-uncleared-bg) !important;
+}
+
+.app-shell.theme-pink-sugar progress,
 .app-shell.theme-pink-sugar [role='progressbar'] {
-  border: 1px solid rgba(255, 255, 255, 0.82);
-  background: var(--pink-glass-track) !important;
-  box-shadow: inset 0 1px 2px rgba(130, 48, 89, 0.14), 0 1px 2px rgba(255, 255, 255, 0.54);
+  accent-color: var(--theme-accent);
+  background: var(--theme-card) !important;
 }
 
 .app-shell.theme-pink-sugar [role='progressbar'] > div {
-  background: var(--pink-glass-fill) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78), inset 0 -1px 2px rgba(120, 25, 68, 0.22), 0 1px 3px rgba(151, 35, 91, 0.24);
+  background: var(--theme-accent) !important;
 }
 
-.app-shell.theme-pink-sugar progress {
+.app-shell.theme-pink-sugar .home-debt-card progress {
   appearance: none;
-  height: 1em;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.76);
+  border: 0;
   border-radius: 999px;
-  background: var(--pink-glass-track);
-  box-shadow: inset 0 1px 2px rgba(130, 48, 89, 0.12);
-  accent-color: #D84482;
+  background: #F2C6D0 !important;
 }
 
-.app-shell.theme-pink-sugar progress::-webkit-progress-bar {
+.app-shell.theme-pink-sugar .home-debt-card progress::-webkit-progress-bar {
   border-radius: 999px;
-  background: var(--pink-glass-track);
+  background: #F2C6D0;
 }
 
-.app-shell.theme-pink-sugar progress::-webkit-progress-value,
-.app-shell.theme-pink-sugar progress::-moz-progress-bar {
+.app-shell.theme-pink-sugar .home-debt-card progress::-webkit-progress-value {
   border-radius: 999px;
-  background: var(--pink-glass-fill);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  background: linear-gradient(90deg, #D997A5, #B65F75);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .app-shell.theme-pink-sugar .theme-primary-action {
-    transition: none;
-  }
+.app-shell.theme-pink-sugar .home-debt-card progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: linear-gradient(90deg, #D997A5, #B65F75);
+}
 
-  .app-shell.theme-pink-sugar .theme-primary-action:active:not(:disabled) {
-    transform: none;
-  }
+.app-shell.theme-pink-sugar main :is(
+  .account-transaction-name,
+  .account-transaction-date,
+  .account-transaction-running,
+  .account-transaction-amount,
+  .bill-list-month-heading strong,
+  .debt-payment-history-row,
+  button,
+  input,
+  select,
+  textarea
+):not(.theme-preview) {
+  font-family: var(--theme-body-font) !important;
 }
 
 h1,

@@ -1,11 +1,18 @@
 export const THEME_STORAGE_KEY = 'money-honey-theme-settings'
 export const CUSTOM_THEME_STORAGE_KEY = 'money-honey-custom-themes'
 const THEME_PRESET_VERSION = 2
+const PINK_SUGAR_PRESET_VERSION = 3
 const LEGACY_FUNKY_POP_COLORS = {
   background: '#FFF09A',
   card: '#FFF9ED',
   accent: '#F33C9A',
   text: '#3E2140'
+}
+const LEGACY_PINK_SUGAR_COLORS = {
+  background: '#F4A6CA',
+  card: '#FBE2EF',
+  accent: '#D9367D',
+  text: '#4A1830'
 }
 
 export const FONT_STYLES = {
@@ -151,14 +158,28 @@ export const THEME_STYLES = {
     buttonText: '#080B20'
   },
   'pink-sugar': {
-    shadow: '0 14px 32px rgba(142, 53, 94, 0.2), 0 4px 10px rgba(142, 53, 94, 0.1)',
-    pattern: 'radial-gradient(ellipse at 12% 8%, rgba(255, 255, 255, 0.64) 0%, transparent 34%), radial-gradient(ellipse at 88% 20%, rgba(255, 240, 248, 0.55) 0%, transparent 32%), radial-gradient(ellipse at 14% 82%, rgba(244, 166, 202, 0.54) 0%, transparent 42%), radial-gradient(ellipse at 92% 88%, rgba(255, 230, 241, 0.62) 0%, transparent 38%), radial-gradient(ellipse at 56% 48%, rgba(249, 199, 222, 0.64) 0%, transparent 58%), linear-gradient(135deg, #FFE6F1 0%, #F9C7DE 42%, #F4A6CA 74%, #EFA0C7 100%)',
-    patternSize: 'auto',
-    nav: '#F7D4E5',
-    navActive: '#8B2854',
-    navInactive: '#674457',
-    statusBar: '#F4A6CA',
-    buttonText: '#FFFFFF'
+    shadow: '0 5px 14px rgba(133, 28, 60, 0.12)',
+    cardBackground: 'linear-gradient(145deg, #FCE9ED 0%, #F8CDD5 100%)',
+    pattern: 'url("/themes/pink-sugar/shared-background.png")',
+    homePattern: 'url("/themes/pink-sugar/home-background.png")',
+    interiorPattern: 'url("/themes/pink-sugar/shared-background.png")',
+    patternSize: 'cover',
+    border: '#C77586',
+    cardBorder: '#C77586',
+    dividerColor: '#DCA3AF',
+    clearedTransactionBackground: '#F3B9C5',
+    unclearedTransactionBackground: '#FCE9ED',
+    transactionIncomeText: '#1D6339',
+    transactionPendingText: '#851C3C',
+    secondaryText: '#713246',
+    warningText: '#851C3C',
+    buttonForeground: '#35101C',
+    statusText: '#851C3C',
+    separatorText: '#851C3C',
+    nav: '#FCE9ED',
+    navActive: '#851C3C',
+    navInactive: '#851C3C',
+    statusBar: '#F8CDD5'
   },
   'moody-plum': {
     shadow: '0 10px 24px rgba(0, 0, 0, 0.24)',
@@ -439,8 +460,8 @@ export const THEME_PRESETS = [
   {
     id: 'pink-sugar',
     name: 'Pink Sugar',
-    description: 'Soft pink, frosted glass, and rosy accents',
-    colors: { background: '#F4A6CA', card: '#FBE2EF', accent: '#D9367D', text: '#4A1830' },
+    description: 'Dreamy pink clouds and dusty rose',
+    colors: { background: '#FCE9ED', card: '#F8CDD5', accent: '#C77586', text: '#851C3C' },
     headingFont: 'pacifico',
     bodyFont: 'poppins'
   },
@@ -531,7 +552,9 @@ export function loadThemeSettings(storage = localStorage) {
       : saved?.presetVersion === THEME_PRESET_VERSION
       ? saved?.themeId
       : (saved?.themeId === 'funky-pop' ? 'pink-sugar' : saved?.themeId)
-    const savedColors = saved?.themeId === 'funky-pop'
+    const savedColors = saved?.themeId === 'pink-sugar' && saved?.presetVersion !== PINK_SUGAR_PRESET_VERSION
+      ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_PINK_SUGAR_COLORS[key]))
+      : saved?.themeId === 'funky-pop'
       && saved?.presetVersion === THEME_PRESET_VERSION
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_FUNKY_POP_COLORS[key]))
       : saved?.colors
@@ -565,7 +588,7 @@ export function saveThemeSettings(settings, storage = localStorage) {
     ?? loadCustomThemes(storage).find(theme => theme.id === settings.themeId)
     ?? defaultTheme
   const value = {
-    presetVersion: THEME_PRESET_VERSION,
+    presetVersion: preset.id === 'pink-sugar' ? PINK_SUGAR_PRESET_VERSION : THEME_PRESET_VERSION,
     themeId: preset.id,
     headingFont: FONT_STYLES[settings.headingFont] ? settings.headingFont : preset.headingFont,
     bodyFont: FONT_STYLES[settings.bodyFont] ? settings.bodyFont : preset.bodyFont,

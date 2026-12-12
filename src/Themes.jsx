@@ -387,7 +387,7 @@ export default function Themes({
               : 'none'
             const previewOverlay = theme.id === 'moody-plum'
               ? 'B3'
-              : theme.id === 'funky-pop' ? '40' : 'BF'
+              : theme.id === 'funky-pop' || theme.id === 'pink-sugar' ? '40' : 'BF'
             const previewPattern = homeArtwork
               ? `linear-gradient(${theme.colors.background}${previewOverlay}, ${theme.colors.background}${previewOverlay}), ${homeArtwork}`
               : fallbackPattern
@@ -408,6 +408,7 @@ export default function Themes({
                 ...(homeArtwork || (theme.id !== 'funky-pop' && theme.id !== 'pink-sugar')
                   ? { backgroundImage: previewPattern, backgroundSize: previewPatternSize }
                   : {}),
+                ...(theme.id === 'pink-sugar' ? { backgroundPosition: 'center, center 35%' } : {}),
                 color: previewTextColor(theme.colors.background),
                 '--preview-background': theme.colors.background,
                 '--preview-text': previewTextColor(theme.colors.background),

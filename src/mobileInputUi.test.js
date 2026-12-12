@@ -322,6 +322,58 @@ test('Bills places both segmented controls below its centered title and preserve
   assert.deepEqual(['money-honey-account-data', 'money-honey-bills'].map(key => browser.localStorage.getItem(key)), before)
 })
 
+test('Pink Sugar controls use the rose palette without overriding paid or destructive actions', async () => {
+  const theme = THEME_PRESETS.find(item => item.id === 'pink-sugar')
+  saveThemeSettings({ ...theme, themeId: theme.id })
+  const container = browser.document.createElement('div')
+  browser.document.body.append(container)
+  root = createRoot(container)
+  await act(async () => root.render(React.createElement(App, { onStartStorageUpgrade: () => {} })))
+  const style = element => browser.getComputedStyle(element)
+  const assertColors = (element, background, color) => {
+    assert.ok(element)
+    assert.equal(style(element).backgroundColor.toLowerCase(), background)
+    assert.equal(style(element).color.toLowerCase(), color)
+  }
+
+  await navigate('Bills')
+  assertColors(button('Money Out'), '#a64e64', '#ffffff')
+  assertColors(button('Money In'), '#fce9ed', '#851c3c')
+  assert.equal(style(button('Money Out').firstElementChild).color.toLowerCase(), '#ffffff')
+  await click(button('Calendar'))
+  assertColors(button('Calendar'), '#a64e64', '#ffffff')
+  assertColors(button('List'), '#fce9ed', '#851c3c')
+
+  await navigate('More')
+  await click(button('Settings'))
+  assertColors(container.querySelector(".settings-appearance-options button[aria-pressed='true']"), '#a64e64', '#ffffff')
+  assertColors(container.querySelector(".settings-appearance-options button[aria-pressed='false']"), '#fce9ed', '#851c3c')
+  assertColors(container.querySelector('.settings-menu-icon'), '#f8cdd5', '#851c3c')
+
+  await click(button('Categories & Payees'))
+  assertColors(button('Add category'), '#a64e64', '#ffffff')
+  assertColors(button('Groceries'), '#f8cdd5', '#851c3c')
+  await click(button('Groceries'))
+  assertColors(button('Save'), '#a64e64', '#ffffff')
+  await click(button('Delete Category'))
+  const deleteAction = [...container.querySelectorAll('[role="dialog"] button')].find(item => item.textContent.trim() === 'Delete')
+  assert.equal(style(deleteAction).backgroundColor.toLowerCase(), '#9b463e')
+  assert.equal(style(deleteAction).color.toLowerCase(), '#ffffff')
+
+  await navigate('More')
+  await click(button('Settings'))
+  await click(button('Backup & Transfer'))
+  assertColors(button('Download Backup'), '#a64e64', '#ffffff')
+  assertColors(container.querySelector('input[type="file"]'), '#fce9ed', '#851c3c')
+
+  const fixture = browser.document.createElement('section')
+  fixture.innerHTML = '<button class="theme-status-action" aria-pressed="false">Pay</button><button class="theme-status-action theme-status-action-recorded" aria-pressed="true" style="background: #D8EFDF">Paid</button>'
+  container.querySelector('main').append(fixture)
+  assertColors(fixture.firstElementChild, '#a64e64', '#ffffff')
+  assert.equal(style(fixture.lastElementChild).backgroundColor.toLowerCase(), '#d8efdf')
+  assert.equal(style(fixture.lastElementChild).color.toLowerCase(), '#1d6339')
+})
+
 test('account register keeps compact secondary dates over zoom-safe native pickers and fitted totals', async () => {
   browser.happyDOM.setWindowSize({ width: 320, height: 844 })
   browser.localStorage.setItem('money-honey-account-data', JSON.stringify({
