@@ -96,12 +96,12 @@ test('Themes back button returns to Settings without resetting the selected them
   assert.equal(browser.document.documentElement.style.getPropertyValue('--app-status-scrim'), 'transparent')
   assert.equal(statusBarMeta.content, 'black-translucent')
 
-  const midnight = findButton(container, 'Midnight')
+  const midnight = findButton(container, 'After Hours')
   assert.ok(midnight)
   await click(midnight)
   assert.equal(JSON.parse(browser.localStorage.getItem('money-honey-theme-settings')).themeId, 'midnight')
   assert.equal(browser.document.documentElement.style.getPropertyValue('--app-status-scrim'), 'transparent')
-  assert.equal(browser.document.querySelector('meta[name="theme-color"]').content, '#171C24')
+  assert.equal(browser.document.querySelector('meta[name="theme-color"]').content, '#060E1C')
   assert.equal(statusBarMeta.content, 'black-translucent')
 
   const back = findButton(container, 'Settings')
@@ -110,7 +110,7 @@ test('Themes back button returns to Settings without resetting the selected them
 
   assert.match(container.textContent, /Themes & Fonts/)
   assert.equal(JSON.parse(browser.localStorage.getItem('money-honey-theme-settings')).themeId, 'midnight')
-  assert.equal(browser.document.documentElement.style.getPropertyValue('--app-background'), '#171C24')
+  assert.equal(browser.document.documentElement.style.getPropertyValue('--app-background'), '#060E1C')
 })
 
 test('theme page backgrounds use the optional Home and shared interior artwork', async () => {
@@ -175,6 +175,25 @@ test('theme page backgrounds use the optional Home and shared interior artwork',
     assert.equal(rootStyle.getPropertyValue('--app-background-size'), 'cover')
     assert.equal(shell.querySelector('.pink-sugar-home-artwork'), null)
   }
+
+  await click(findButton(container, 'Settings'))
+  await click(findButton(container, 'Themes & Fonts'))
+  await click(findButton(container, 'After Hours'))
+  assert.match(rootStyle.getPropertyValue('--app-background-image'), /midnight\/shared-background\.png/)
+  assert.equal(shell.style.getPropertyValue('--theme-transaction-cleared-bg'), '#1D3850')
+  assert.equal(shell.style.getPropertyValue('--theme-transaction-uncleared-bg'), '#14263D')
+  assert.equal(shell.style.getPropertyValue('--theme-income-text'), '#8DEBC7')
+  await click(findNavigationItem(container, 'Home'))
+  assert.match(rootStyle.getPropertyValue('--app-background-image'), /midnight\/home-background\.png/)
+  assert.equal(rootStyle.getPropertyValue('--app-background-size'), 'cover')
+  assert.equal(shell.querySelector('.home-projected-card').previousElementSibling.style.margin, buzzSubtitleMargin)
+  assert.doesNotMatch(css, /body:has\(\.app-shell\.theme-midnight[^}]*::before\s*\{/s)
+  assert.doesNotMatch(css, /\.theme-midnight main:has\(> \.home-projected-card\)/)
+  for (const page of ['Accounts', 'Bills', 'Debt', 'More']) {
+    await click(findNavigationItem(container, page))
+    assert.match(rootStyle.getPropertyValue('--app-background-image'), /midnight\/shared-background\.png/)
+    assert.equal(rootStyle.getPropertyValue('--app-background-size'), 'cover')
+  }
 })
 
 test('Buzz Buzz Home decorates only the three requested cards without blocking Debt navigation', async () => {
@@ -223,8 +242,12 @@ test('Buzz Buzz settings use theme colors and theme previews show available Home
   assert.match(preview('Buzz Buzz').style.getPropertyValue('--preview-pattern'), /^linear-gradient\(#.*BF, #.*BF\)/)
   assert.match(preview('Miami Vice').style.getPropertyValue('--preview-pattern'), /funky-pop\/home-background\.png/)
   assert.match(preview('Miami Vice').style.getPropertyValue('--preview-pattern'), /^linear-gradient\(#080B2040, #080B2040\)/)
-  assert.match(preview('Midnight').style.getPropertyValue('--preview-pattern'), /linear-gradient/)
+  assert.match(preview('After Hours').style.getPropertyValue('--preview-pattern'), /^linear-gradient\(#060E1C40, #060E1C40\).*midnight\/home-background\.png/)
   assert.match(preview('Pink Sugar').style.getPropertyValue('--preview-pattern'), /^linear-gradient\(#FCE9ED40, #FCE9ED40\).*pink-sugar\/home-background\.png/)
+  const afterHoursCss = readFileSync(new URL('./index.css', import.meta.url), 'utf8')
+  assert.match(afterHoursCss, /\.app-shell\.theme-midnight \.settings-menu-list > button\s*\{[^}]*color:\s*var\(--theme-text\)/s)
+  assert.match(afterHoursCss, /\.app-shell\.theme-midnight :is\(\.bill-list-month-heading, \.theme-month-separator\)\s*\{[^}]*linear-gradient\(110deg, #2C435E 0%, #505D98 100%\)/s)
+  assert.match(afterHoursCss, /\.app-shell\.theme-midnight \.bill-list-month-heading :is\(h2, strong\)\s*\{[^}]*color:\s*var\(--theme-text\)/s)
   const presetNames = [...container.querySelectorAll('.theme-preview strong')].map(item => item.textContent)
   assert.ok(presetNames.includes('Sage & Stone'))
   assert.ok(presetNames.includes('Pink Sugar'))

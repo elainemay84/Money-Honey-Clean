@@ -80,6 +80,23 @@ test('Miami Vice uses the neon palette and separate full-screen tropical backgro
   assert.equal(funkyPop.patternSize, 'cover')
 })
 
+test('After Hours uses the approved palette and page-specific wallpaper', () => {
+  const theme = THEME_PRESETS.find(item => item.id === 'midnight')
+  const style = getThemeStyle('midnight')
+  assert.equal(theme.name, 'After Hours')
+  assert.equal(theme.description, 'Dreamy midnight skies, golden fairy lights and cozy blue evenings.')
+  assert.deepEqual(theme.colors, { background: '#060E1C', card: '#14263D', accent: '#A5B5F5', text: '#F2F5FC' })
+  assert.equal(theme.headingFont, 'dancingScript')
+  assert.equal(theme.bodyFont, 'dmSans')
+  assert.match(style.cardBackground, /#2C435E.*#14263D.*#060E1C/)
+  assert.match(getThemeBackgroundPattern(style, 'Home'), /midnight\/home-background\.png/)
+  for (const page of ['Accounts', 'Transactions', 'Bills', 'Budgets', 'Debt', 'Payoff Planner', 'Reports', 'More', 'Settings', 'Themes & Fonts']) {
+    assert.match(getThemeBackgroundPattern(style, page), /midnight\/shared-background\.png/)
+  }
+  assert.equal(style.patternSize, 'cover')
+  assert.notEqual(style.clearedTransactionBackground, style.unclearedTransactionBackground)
+})
+
 test('only the original Pink and Sage presets are removed', () => {
   const presetIds = THEME_PRESETS.map(theme => theme.id)
   assert.equal(presetIds.includes('pink'), false)
@@ -241,7 +258,7 @@ test('theme preview text chooses readable colors for light, dark, and invalid ba
   assert.equal(previewTextColor('not-a-color'), '#241b14')
 })
 
-test('Moody Plum uses the dark plum palette while Midnight keeps its distinct styling', () => {
+test('Moody Plum uses the dark plum palette while After Hours keeps its distinct styling', () => {
   const moodyPlum = THEME_PRESETS.find(theme => theme.id === 'moody-plum')
   const midnight = THEME_PRESETS.find(theme => theme.id === 'midnight')
   assert.deepEqual(moodyPlum.colors, {
@@ -266,8 +283,8 @@ test('Moody Plum uses the dark plum palette while Midnight keeps its distinct st
   assert.equal(getThemeStyle('moody-plum').cardBorder, 'rgba(211, 173, 118, 0.65)')
   assert.equal(getThemeStyle('honey-classic').clearedTransactionBackground, '#F3D9A5')
   assert.equal(getThemeStyle('honey-classic').unclearedTransactionBackground, '#FFF0D6')
-  assert.equal(midnight.headingFont, 'poiretOne')
-  assert.equal(midnight.colors.background, '#171C24')
+  assert.equal(midnight.headingFont, 'dancingScript')
+  assert.equal(midnight.colors.background, '#060E1C')
   assert.notEqual(moodyPlum.colors.background, midnight.colors.background)
 })
 
@@ -319,7 +336,7 @@ test('named presets use their requested heading and body font pairings', () => {
     bookstore: ['imFellEnglish', 'libreBaskerville'],
     'moody-plum': ['cormorantGaramond', 'workSans'],
     'desert-cactus': ['rye', 'nunito'],
-    midnight: ['poiretOne', 'dmSans'],
+    midnight: ['dancingScript', 'dmSans'],
     'sage-stone': ['marcellus', 'workSans'],
     'retro-groovy': ['shrikhand', 'poppins'],
     'sunflower-farmhouse': ['amaticSc', 'nunito'],
@@ -365,7 +382,7 @@ test('protected presets retain their established visual treatments while named t
   assert.equal(getThemeStyle('pink-sugar').patternSize, 'cover')
   assert.match(getThemeStyle('bookstore').pattern, /repeating-linear-gradient/)
   assert.match(getThemeStyle('desert-cactus').pattern, /conic-gradient/)
-  assert.match(getThemeStyle('midnight').pattern, /linear-gradient\(45deg/)
+  assert.match(getThemeStyle('midnight').pattern, /midnight\/shared-background\.png/)
   assert.notEqual(getThemeStyle('sage-stone').pattern, getThemeStyle('forest-cabin').pattern)
 })
 
@@ -455,6 +472,42 @@ test('Pink Sugar legacy preset colors migrate without changing overrides or othe
   assert.deepEqual(loadThemeSettings().colors, loaded.colors)
   saveThemeSettings({ ...loaded, colors: { ...loaded.colors, accent: '#D9367D' } })
   assert.equal(loadThemeSettings().colors.accent, '#D9367D')
+  restore()
+})
+
+test('legacy Midnight colors migrate without changing overrides, preferences or other data', () => {
+  const savedTheme = {
+    presetVersion: 2,
+    themeId: 'midnight',
+    headingFont: 'poiretOne',
+    bodyFont: 'outfit',
+    appFont: 'outfit',
+    lineSpacing: 'relaxed',
+    backgroundStyle: { type: 'gradient', color1: '#101020', color2: '#303040', direction: 'diagonal' },
+    colors: { background: '#171C24', card: '#2B333F', accent: '#123456', text: '#EEF2F4' }
+  }
+  const customThemes = JSON.stringify([{ id: 'custom-test', name: 'Test', colors: { background: '#171C24', card: '#2B333F', accent: '#8798B5', text: '#EEF2F4' } }])
+  const accounts = JSON.stringify({ accounts: [{ id: 'preserved' }] })
+  const restore = withStorage({
+    [THEME_STORAGE_KEY]: JSON.stringify(savedTheme),
+    [CUSTOM_THEME_STORAGE_KEY]: customThemes,
+    'money-honey-account-data': accounts
+  })
+  const loaded = loadThemeSettings()
+  assert.deepEqual(loaded.colors, { background: '#060E1C', card: '#14263D', accent: '#123456', text: '#F2F5FC' })
+  assert.equal(loaded.headingFont, savedTheme.headingFont)
+  assert.equal(loaded.bodyFont, savedTheme.bodyFont)
+  assert.equal(loaded.appFont, savedTheme.appFont)
+  assert.equal(loaded.lineSpacing, savedTheme.lineSpacing)
+  assert.deepEqual(loaded.backgroundStyle, savedTheme.backgroundStyle)
+  assert.equal(globalThis.localStorage.getItem(THEME_STORAGE_KEY), JSON.stringify(savedTheme))
+  assert.equal(globalThis.localStorage.getItem(CUSTOM_THEME_STORAGE_KEY), customThemes)
+  assert.equal(globalThis.localStorage.getItem('money-honey-account-data'), accounts)
+  assert.deepEqual(loadCustomThemes()[0].colors, JSON.parse(customThemes)[0].colors)
+  saveThemeSettings(loaded)
+  assert.deepEqual(loadThemeSettings().colors, loaded.colors)
+  saveThemeSettings({ ...loaded, colors: { ...loaded.colors, accent: '#8798B5' } })
+  assert.equal(loadThemeSettings().colors.accent, '#8798B5')
   restore()
 })
 

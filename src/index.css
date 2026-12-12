@@ -2879,3 +2879,195 @@ code {
     transition: none !important;
   }
 }
+
+.app-shell.theme-midnight {
+  --theme-status-success-text: #8DEBC7;
+  --theme-danger-text: #FF9B92;
+  color-scheme: dark;
+}
+
+.app-shell.theme-midnight :is(h2, h3, button, input, select, textarea),
+.app-shell.theme-midnight .bill-list-month-heading strong {
+  font-family: var(--theme-body-font) !important;
+}
+
+.app-shell.theme-midnight :is(.responsive-page-title, .page-header h1, .page-header-title-group h1) {
+  font-family: var(--theme-heading-font) !important;
+}
+
+.app-shell.theme-midnight.theme-customized main button:where(:not(.theme-preview, .budget-category-row, .report-row-button, .profile-action-button, .theme-primary-action, .theme-status-action, .theme-danger-action, .debt-fab-action, .settings-menu-list > button, .account-transaction-row button, [style*='transparent'], [style*='rgb(155, 70, 62)'], [style*='rgb(161, 40, 40)'], [style*='#9b463e' i], [style*='#a12828' i])),
+.app-shell.theme-midnight :is(.bills-segmented-control, .font-picker-trigger, .font-picker-option, input[type='file']) {
+  border-color: var(--theme-border) !important;
+  background: #060E1C !important;
+  color: var(--theme-text) !important;
+}
+
+.app-shell.theme-midnight.theme-customized main :is(
+  .theme-primary-action,
+  .theme-floating-add,
+  .debt-fab-action,
+  .theme-status-action:not(.theme-status-action-recorded),
+  .settings-secure-storage button,
+  button[style*='background: rgb(184, 117, 34)'],
+  button[style*='background: #b87522' i],
+  button[aria-pressed='true']:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+  [role='tab'][aria-selected='true']
+),
+.app-shell.theme-midnight .profile-action-screen .profile-action-button:not(.profile-action-button-secondary):not(.profile-action-button-danger):not(:disabled),
+.app-shell.theme-midnight input[type='file']::file-selector-button {
+  border-color: var(--theme-accent) !important;
+  background: var(--theme-accent) !important;
+  color: var(--theme-button-text) !important;
+}
+
+.app-shell.theme-midnight.theme-customized main :is(
+  .theme-primary-action,
+  .debt-fab-action,
+  button[aria-pressed='true']:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+  [role='tab'][aria-selected='true']
+) :is(span, strong) {
+  color: var(--theme-button-text) !important;
+}
+
+.app-shell.theme-midnight :is(.settings-menu-list > button, .theme-manual-card, .debt-active-list > button) {
+  background: var(--theme-card-surface) !important;
+}
+
+.app-shell.theme-midnight .settings-menu-list > button {
+  color: var(--theme-text) !important;
+}
+
+.app-shell.theme-midnight :is(.settings-appearance-icon, .settings-menu-icon, .theme-manual-icon) {
+  background: #2C435E !important;
+  color: #F2F5FC !important;
+}
+
+.app-shell.theme-midnight nav > .theme-nav-item-active {
+  background: var(--theme-accent) !important;
+  color: var(--theme-button-text) !important;
+}
+
+.app-shell.theme-midnight :is(input, select, textarea) {
+  background: #14263D !important;
+  border-color: var(--theme-border) !important;
+  color: var(--theme-text) !important;
+}
+
+.app-shell.theme-midnight option {
+  background: #14263D;
+  color: #F2F5FC;
+}
+
+.app-shell.theme-midnight [role='dialog'] > div {
+  background: transparent !important;
+  color: var(--theme-text) !important;
+}
+
+.app-shell.theme-midnight .account-transaction-row-cleared {
+  background: #1D3850 !important;
+}
+
+.app-shell.theme-midnight .account-transaction-row-uncleared {
+  background: #14263D !important;
+}
+
+.app-shell.theme-midnight .account-transaction-row-cleared button[aria-pressed='true'],
+.app-shell.theme-midnight .theme-status-action-recorded,
+.app-shell.theme-midnight .profile-action-success {
+  color: #8DEBC7 !important;
+}
+
+.app-shell.theme-midnight.theme-customized main .theme-status-action-recorded {
+  background: #14263D !important;
+  border-color: #8DEBC7 !important;
+}
+
+.app-shell.theme-midnight main button[aria-pressed] span[style*='background: rgb(184, 117, 34)'] {
+  background: #A5B5F5 !important;
+}
+
+.app-shell.theme-midnight :is(.bill-list-month-heading, .theme-month-separator) {
+  background: linear-gradient(110deg, #2C435E 0%, #505D98 100%) !important;
+  border-color: var(--theme-border) !important;
+  color: var(--theme-text) !important;
+}
+
+.app-shell.theme-midnight .bill-list-month-heading :is(h2, strong) {
+  color: var(--theme-text) !important;
+}
+
+.app-shell.theme-midnight [role='progressbar'],
+.app-shell.theme-midnight progress {
+  background: #060E1C !important;
+}
+
+.app-shell.theme-midnight progress::-webkit-progress-bar {
+  background: #060E1C !important;
+}
+
+.app-shell.theme-midnight [role='progressbar'] > div {
+  background: #A5B5F5 !important;
+}
+
+.app-shell.theme-midnight progress::-webkit-progress-value {
+  background: #A5B5F5 !important;
+}
+
+.app-shell.theme-midnight progress::-moz-progress-bar {
+  background: #A5B5F5 !important;
+}
+
+.app-shell.theme-midnight main [style*='color: rgb(121, 80, 42)']:not(.theme-preview):not(.theme-preview *):not(button):not(.theme-primary-action *),
+.app-shell.theme-midnight main [style*='color: rgb(155, 121, 85)']:not(.theme-preview):not(.theme-preview *):not(button):not(.theme-primary-action *),
+.app-shell.theme-midnight main [style*='color: rgb(154, 118, 82)']:not(.theme-preview):not(.theme-preview *):not(button):not(.theme-primary-action *) {
+  color: var(--theme-secondary-text) !important;
+}
+
+.app-shell.theme-midnight main [style*='color: rgb(73, 51, 32)']:not(.theme-preview):not(.theme-preview *):not(button):not(.theme-primary-action *),
+.app-shell.theme-midnight main [style*='color: rgb(184, 117, 34)']:not(.theme-preview):not(.theme-preview *):not(button):not(.theme-primary-action *) {
+  color: var(--theme-text) !important;
+}
+
+.app-shell.theme-midnight main [style*='background: rgb(238, 241, 223)'] {
+  background: #2C435E !important;
+  color: #F2F5FC !important;
+}
+
+.app-shell.theme-midnight main [aria-label='Backup preview'] > div {
+  background: #14263D !important;
+  border-color: var(--theme-border) !important;
+}
+
+.app-shell.theme-midnight.theme-customized main [style*='color: rgb(33, 131, 75)'],
+.app-shell.theme-midnight.theme-customized main [style*='color: #21834b' i] {
+  color: var(--theme-income-text) !important;
+}
+
+.app-shell.theme-midnight.theme-customized main :is([role='alert'], p)[style*='color: rgb(161, 40, 40)'] {
+  color: var(--theme-danger-text) !important;
+}
+
+.app-shell.theme-midnight.theme-customized main button[style*='background: rgb(155, 70, 62)'],
+.app-shell.theme-midnight.theme-customized main button[style*='background: rgb(161, 40, 40)'] {
+  color: #FFF4F2 !important;
+}
+
+.app-shell.theme-midnight .profile-action-screen .profile-action-secondary {
+  color: var(--theme-secondary-text) !important;
+}
+
+.app-shell.theme-midnight .profile-action-screen .profile-action-warning {
+  color: var(--theme-danger-text) !important;
+}
+
+.app-shell.theme-midnight .profile-action-screen .profile-action-button-secondary {
+  background: #14263D !important;
+  border-color: var(--theme-border) !important;
+  color: var(--theme-text) !important;
+}
+
+.app-shell.theme-midnight .profile-action-screen .profile-action-button-danger {
+  background: #8F302D !important;
+  border-color: var(--theme-danger-text) !important;
+  color: #FFF4F2 !important;
+}
