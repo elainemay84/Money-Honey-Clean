@@ -1710,10 +1710,10 @@ body::before {
 }
 
 .app-shell.theme-pink-sugar .pink-sugar-home-artwork {
-  width: min(100%, 300px);
-  aspect-ratio: 509 / 720;
-  margin: 0 auto;
-  background: url('/themes/pink-sugar/home-background.png') center 30% / 100% auto no-repeat;
+  width: min(100%, 260px);
+  height: clamp(150px, 24svh, 225px);
+  margin: 0 auto -24px;
+  background: url('/themes/pink-sugar/home-background.png') center 40% / 100% auto no-repeat;
   -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent),
     linear-gradient(to bottom, transparent, #000 5%, #000 90%, transparent);
   mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent),
