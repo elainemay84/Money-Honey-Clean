@@ -1709,6 +1709,31 @@ body::before {
   height: 1em;
 }
 
+.app-shell.theme-pink-sugar .pink-sugar-home-artwork {
+  width: min(100%, 300px);
+  aspect-ratio: 509 / 720;
+  margin: 0 auto;
+  background: url('/themes/pink-sugar/home-background.png') center 30% / 100% auto no-repeat;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent),
+    linear-gradient(to bottom, transparent, #000 5%, #000 90%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent),
+    linear-gradient(to bottom, transparent, #000 5%, #000 90%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  pointer-events: none;
+}
+
+.app-shell.theme-pink-sugar main [style*='color: rgb(121, 80, 42)']:not(.theme-preview):not(.theme-preview *),
+.app-shell.theme-pink-sugar main [style*='color: rgb(155, 121, 85)']:not(.theme-preview):not(.theme-preview *),
+.app-shell.theme-pink-sugar main [style*='color: rgb(154, 118, 82)']:not(.theme-preview):not(.theme-preview *) {
+  color: #713246 !important;
+}
+
+.app-shell.theme-pink-sugar main [style*='color: rgb(73, 51, 32)']:not(.theme-preview):not(.theme-preview *),
+.app-shell.theme-pink-sugar main [style*='color: rgb(184, 117, 34)']:not(.theme-preview):not(.theme-preview *) {
+  color: #851C3C !important;
+}
+
 .app-shell.theme-pink-sugar .debt-active-list > button,
 .app-shell.theme-pink-sugar .settings-menu-list > button,
 .app-shell.theme-pink-sugar .theme-picker-page .theme-manual-card,
@@ -1743,7 +1768,12 @@ body::before {
 }
 
 .app-shell.theme-pink-sugar nav > .theme-nav-item-active {
-  background: #F3A5B5 !important;
+  background: #E5A4B3 !important;
+  color: #851C3C !important;
+}
+
+.app-shell.theme-pink-sugar .theme-floating-add {
+  color: #FFFFFF !important;
 }
 
 .app-shell.theme-pink-sugar .home-projected-card > h2,
@@ -1771,6 +1801,28 @@ body::before {
 
 .app-shell.theme-pink-sugar [role='progressbar'] > div {
   background: var(--theme-accent) !important;
+}
+
+.app-shell.theme-pink-sugar .home-debt-card progress {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: #F2C6D0 !important;
+}
+
+.app-shell.theme-pink-sugar .home-debt-card progress::-webkit-progress-bar {
+  border-radius: 999px;
+  background: #F2C6D0;
+}
+
+.app-shell.theme-pink-sugar .home-debt-card progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: linear-gradient(90deg, #D997A5, #B65F75);
+}
+
+.app-shell.theme-pink-sugar .home-debt-card progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: linear-gradient(90deg, #D997A5, #B65F75);
 }
 
 .app-shell.theme-pink-sugar main :is(

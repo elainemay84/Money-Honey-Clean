@@ -98,7 +98,10 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
   const isGradientBackground = activeTheme.backgroundStyle?.type === 'gradient'
   const themeBackgroundImage = isGradientBackground
     ? themeBackground
-    : isCustomTheme ? 'none' : getThemeBackgroundPattern(themeStyle, activePage)
+    : isCustomTheme ? 'none'
+    : activeTheme.themeId === 'pink-sugar' && activePage === 'Home'
+      ? themeStyle.interiorPattern
+      : getThemeBackgroundPattern(themeStyle, activePage)
   const themeBackgroundSize = isGradientBackground || isCustomTheme ? 'auto' : themeStyle.patternSize
   const themeNavigation = isCustomTheme
     ? activeTheme.colors.tabs ?? activeTheme.colors.accent
@@ -455,6 +458,10 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
         <p style={{ margin: '0 0 14px', textAlign: 'center', color: '#79502A', fontSize: 13 }}>
           Your financial snapshot
         </p>
+
+        {activeTheme.themeId === 'pink-sugar' && !isGradientBackground && (
+          <div className="pink-sugar-home-artwork" aria-hidden="true" />
+        )}
 
         <section className="home-projected-card" style={{
           background: '#F5D6A5',

@@ -176,9 +176,9 @@ export const THEME_STYLES = {
     buttonForeground: '#35101C',
     statusText: '#851C3C',
     separatorText: '#851C3C',
-    nav: '#C77586',
-    navActive: '#35101C',
-    navInactive: '#35101C',
+    nav: '#FCE9ED',
+    navActive: '#851C3C',
+    navInactive: '#851C3C',
     statusBar: '#F8CDD5'
   },
   'moody-plum': {
