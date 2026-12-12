@@ -136,10 +136,10 @@ test('Desert Darling segmented controls keep selected and unselected text colors
     const [selected, unselected] = container.querySelectorAll('.bills-segmented-control')[0].querySelectorAll('button')
     assert.equal(selected.getAttribute('aria-pressed'), 'true')
     assert.equal(unselected.getAttribute('aria-pressed'), 'false')
-    assert.equal(browser.getComputedStyle(selected).color, 'rgb(255, 255, 255)')
-    assert.equal(browser.getComputedStyle(selected.querySelector('span')).color, 'rgb(255, 255, 255)')
-    assert.equal(browser.getComputedStyle(unselected).color, 'rgb(57, 45, 38)')
-    assert.equal(browser.getComputedStyle(unselected.querySelector('span')).color, 'rgb(57, 45, 38)')
+    assert.match(browser.getComputedStyle(selected).color, /^(#ffffff|rgb\(255, 255, 255\))$/i)
+    assert.match(browser.getComputedStyle(selected.querySelector('span')).color, /^(#ffffff|rgb\(255, 255, 255\))$/i)
+    assert.match(browser.getComputedStyle(unselected).color, /^(#392d26|rgb\(57, 45, 38\))$/i)
+    assert.match(browser.getComputedStyle(unselected.querySelector('span')).color, /^(#392d26|rgb\(57, 45, 38\))$/i)
   } finally {
     style.remove()
   }

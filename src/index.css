@@ -3301,7 +3301,7 @@ code {
   background: #E5E7EB !important;
 }
 
-.app-shell.theme-desert-cactus.theme-customized .home-projected-card {
+.app-shell.theme-desert-cactus.theme-customized section.home-projected-card {
   border-color: #3F5B4B !important;
   background: #3F5B4B !important;
   color: #FFF1E2 !important;
@@ -3381,4 +3381,130 @@ code {
 
 .app-shell.theme-desert-cactus.theme-customized section .account-transaction-row .account-transaction-amount:not(.account-transaction-income) {
   color: #9B2C2C !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized main:has(> .home-projected-card) > .responsive-page-title,
+.app-shell.theme-desert-cactus.theme-customized main:has(> .home-projected-card) > p {
+  color: #392D26 !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized .settings-menu-list > button,
+.app-shell.theme-desert-cactus.theme-customized .theme-picker-page .theme-manual-card,
+.app-shell.theme-desert-cactus.theme-customized .debt-active-list > button {
+  background: var(--theme-card-surface) !important;
+  border-color: #F6DDCA !important;
+  color: #392D26 !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized .settings-appearance-icon,
+.app-shell.theme-desert-cactus.theme-customized .settings-menu-icon,
+.app-shell.theme-desert-cactus.theme-customized .theme-picker-page .theme-manual-icon {
+  background: #3F5B4B !important;
+  color: #FFF1E2 !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized .settings-menu-chevron {
+  color: #A64D38 !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized [role='dialog'] [style*='background: rgb(246, 213, 138)'],
+.app-shell.theme-desert-cactus.theme-customized [role='dialog'] [style*='background: #f6d58a' i] {
+  background: #F6DDCA !important;
+  color: #392D26 !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized main button:where(
+  :not(main > button, .theme-preview, .theme-manual-card, .settings-menu-list > button,
+    .budget-category-row, .report-row-button, .profile-action-button, .theme-primary-action,
+    .theme-status-action, .theme-danger-action, .debt-fab-action, .account-transaction-row button,
+    [style*='transparent'], [style*='rgb(155, 70, 62)'], [style*='rgb(161, 40, 40)'],
+    [style*='#9b463e' i], [style*='#a12828' i])
+),
+.app-shell.theme-desert-cactus.theme-customized .theme-secondary-action,
+.app-shell.theme-desert-cactus.theme-customized .profile-action-button-secondary,
+.app-shell.theme-desert-cactus.theme-customized .bills-segmented-control,
+.app-shell.theme-desert-cactus.theme-customized input[type='file'] {
+  background: #FFF1E2 !important;
+  border-color: #F6DDCA !important;
+  color: #392D26 !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized main button.theme-primary-action,
+.app-shell.theme-desert-cactus.theme-customized main .debt-fab-action,
+.app-shell.theme-desert-cactus.theme-customized main .theme-status-action:not(.theme-status-action-recorded),
+.app-shell.theme-desert-cactus.theme-customized main .settings-secure-storage button,
+.app-shell.theme-desert-cactus.theme-customized main button[style*='background: rgb(184, 117, 34)'],
+.app-shell.theme-desert-cactus.theme-customized main button[style*='background: #b87522' i],
+.app-shell.theme-desert-cactus.theme-customized main button[aria-pressed='true']:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+.app-shell.theme-desert-cactus.theme-customized main [role='tab'][aria-selected='true'],
+.app-shell.theme-desert-cactus.theme-customized .profile-action-button:not(.profile-action-button-secondary):not(.profile-action-button-danger),
+.app-shell.theme-desert-cactus.theme-customized input[type='file']::file-selector-button {
+  background: #A64D38 !important;
+  border-color: #A64D38 !important;
+  color: #FFFFFF !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized main .theme-primary-action :is(span, strong),
+.app-shell.theme-desert-cactus.theme-customized main .debt-fab-action :is(span, strong),
+.app-shell.theme-desert-cactus.theme-customized main button[aria-pressed='true']:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button) :is(span, strong),
+.app-shell.theme-desert-cactus.theme-customized main [role='tab'][aria-selected='true'] :is(span, strong) {
+  color: #FFFFFF !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized .profile-action-screen .profile-action-warning,
+.app-shell.theme-desert-cactus.theme-customized main [role='alert'] p,
+.app-shell.theme-desert-cactus.theme-customized main p[role='alert'],
+.app-shell.theme-desert-cactus.theme-customized main section p[style*='color: rgb(161, 40, 40)'],
+.app-shell.theme-desert-cactus.theme-customized main section p[style*='color: #a12828' i] {
+  color: #9B2C2C !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized .profile-action-screen .profile-action-success,
+.app-shell.theme-desert-cactus.theme-customized .theme-status-action-recorded {
+  color: #1D6339 !important;
+}
+
+.app-shell.theme-desert-cactus.theme-customized .profile-action-screen .profile-action-button-danger {
+  background: #9B2C2C !important;
+  border-color: #9B2C2C !important;
+  color: #FFFFFF !important;
+}
+
+.app-shell.theme-desert-cactus progress,
+.app-shell.theme-desert-cactus [role='progressbar'] {
+  accent-color: #3F5B4B;
+  background: #F6DDCA !important;
+}
+
+.app-shell.theme-desert-cactus progress::-webkit-progress-bar {
+  background: #F6DDCA !important;
+}
+
+.app-shell.theme-desert-cactus progress::-webkit-progress-value {
+  background: #3F5B4B !important;
+}
+
+.app-shell.theme-desert-cactus progress::-moz-progress-bar {
+  background: #3F5B4B !important;
+}
+
+.app-shell.theme-desert-cactus [role='progressbar'] > div:not([style*='rgb(155, 70, 62)']):not([style*='#9b463e' i]) {
+  background: #3F5B4B !important;
+}
+
+.financial-storage-upgrade.theme-desert-cactus {
+  background: var(--theme-card-surface) !important;
+  color: #392D26 !important;
+}
+
+.financial-storage-upgrade.theme-desert-cactus button:not(:disabled) {
+  background: #A64D38 !important;
+  border-color: #A64D38 !important;
+  color: #FFFFFF !important;
+}
+
+.financial-storage-upgrade.theme-desert-cactus div > button:last-child {
+  background: #FFF1E2 !important;
+  border-color: #F6DDCA !important;
+  color: #392D26 !important;
 }
