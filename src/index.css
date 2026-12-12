@@ -2933,6 +2933,10 @@ code {
   background: var(--theme-card-surface) !important;
 }
 
+.app-shell.theme-midnight .settings-menu-list > button {
+  color: var(--theme-text) !important;
+}
+
 .app-shell.theme-midnight :is(.settings-appearance-icon, .settings-menu-icon, .theme-manual-icon) {
   background: #2C435E !important;
   color: #F2F5FC !important;
@@ -2983,9 +2987,13 @@ code {
 }
 
 .app-shell.theme-midnight :is(.bill-list-month-heading, .theme-month-separator) {
-  background: #2C435E !important;
+  background: linear-gradient(110deg, #2C435E 0%, #505D98 100%) !important;
   border-color: var(--theme-border) !important;
-  color: #F2F5FC !important;
+  color: var(--theme-text) !important;
+}
+
+.app-shell.theme-midnight .bill-list-month-heading :is(h2, strong) {
+  color: var(--theme-text) !important;
 }
 
 .app-shell.theme-midnight [role='progressbar'],
