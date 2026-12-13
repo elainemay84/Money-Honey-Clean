@@ -7,6 +7,7 @@ const CABIN_PRESET_VERSION = 5
 const DESERT_DARLING_PRESET_VERSION = 6
 const ONE_MORE_CHAPTER_PRESET_VERSION = 7
 const GROUNDED_PRESET_VERSION = 8
+const MATERIAL_GIRL_PRESET_VERSION = 9
 const LEGACY_FUNKY_POP_COLORS = {
   background: '#FFF09A',
   card: '#FFF9ED',
@@ -48,6 +49,12 @@ const LEGACY_SAGE_STONE_COLORS = {
   card: '#FFFDF5',
   accent: '#7D9270',
   text: '#354033'
+}
+const LEGACY_GLAM_COLORS = {
+  background: '#F6EDF3',
+  card: '#FFFFFF',
+  accent: '#9A4E78',
+  text: '#402638'
 }
 
 export const FONT_STYLES = {
@@ -398,11 +405,30 @@ export const THEME_STYLES = {
     buttonText: '#FFFFFF'
   },
   glam: {
-    shadow: '0 7px 20px rgba(154, 78, 120, 0.18)',
-    pattern: 'radial-gradient(circle at 20px 20px, rgba(212, 170, 114, 0.18) 0 2px, transparent 2.5px), conic-gradient(from 45deg at 72% 28%, transparent 0 22%, rgba(154, 78, 120, 0.08) 23% 27%, transparent 28% 100%)',
-    patternSize: '36px 36px, 74px 74px',
-    nav: '#5D2F4B',
-    buttonText: '#FFF8FC'
+    shadow: '0 5px 16px rgba(57, 36, 27, 0.16)',
+    cardBackground: 'linear-gradient(145deg, #F8E8D8 0%, #E8CEB6 100%)',
+    pattern: 'url("/themes/glam/shared-background.png")',
+    homePattern: 'url("/themes/glam/home-background.png")',
+    previewHomePattern: 'url("/themes/glam/shared-background.png")',
+    interiorPattern: 'url("/themes/glam/shared-background.png")',
+    patternSize: 'cover',
+    border: '#B48A62',
+    cardBorder: '#B48A62',
+    dividerColor: '#B48A62',
+    clearedTransactionBackground: '#D4DDC2',
+    unclearedTransactionBackground: '#F8E8D8',
+    transactionIncomeText: '#28623B',
+    transactionPendingText: '#795047',
+    secondaryText: '#795047',
+    warningText: '#A52D38',
+    buttonForeground: '#39241B',
+    statusText: '#2C201C',
+    separatorText: '#F8E8D8',
+    nav: '#39241B',
+    navActive: '#C69A4B',
+    navInactive: '#F8E8D8',
+    statusBar: '#39241B',
+    buttonText: '#39241B'
   },
   monstera: {
     shadow: '0 7px 18px rgba(35, 67, 49, 0.14)',
@@ -559,7 +585,7 @@ export function getNavigationColors(background, accent) {
 }
 
 const extraPresets = [
-  ['glam', 'Glam', 'Plum, rose, and champagne', '#F6EDF3', '#FFFFFF', '#9A4E78', '#402638', 'parisienne', 'poppins'],
+  ['glam', 'Material Girl', 'A little luxury, a little leopard and a whole lot of attitude. Rich mocha, champagne gold, pink orchids and timeless glamour.', '#F8E8D8', '#F8E8D8', '#C69A4B', '#2C201C', 'playfairDisplay', 'workSans'],
   ['monstera', 'Monstera', 'Leafy green and cream', '#E7F0E7', '#FFFFFF', '#3E7857', '#234331', 'fraunces', 'outfit'],
   ['retro-groovy', 'Retro Groovy', 'Warm orange and violet', '#FFF0D7', '#FFF9EC', '#D56B3D', '#4A2E3D', 'shrikhand', 'poppins'],
   ['modern-minimal', 'Modern Minimal', 'Stone, white, and ink', '#F3F3F0', '#FFFFFF', '#5D6670', '#24272B', 'montserrat', 'dmSans'],
@@ -711,6 +737,8 @@ export function loadThemeSettings(storage = localStorage) {
       && saved?.presetVersion !== ONE_MORE_CHAPTER_PRESET_VERSION
     const legacyGroundedSelection = saved?.themeId === 'sage-stone'
       && saved?.presetVersion !== GROUNDED_PRESET_VERSION
+    const legacyGlamSelection = saved?.themeId === 'glam'
+      && saved?.presetVersion !== MATERIAL_GIRL_PRESET_VERSION
     const savedColors = saved?.themeId === 'forest-cabin' && saved?.presetVersion !== CABIN_PRESET_VERSION
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_CABIN_COLORS[key]))
       : legacyDesertSelection
@@ -719,6 +747,8 @@ export function loadThemeSettings(storage = localStorage) {
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_BOOKSTORE_COLORS[key]))
       : legacyGroundedSelection
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_SAGE_STONE_COLORS[key]))
+      : legacyGlamSelection
+      ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_GLAM_COLORS[key]))
       : saved?.themeId === 'midnight' && saved?.presetVersion !== AFTER_HOURS_PRESET_VERSION
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_MIDNIGHT_COLORS[key]))
       : saved?.themeId === 'pink-sugar' && saved?.presetVersion !== PINK_SUGAR_PRESET_VERSION
@@ -737,18 +767,22 @@ export function loadThemeSettings(storage = localStorage) {
       headingFont: legacyDesertSelection && saved?.headingFont === 'rye'
         || legacyBookstoreSelection && saved?.headingFont === 'imFellEnglish'
         || legacyGroundedSelection && saved?.headingFont === 'marcellus'
+        || legacyGlamSelection && saved?.headingFont === 'parisienne'
         ? preset.headingFont
         : FONT_STYLES[saved?.headingFont] ? saved.headingFont : preset.headingFont,
       bodyFont: legacyDesertSelection
         && (saved?.bodyFont === 'nunito' || (!saved?.bodyFont && saved?.appFont === 'nunito'))
         || legacyBookstoreSelection
         && (saved?.bodyFont === 'libreBaskerville' || (!saved?.bodyFont && saved?.appFont === 'libreBaskerville'))
+        || legacyGlamSelection
+        && (saved?.bodyFont === 'poppins' || (!saved?.bodyFont && saved?.appFont === 'poppins'))
         ? preset.bodyFont
         : FONT_STYLES[saved?.bodyFont]
           ? saved.bodyFont
           : (FONT_STYLES[saved?.appFont] ? saved.appFont : preset.bodyFont),
       appFont: legacyDesertSelection && saved?.appFont === 'nunito'
         || legacyBookstoreSelection && saved?.appFont === 'libreBaskerville'
+        || legacyGlamSelection && saved?.appFont === 'poppins'
         ? preset.bodyFont
         : FONT_STYLES[saved?.appFont] ? saved.appFont : (preset.bodyFont ?? defaultTheme.bodyFont),
       lineSpacing: LINE_SPACING[saved?.lineSpacing] ? saved.lineSpacing : 'normal',
@@ -773,6 +807,7 @@ export function saveThemeSettings(settings, storage = localStorage) {
       : preset.id === 'desert-cactus' ? DESERT_DARLING_PRESET_VERSION
       : preset.id === 'bookstore' ? ONE_MORE_CHAPTER_PRESET_VERSION
       : preset.id === 'sage-stone' ? GROUNDED_PRESET_VERSION
+      : preset.id === 'glam' ? MATERIAL_GIRL_PRESET_VERSION
       : preset.id === 'pink-sugar' ? PINK_SUGAR_PRESET_VERSION
       : preset.id === 'midnight' ? AFTER_HOURS_PRESET_VERSION : THEME_PRESET_VERSION,
     themeId: preset.id,

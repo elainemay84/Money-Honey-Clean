@@ -389,7 +389,7 @@ export default function Themes({
             const previewPatternSize = homeArtwork
               ? theme.id === 'desert-cactus' || theme.id === 'bookstore' ? style.patternSize : 'cover'
               : theme.id !== 'funky-pop' && theme.id !== 'pink-sugar' ? style.patternSize : 'auto'
-            const previewText = theme.id === 'sage-stone' ? '#fffaf2' : previewTextColor(theme.colors.background)
+            const previewText = theme.id === 'sage-stone' ? '#fffaf2' : theme.id === 'glam' ? '#2C201C' : previewTextColor(theme.colors.background)
             return (
             <button
               key={theme.id}
