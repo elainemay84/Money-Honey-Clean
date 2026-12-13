@@ -473,7 +473,7 @@ test('named presets use their requested heading and body font pairings', () => {
     'sage-stone': ['playfairDisplay', 'workSans'],
     'retro-groovy': ['shrikhand', 'poppins'],
     'sunflower-farmhouse': ['amaticSc', 'nunito'],
-    glam: ['parisienne', 'poppins'],
+    glam: ['playfairDisplay', 'workSans'],
     'coastal-clean': ['josefinSans', 'workSans']
   }
   for (const [themeId, [headingFont, bodyFont]] of Object.entries(pairings)) {
@@ -481,6 +481,33 @@ test('named presets use their requested heading and body font pairings', () => {
     assert.equal(theme.headingFont, headingFont)
     assert.equal(theme.bodyFont, bodyFont)
   }
+})
+
+test('Material Girl preserves Glam selections while migrating old defaults', () => {
+  const theme = THEME_PRESETS.find(item => item.id === 'glam')
+  const style = getThemeStyle('glam')
+  assert.equal(theme.name, 'Material Girl')
+  assert.equal(theme.description, 'A little luxury, a little leopard and a whole lot of attitude. Rich mocha, champagne gold, pink orchids and timeless glamour.')
+  assert.deepEqual(theme.colors, { background: '#F8E8D8', card: '#F8E8D8', accent: '#C69A4B', text: '#2C201C' })
+  assert.equal(style.cardBackground, 'linear-gradient(145deg, #F8E8D8 0%, #E8CEB6 100%)')
+  assert.equal(style.previewHomePattern, style.interiorPattern)
+  assert.equal(getThemeBackgroundPattern(style, 'Home'), 'url("/themes/glam/home-background.png")')
+  for (const page of ['Accounts', 'Transactions', 'Bills', 'Budgets', 'Debt', 'Reports', 'More', 'Settings']) {
+    assert.equal(getThemeBackgroundPattern(style, page), 'url("/themes/glam/shared-background.png")')
+  }
+  const restore = withStorage({
+    [THEME_STORAGE_KEY]: JSON.stringify({
+      presetVersion: 2, themeId: 'glam', headingFont: 'parisienne', bodyFont: 'poppins', appFont: 'poppins',
+      colors: { background: '#F6EDF3', card: '#FFFFFF', accent: '#123456', text: '#402638' }
+    })
+  })
+  const settings = loadThemeSettings()
+  assert.equal(settings.themeId, 'glam')
+  assert.equal(settings.headingFont, 'playfairDisplay')
+  assert.equal(settings.bodyFont, 'workSans')
+  assert.deepEqual(settings.colors, { ...theme.colors, accent: '#123456' })
+  assert.equal(saveThemeSettings(settings).presetVersion, 9)
+  restore()
 })
 
 test('One More Chapter keeps its saved identity while updating its approved aesthetic', () => {

@@ -384,6 +384,79 @@ test('Buzz Buzz settings use theme colors and theme previews show available Home
   assert.match(css, /\.app-shell\.theme-desert-cactus\.theme-customized :is\([\s\S]*?bills-segmented-option\[aria-pressed='false'\][\s\S]*?\) :is\(span, strong\) \{\s*color: #392D26 !important;/)
 })
 
+test('Material Girl renders its wallpaper, transaction states and moving control highlights', async () => {
+  saveAccountData([
+    { id: 1, name: 'Checking', type: 'Checking', openingBalance: 1000, isMain: true }
+  ], [
+    { id: 1, accountId: 1, name: 'Cleared purchase', amount: -25, date: '2026-12-11', cleared: true },
+    { id: 2, accountId: 1, name: 'Pending purchase', amount: -15, date: '2026-12-10', cleared: false },
+    { id: 3, accountId: 1, name: 'Income', amount: 50, date: '2026-12-09', cleared: false }
+  ], browser.localStorage)
+  const container = await renderApp()
+  container.id = 'root'
+  await click(findNavigationItem(container, 'More'))
+  await click(findButton(container, 'Settings'))
+  await click(findButton(container, 'Themes & Fonts'))
+  const preview = findButton(container, 'Material Girl')
+  assert.equal(preview.style.getPropertyValue('--preview-pattern'), 'url("/themes/glam/shared-background.png")')
+  assert.equal(preview.style.getPropertyValue('--preview-text'), '#2C201C')
+  await click(preview)
+
+  const shell = container.querySelector('.app-shell')
+  const style = browser.document.createElement('style')
+  style.textContent = readFileSync(new URL('./index.css', import.meta.url), 'utf8').replace(/^@import.*$/gm, '')
+  browser.document.head.append(style)
+  assert.equal(JSON.parse(browser.localStorage.getItem('money-honey-theme-settings')).themeId, 'glam')
+  await click(findNavigationItem(container, 'Home'))
+  assert.equal(browser.document.documentElement.style.getPropertyValue('--app-background-image'), 'url("/themes/glam/home-background.png")')
+  const projected = shell.querySelector('.home-projected-card')
+  assert.match(browser.getComputedStyle(projected).backgroundImage.toLowerCase(), /#39241b/)
+  assert.equal(browser.getComputedStyle(projected.querySelector('h2')).color.toLowerCase(), '#f8e8d8')
+  assert.equal(
+    browser.getComputedStyle(projected.querySelector('h2')).fontFamily.replaceAll('"', "'"),
+    shell.style.getPropertyValue('--theme-body-font').replaceAll('"', "'")
+  )
+  assert.equal(browser.getComputedStyle(shell.querySelector('nav > .theme-nav-item-active')).backgroundColor.toLowerCase(), '#c69a4b')
+
+  await click(findNavigationItem(container, 'Accounts'))
+  assert.equal(browser.document.documentElement.style.getPropertyValue('--app-background-image'), 'url("/themes/glam/shared-background.png")')
+  await click(shell.querySelector('[data-account-id="1"]'))
+  const cleared = shell.querySelector('[data-transaction-id="1"]')
+  const uncleared = shell.querySelector('[data-transaction-id="2"]')
+  assert.equal(browser.getComputedStyle(cleared).backgroundColor.toLowerCase(), '#d4ddc2')
+  assert.equal(browser.getComputedStyle(uncleared).backgroundColor.toLowerCase(), '#f8e8d8')
+  assert.equal(browser.getComputedStyle(cleared.querySelector('button')).backgroundColor.toLowerCase(), '#47713d')
+  assert.equal(browser.getComputedStyle(uncleared.querySelector('button')).backgroundColor, 'transparent')
+  assert.equal(browser.getComputedStyle(uncleared.querySelector('.account-transaction-amount')).color.toLowerCase(), '#a52d38')
+  assert.equal(browser.getComputedStyle(shell.querySelector('[data-transaction-id="3"] .account-transaction-income')).color.toLowerCase(), '#28623b')
+
+  await click(findNavigationItem(container, 'Bills'))
+  for (const label of ['Money flow', 'Bills view']) {
+    const buttons = [...shell.querySelector(`[aria-label="${label}"]`).querySelectorAll('button')]
+    for (const selected of buttons) {
+      await click(selected)
+      for (const button of buttons) {
+        const active = button === selected
+        assert.equal(button.getAttribute('aria-pressed'), String(active))
+        assert.equal(browser.getComputedStyle(button).backgroundColor.toLowerCase(), active ? '#795047' : '#e8ceb6')
+        assert.equal(browser.getComputedStyle(button.querySelector('span')).color.toLowerCase(), active ? '#f8e8d8' : '#2c201c')
+      }
+    }
+  }
+  await click(findNavigationItem(container, 'More'))
+  await click(findButton(container, 'Settings'))
+  const sizes = [...shell.querySelectorAll('.settings-appearance-options button')]
+  for (const selected of sizes) {
+    await click(selected)
+    for (const button of sizes) {
+      const active = button === selected
+      assert.equal(button.getAttribute('aria-pressed'), String(active))
+      assert.equal(browser.getComputedStyle(button).backgroundColor.toLowerCase(), active ? '#d99aae' : '#e8ceb6')
+      assert.equal(browser.getComputedStyle(button).color.toLowerCase(), '#2c201c')
+    }
+  }
+})
+
 test('One More Chapter renders its approved wallpaper and warm theme colors', async () => {
   saveAccountData([
     { id: 1, name: 'Checking', type: 'Checking', openingBalance: 1000, isMain: true }

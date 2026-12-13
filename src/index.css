@@ -3989,3 +3989,249 @@ body:has(.theme-sage-stone)::after {
   border-color: #C3C2AE !important;
   color: #303C34 !important;
 }
+
+body:has(.theme-glam)::after {
+  background: transparent;
+}
+
+.app-shell.theme-glam main:has(> .home-projected-card) > :is(.responsive-page-title, p) {
+  color: #F8E8D8 !important;
+}
+
+.app-shell.theme-glam.theme-customized section.home-projected-card {
+  background: linear-gradient(110deg, #39241B, #795047) !important;
+  color: #F8E8D8 !important;
+}
+
+.app-shell.theme-glam .home-projected-card :is(h2, h3, p, span, strong, small) {
+  color: #F8E8D8 !important;
+}
+
+.app-shell.theme-glam .home-projected-card h2 {
+  font-family: var(--theme-body-font) !important;
+}
+
+.app-shell.theme-glam nav {
+  background: #39241B !important;
+  font-family: var(--theme-body-font) !important;
+}
+
+.app-shell.theme-glam nav > .theme-nav-item {
+  background: transparent !important;
+  color: #F8E8D8 !important;
+}
+
+.app-shell.theme-glam nav > .theme-nav-item-active {
+  background: #C69A4B !important;
+  color: #39241B !important;
+}
+
+.app-shell.theme-glam nav > :is(.theme-nav-item, .theme-nav-item-active) :is(span, svg) {
+  color: inherit !important;
+}
+
+.app-shell.theme-glam.theme-customized .theme-floating-add {
+  background: #C69A4B !important;
+  border-color: #C69A4B !important;
+  color: #39241B !important;
+}
+
+.app-shell.theme-glam .theme-floating-add :is(span, strong, svg) {
+  color: #39241B !important;
+  stroke: #39241B !important;
+}
+
+.app-shell.theme-glam.theme-customized main button:where(
+  :not(main > button, .theme-preview, .theme-manual-card, .settings-menu-list > button,
+    .budget-category-row, .report-row-button, .profile-action-button, .theme-primary-action,
+    .theme-status-action, .theme-danger-action, .debt-fab-action, .account-transaction-row button,
+    [style*='transparent'], [style*='rgb(155, 70, 62)'], [style*='rgb(161, 40, 40)'],
+    [style*='#9b463e' i], [style*='#a12828' i])
+),
+.app-shell.theme-glam.theme-customized :is(.theme-secondary-action, .profile-action-button-secondary, .bills-segmented-control, input[type='file']) {
+  background: #F8E8D8 !important;
+  border-color: #B48A62 !important;
+  color: #2C201C !important;
+}
+
+.app-shell.theme-glam.theme-customized :is(
+  .theme-primary-action:not(.theme-floating-add), .debt-fab-action, .theme-status-action:not(.theme-status-action-recorded),
+  .settings-secure-storage button,
+  .profile-action-button:not(.profile-action-button-secondary):not(.profile-action-button-danger),
+  button[style*='background: rgb(184, 117, 34)'],
+  button[style*='background: #b87522' i]
+),
+.app-shell.theme-glam input[type='file']::file-selector-button,
+.financial-storage-upgrade.theme-glam button:not(:last-child):not(:disabled) {
+  background: #C69A4B !important;
+  border-color: #C69A4B !important;
+  color: #39241B !important;
+}
+
+.app-shell.theme-glam.theme-customized main button[aria-pressed='true']:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+.app-shell.theme-glam.theme-customized [role='tab'][aria-selected='true'] {
+  background: #795047 !important;
+  border-color: #795047 !important;
+  color: #F8E8D8 !important;
+}
+
+.app-shell.theme-glam.theme-customized main button[aria-pressed='false']:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+.app-shell.theme-glam.theme-customized [role='tab'][aria-selected='false'] {
+  background: #E8CEB6 !important;
+  border-color: #B48A62 !important;
+  color: #2C201C !important;
+}
+
+.app-shell.theme-glam.theme-customized .bills-segmented-control .bills-segmented-option[aria-pressed='true'] {
+  background: #795047 !important;
+  border-color: #795047 !important;
+  color: #F8E8D8 !important;
+}
+
+.app-shell.theme-glam.theme-customized .bills-segmented-control .bills-segmented-option[aria-pressed='false'] {
+  background: #E8CEB6 !important;
+  border-color: #B48A62 !important;
+  color: #2C201C !important;
+}
+
+#root .app-shell.theme-glam.theme-customized .settings-appearance-options button[aria-pressed='true'] {
+  background: #D99AAE !important;
+  border-color: #D99AAE !important;
+  color: #2C201C !important;
+}
+
+.app-shell.theme-glam.theme-customized .bills-segmented-control .bills-segmented-option[aria-pressed='true'] :is(span, strong) {
+  color: #F8E8D8 !important;
+}
+
+.app-shell.theme-glam.theme-customized .bills-segmented-control .bills-segmented-option[aria-pressed='false'] :is(span, strong) {
+  color: #2C201C !important;
+}
+
+.app-shell.theme-glam.theme-customized :is(
+  .theme-primary-action, .debt-fab-action, .settings-appearance-options button[aria-pressed],
+  .bills-segmented-control button[aria-pressed],
+  main button[aria-pressed]:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+  [role='tab'][aria-selected]
+) :is(span, strong, svg) {
+  color: inherit !important;
+}
+
+.app-shell.theme-glam :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select, textarea, option) {
+  background: #F8E8D8 !important;
+  border-color: #B48A62 !important;
+  color: #2C201C !important;
+}
+
+.app-shell.theme-glam :is(input[type='checkbox'], input[type='radio']) {
+  accent-color: #795047;
+}
+
+.app-shell.theme-glam.theme-customized :is(.settings-menu-list > button, .theme-manual-card, .debt-active-list > button, .account-overview-card) {
+  background: var(--theme-card-surface) !important;
+  border-color: #B48A62 !important;
+  color: #2C201C !important;
+}
+
+.app-shell.theme-glam :is(.settings-appearance-icon, .settings-menu-icon, .theme-manual-icon) {
+  background: #D99AAE !important;
+  color: #2C201C !important;
+}
+
+.app-shell.theme-glam .settings-menu-chevron {
+  background: transparent !important;
+  color: #795047 !important;
+}
+
+.app-shell.theme-glam main :is(
+  [style*='background: rgb(246, 213, 138)'], [style*='background: #f6d58a' i],
+  [style*='background: rgb(245, 214, 165)'], [style*='background: #f5d6a5' i]
+):not(button):not(section):not(.theme-preview):not(.theme-preview *) {
+  background: #E8CEB6 !important;
+  color: #2C201C !important;
+}
+
+.app-shell.theme-glam main :is(
+  [style*='color: rgb(121, 80, 42)'], [style*='color: #79502a' i],
+  [style*='color: rgb(155, 121, 85)'], [style*='color: #9b7955' i]
+):not(.theme-preview):not(.theme-preview *):not(button):not(button *):not(.home-projected-card *):not(main:has(> .home-projected-card) > p) {
+  color: #795047 !important;
+}
+
+.app-shell.theme-glam.theme-customized :is(.bill-list-month-heading, .theme-month-separator) {
+  background: #795047 !important;
+  color: #F8E8D8 !important;
+}
+
+.app-shell.theme-glam.theme-customized :is(.bill-list-month-heading, .theme-month-separator) :is(h2, strong, span) {
+  color: #F8E8D8 !important;
+}
+
+.app-shell.theme-glam .account-transaction-row-cleared {
+  background: #D4DDC2 !important;
+}
+
+.app-shell.theme-glam .account-transaction-row-uncleared {
+  background: #F8E8D8 !important;
+}
+
+#root .app-shell.theme-glam .account-transaction-row-cleared > button[aria-pressed='true'] {
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: #47713D !important;
+  color: #FFFFFF !important;
+}
+
+#root .app-shell.theme-glam .account-transaction-row-uncleared > button[aria-pressed='false'] {
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  color: #795047 !important;
+}
+
+.app-shell.theme-glam section .account-transaction-row .account-transaction-amount:not(.account-transaction-income),
+.app-shell.theme-glam :is(.profile-action-warning, [role='alert'] p, p[role='alert']) {
+  color: #A52D38 !important;
+}
+
+.app-shell.theme-glam.theme-customized :is(.theme-danger-action, .debt-delete-action, .profile-action-button-danger) {
+  background: #A52D38 !important;
+  border-color: #A52D38 !important;
+  color: #FFFFFF !important;
+}
+
+.app-shell.theme-glam :is(.theme-status-action-recorded, .profile-action-success) {
+  color: #28623B !important;
+}
+
+.app-shell.theme-glam :is(progress, [role='progressbar']) {
+  accent-color: #C69A4B;
+  background: #E8CEB6 !important;
+}
+
+.app-shell.theme-glam progress::-webkit-progress-bar {
+  background: #E8CEB6 !important;
+}
+
+.app-shell.theme-glam progress::-webkit-progress-value {
+  background: #C69A4B !important;
+}
+
+.app-shell.theme-glam progress::-moz-progress-bar {
+  background: #C69A4B !important;
+}
+
+.app-shell.theme-glam [role='progressbar'] > div:not([style*='rgb(155, 70, 62)']):not([style*='#9b463e' i]) {
+  background: #C69A4B !important;
+}
+
+.financial-storage-upgrade.theme-glam {
+  background: var(--theme-card-surface) !important;
+  color: #2C201C !important;
+}
+
+.financial-storage-upgrade.theme-glam div > button:last-child {
+  background: #F8E8D8 !important;
+  border-color: #B48A62 !important;
+  color: #2C201C !important;
+}
