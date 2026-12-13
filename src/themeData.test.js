@@ -470,7 +470,7 @@ test('named presets use their requested heading and body font pairings', () => {
     'moody-plum': ['cormorantGaramond', 'workSans'],
     'desert-cactus': ['playfairDisplay', 'workSans'],
     midnight: ['dancingScript', 'dmSans'],
-    'sage-stone': ['marcellus', 'workSans'],
+    'sage-stone': ['playfairDisplay', 'workSans'],
     'retro-groovy': ['shrikhand', 'poppins'],
     'sunflower-farmhouse': ['amaticSc', 'nunito'],
     glam: ['parisienne', 'poppins'],
@@ -512,6 +512,45 @@ test('One More Chapter keeps its saved identity while updating its approved aest
   for (const page of ['Accounts', 'Transactions', 'Bills', 'Budgets', 'Debt', 'Reports', 'More', 'Settings']) {
     assert.equal(getThemeBackgroundPattern(style, page), style.interiorPattern)
   }
+})
+
+test('Grounded keeps its saved ID and uses the approved palette and page wallpapers', () => {
+  const theme = THEME_PRESETS.find(item => item.id === 'sage-stone')
+  const style = getThemeStyle(theme.id)
+  assert.equal(theme.name, 'Grounded')
+  assert.equal(theme.description, 'Find your balance with natural jade stones, soft sage linen, eucalyptus, woodland ferns and earthy neutrals.')
+  assert.deepEqual(theme.colors, { background: '#B4BDA5', card: '#F3ECDD', accent: '#526747', text: '#303C34' })
+  assert.equal(style.cardBackground, 'linear-gradient(145deg, #F3ECDD 0%, #E3DCCB 100%)')
+  assert.equal(style.clearedTransactionBackground, '#D2DDC4')
+  assert.equal(style.unclearedTransactionBackground, '#F3ECDD')
+  assert.equal(style.transactionIncomeText, '#28623B')
+  assert.equal(style.homePattern, 'url("/themes/sage-stone/home-background.png")')
+  assert.equal(style.previewHomePattern, 'url("/themes/sage-stone/preview-background.png")')
+  assert.equal(style.interiorPattern, 'url("/themes/sage-stone/shared-background.png")')
+  assert.equal(style.patternSize, 'cover')
+  assert.equal(getThemeBackgroundPattern(style, 'Home'), style.homePattern)
+  for (const page of ['Accounts', 'Transactions', 'Bills', 'Budgets', 'Debt', 'Reports', 'More', 'Settings']) {
+    assert.equal(getThemeBackgroundPattern(style, page), style.interiorPattern)
+  }
+})
+
+test('legacy Sage & Stone defaults migrate without replacing user customizations', () => {
+  const restore = withStorage({
+    [THEME_STORAGE_KEY]: JSON.stringify({
+      presetVersion: 2,
+      themeId: 'sage-stone',
+      headingFont: 'marcellus',
+      bodyFont: 'workSans',
+      colors: { background: '#E7E8DE', card: '#FFFDF5', accent: '#123456', text: '#354033' }
+    })
+  })
+  const settings = loadThemeSettings()
+  assert.equal(settings.themeId, 'sage-stone')
+  assert.equal(settings.headingFont, 'playfairDisplay')
+  assert.deepEqual(settings.colors, { background: '#B4BDA5', card: '#F3ECDD', accent: '#123456', text: '#303C34' })
+  assert.equal(saveThemeSettings(settings).presetVersion, 8)
+  assert.equal(loadThemeSettings().colors.accent, '#123456')
+  restore()
 })
 
 test('legacy Bookstore colors and serif body migrate without changing user overrides or financial data', () => {

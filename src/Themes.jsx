@@ -392,7 +392,7 @@ export default function Themes({
               ? theme.id === 'desert-cactus'
                 || theme.id === 'bookstore'
                 ? homeArtwork
-                : `linear-gradient(${theme.colors.background}${previewOverlay}, ${theme.colors.background}${previewOverlay}), ${homeArtwork}`
+                : `linear-gradient(${theme.id === 'sage-stone' ? '#F3ECDD' : theme.colors.background}${previewOverlay}, ${theme.id === 'sage-stone' ? '#F3ECDD' : theme.colors.background}${previewOverlay}), ${homeArtwork}`
               : fallbackPattern
             const previewPatternSize = homeArtwork
               ? theme.id === 'desert-cactus' || theme.id === 'bookstore' ? style.patternSize : '100% 100%, cover'

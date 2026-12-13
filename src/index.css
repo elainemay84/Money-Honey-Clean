@@ -3751,3 +3751,241 @@ code {
   background: #EED7C3 !important;
   color: #79543B !important;
 }
+
+body:has(.theme-sage-stone)::after {
+  background: transparent;
+}
+
+.app-shell.theme-sage-stone main:has(> .home-projected-card) > :is(.responsive-page-title, p),
+.app-shell.theme-sage-stone .page-header :is(h1, p) {
+  color: #303C34 !important;
+}
+
+.app-shell.theme-sage-stone.theme-customized section.home-projected-card {
+  background: linear-gradient(110deg, #34452E, #526747) !important;
+  color: #F3ECDD !important;
+}
+
+.app-shell.theme-sage-stone .home-projected-card :is(h2, h3, p, span, strong, small) {
+  color: #F3ECDD !important;
+}
+
+.app-shell.theme-sage-stone nav {
+  background: #34452E !important;
+  font-family: var(--theme-body-font) !important;
+}
+
+.app-shell.theme-sage-stone nav > .theme-nav-item {
+  background: transparent !important;
+  color: #F3ECDD !important;
+}
+
+.app-shell.theme-sage-stone nav > .theme-nav-item-active {
+  background: #B4BDA5 !important;
+  color: #34452E !important;
+}
+
+.app-shell.theme-sage-stone nav > :is(.theme-nav-item, .theme-nav-item-active) :is(span, svg) {
+  color: inherit !important;
+}
+
+.app-shell.theme-sage-stone.theme-customized .theme-floating-add {
+  background: #C4B18C !important;
+  border-color: #C4B18C !important;
+  color: #34452E !important;
+}
+
+.app-shell.theme-sage-stone .theme-floating-add :is(span, strong, svg) {
+  color: #34452E !important;
+  stroke: #34452E !important;
+}
+
+.app-shell.theme-sage-stone.theme-customized main button:where(
+  :not(main > button, .theme-preview, .theme-manual-card, .settings-menu-list > button,
+    .budget-category-row, .report-row-button, .profile-action-button, .theme-primary-action,
+    .theme-status-action, .theme-danger-action, .debt-fab-action, .account-transaction-row button,
+    [style*='transparent'], [style*='rgb(155, 70, 62)'], [style*='rgb(161, 40, 40)'],
+    [style*='#9b463e' i], [style*='#a12828' i])
+),
+.app-shell.theme-sage-stone.theme-customized :is(.theme-secondary-action, .profile-action-button-secondary, .bills-segmented-control, input[type='file']) {
+  background: #E3DCCB !important;
+  border-color: #C3C2AE !important;
+  color: #303C34 !important;
+}
+
+.app-shell.theme-sage-stone.theme-customized :is(
+  .theme-primary-action:not(.theme-floating-add), .debt-fab-action, .theme-status-action:not(.theme-status-action-recorded),
+  .settings-secure-storage button,
+  .profile-action-button:not(.profile-action-button-secondary):not(.profile-action-button-danger),
+  button[style*='background: rgb(184, 117, 34)'],
+  button[style*='background: #b87522' i]
+),
+.app-shell.theme-sage-stone input[type='file']::file-selector-button,
+.financial-storage-upgrade.theme-sage-stone button:not(:last-child):not(:disabled) {
+  background: #34452E !important;
+  border-color: #34452E !important;
+  color: #F3ECDD !important;
+}
+
+.app-shell.theme-sage-stone.theme-customized :is(
+  .bills-segmented-control button[aria-pressed='true'],
+  .settings-appearance-options button[aria-pressed='true'],
+  main button[aria-pressed='true']:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+  [role='tab'][aria-selected='true']
+) {
+  background: #526747 !important;
+  border-color: #526747 !important;
+  color: #F3ECDD !important;
+}
+
+.app-shell.theme-sage-stone.theme-customized :is(
+  .bills-segmented-control button[aria-pressed='false'],
+  .settings-appearance-options button[aria-pressed='false'],
+  main button[aria-pressed='false']:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+  [role='tab'][aria-selected='false']
+) {
+  background: #E3DCCB !important;
+  border-color: #C3C2AE !important;
+  color: #303C34 !important;
+}
+
+.app-shell.theme-sage-stone.theme-customized :is(
+  .theme-primary-action:not(.theme-floating-add), .debt-fab-action,
+  .settings-appearance-options button[aria-pressed],
+  .bills-segmented-control button[aria-pressed],
+  main button[aria-pressed]:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+  [role='tab'][aria-selected]
+) :is(span, strong, svg) {
+  color: inherit !important;
+}
+
+.app-shell.theme-sage-stone :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select, textarea, option) {
+  background: #E3DCCB !important;
+  border-color: #C3C2AE !important;
+  color: #303C34 !important;
+}
+
+.app-shell.theme-sage-stone :is(input[type='checkbox'], input[type='radio']) {
+  accent-color: #526747;
+}
+
+.app-shell.theme-sage-stone.theme-customized :is(.settings-menu-list > button, .theme-manual-card, .debt-active-list > button, .account-overview-card) {
+  background: var(--theme-card-surface) !important;
+  border-color: #C3C2AE !important;
+  color: #303C34 !important;
+}
+
+.app-shell.theme-sage-stone :is(.settings-appearance-icon, .settings-menu-icon, .theme-manual-icon) {
+  background: #B4BDA5 !important;
+  color: #34452E !important;
+}
+
+.app-shell.theme-sage-stone .settings-menu-chevron {
+  background: transparent !important;
+  color: #34452E !important;
+}
+
+.app-shell.theme-sage-stone main :is(
+  [style*='background: rgb(246, 213, 138)'], [style*='background: #f6d58a' i],
+  [style*='background: rgb(245, 214, 165)'], [style*='background: #f5d6a5' i]
+):not(button):not(section):not(.theme-preview):not(.theme-preview *) {
+  background: #E3DCCB !important;
+  color: #303C34 !important;
+}
+
+.app-shell.theme-sage-stone main :is(
+  [style*='color: rgb(121, 80, 42)'], [style*='color: #79502a' i],
+  [style*='color: rgb(155, 121, 85)'], [style*='color: #9b7955' i]
+):not(.theme-preview):not(.theme-preview *):not(button):not(button *):not(.home-projected-card *) {
+  color: #53604D !important;
+}
+
+.app-shell.theme-sage-stone.theme-customized .bill-list-month-heading {
+  background: #B4BDA5 !important;
+  color: #34452E !important;
+}
+
+.app-shell.theme-sage-stone.theme-customized .bill-list-month-heading :is(h2, strong, span) {
+  color: #34452E !important;
+}
+
+.app-shell.theme-sage-stone.theme-customized .theme-month-separator {
+  background: #526747 !important;
+  color: #F3ECDD !important;
+}
+
+.app-shell.theme-sage-stone.theme-customized .theme-month-separator :is(h2, strong, span) {
+  color: #F3ECDD !important;
+}
+
+.app-shell.theme-sage-stone .account-transaction-row-cleared {
+  background: #D2DDC4 !important;
+}
+
+.app-shell.theme-sage-stone .account-transaction-row-uncleared {
+  background: #F3ECDD !important;
+}
+
+#root .app-shell.theme-sage-stone .account-transaction-row-cleared > button[aria-pressed='true'] {
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: #47713D !important;
+  color: #FFFFFF !important;
+}
+
+#root .app-shell.theme-sage-stone .account-transaction-row-uncleared > button[aria-pressed='false'] {
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  color: #53604D !important;
+}
+
+.app-shell.theme-sage-stone section .account-transaction-row .account-transaction-amount:not(.account-transaction-income) {
+  color: #A52D38 !important;
+}
+
+.app-shell.theme-sage-stone :is(.profile-action-warning, [role='alert'] p, p[role='alert']) {
+  color: #A52D38 !important;
+}
+
+.app-shell.theme-sage-stone.theme-customized :is(.theme-danger-action, .debt-delete-action, .profile-action-button-danger) {
+  background: #A52D38 !important;
+  border-color: #A52D38 !important;
+  color: #FFFFFF !important;
+}
+
+.app-shell.theme-sage-stone :is(.theme-status-action-recorded, .profile-action-success) {
+  color: #28623B !important;
+}
+
+.app-shell.theme-sage-stone :is(progress, [role='progressbar']) {
+  accent-color: #526747;
+  background: #E3DCCB !important;
+}
+
+.app-shell.theme-sage-stone progress::-webkit-progress-bar {
+  background: #E3DCCB !important;
+}
+
+.app-shell.theme-sage-stone progress::-webkit-progress-value {
+  background: #526747 !important;
+}
+
+.app-shell.theme-sage-stone progress::-moz-progress-bar {
+  background: #526747 !important;
+}
+
+.app-shell.theme-sage-stone [role='progressbar'] > div:not([style*='rgb(155, 70, 62)']):not([style*='#9b463e' i]) {
+  background: #526747 !important;
+}
+
+.financial-storage-upgrade.theme-sage-stone {
+  background: var(--theme-card-surface) !important;
+  color: #303C34 !important;
+}
+
+.financial-storage-upgrade.theme-sage-stone div > button:last-child {
+  background: #E3DCCB !important;
+  border-color: #C3C2AE !important;
+  color: #303C34 !important;
+}
