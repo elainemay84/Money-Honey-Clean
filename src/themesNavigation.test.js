@@ -350,12 +350,16 @@ test('Buzz Buzz settings use theme colors and theme previews show available Home
     '#F9E7D2',
     '#493329'
   ])
+  const grounded = preview('Grounded')
+  assert.equal(grounded.style.getPropertyValue('--preview-pattern'), 'url("/themes/sage-stone/home-background.png")')
+  assert.equal(grounded.style.getPropertyValue('--preview-pattern-size'), 'cover')
+  assert.equal(grounded.style.getPropertyValue('--preview-heading-font'), "'Playfair Display', 'Palatino Linotype', Palatino, Georgia, serif")
   const afterHoursCss = readFileSync(new URL('./index.css', import.meta.url), 'utf8')
   assert.match(afterHoursCss, /\.app-shell\.theme-midnight \.settings-menu-list > button\s*\{[^}]*color:\s*var\(--theme-text\)/s)
   assert.match(afterHoursCss, /\.app-shell\.theme-midnight :is\(\.bill-list-month-heading, \.theme-month-separator\)\s*\{[^}]*linear-gradient\(110deg, #2C435E 0%, #505D98 100%\)/s)
   assert.match(afterHoursCss, /\.app-shell\.theme-midnight \.bill-list-month-heading :is\(h2, strong\)\s*\{[^}]*color:\s*var\(--theme-text\)/s)
   const presetNames = [...container.querySelectorAll('.theme-preview strong')].map(item => item.textContent)
-  assert.ok(presetNames.includes('Sage & Stone'))
+  assert.ok(presetNames.includes('Grounded'))
   assert.ok(presetNames.includes('Pink Sugar'))
   assert.ok(!presetNames.includes('Pink'))
   assert.ok(!presetNames.includes('Sage'))
