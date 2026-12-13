@@ -4235,3 +4235,356 @@ body:has(.theme-glam)::after {
   border-color: #B48A62 !important;
   color: #2C201C !important;
 }
+
+
+/* ========================================
+   AFTERNOON SHADOWS (Monstera)
+   ======================================== */
+
+.app-shell.theme-monstera {
+  color-scheme: light;
+  --theme-status-success-text: #28623B;
+  --theme-danger-text: #A52D38;
+}
+
+/* Home headings and projected balance */
+
+.app-shell.theme-monstera main:has(> .home-projected-card) > :is(.responsive-page-title, p),
+.app-shell.theme-monstera .page-header :is(h1, p) {
+  color: #38382C !important;
+  text-shadow: 0 1px 3px #EDE4CF;
+}
+
+.app-shell.theme-monstera.theme-customized section.home-projected-card {
+  background: linear-gradient(145deg, #34492A, #52633B) !important;
+  border-color: #B89A64 !important;
+  color: #FFF8E8 !important;
+}
+
+.app-shell.theme-monstera .home-projected-card :is(h2, h3, p, span, strong, small) {
+  color: #FFF8E8 !important;
+}
+
+.app-shell.theme-monstera .home-projected-card h2 {
+  font-family: var(--theme-body-font) !important;
+}
+
+/* Bottom navigation */
+
+.app-shell.theme-monstera nav {
+  background: #34492A !important;
+  border-color: #B89A64 !important;
+  font-family: var(--theme-body-font) !important;
+}
+
+.app-shell.theme-monstera nav > .theme-nav-item {
+  background: transparent !important;
+  color: #EDE4CF !important;
+}
+
+.app-shell.theme-monstera nav > .theme-nav-item-active {
+  background: #A6AD79 !important;
+  color: #26351F !important;
+}
+
+.app-shell.theme-monstera nav > :is(.theme-nav-item, .theme-nav-item-active) :is(span, svg) {
+  color: inherit !important;
+}
+
+/* Floating add button */
+
+.app-shell.theme-monstera.theme-customized .theme-floating-add {
+  background: #A6AD79 !important;
+  border-color: #A6AD79 !important;
+  color: #26351F !important;
+}
+
+.app-shell.theme-monstera .theme-floating-add :is(span, strong, svg) {
+  color: #26351F !important;
+  stroke: #26351F !important;
+}
+
+/* Standard buttons and controls */
+
+.app-shell.theme-monstera.theme-customized main button:where(
+  :not(main > button, .theme-preview, .theme-manual-card,
+    .settings-menu-list > button, .budget-category-row,
+    .report-row-button, .profile-action-button,
+    .theme-primary-action, .theme-status-action,
+    .theme-danger-action, .debt-fab-action,
+    .account-transaction-row button,
+    [style*='transparent'],
+    [style*='rgb(155, 70, 62)'],
+    [style*='rgb(161, 40, 40)'],
+    [style*='#9b463e' i],
+    [style*='#a12828' i])
+),
+.app-shell.theme-monstera.theme-customized :is(
+  .theme-secondary-action,
+  .profile-action-button-secondary,
+  .bills-segmented-control,
+  input[type='file']
+) {
+  background: #EDE4CF !important;
+  border-color: #B89A64 !important;
+  color: #38382C !important;
+}
+
+/* Primary actions */
+
+.app-shell.theme-monstera.theme-customized :is(
+  .theme-primary-action:not(.theme-floating-add),
+  .debt-fab-action,
+  .theme-status-action:not(.theme-status-action-recorded),
+  .settings-secure-storage button,
+  .profile-action-button:not(.profile-action-button-secondary):not(.profile-action-button-danger):not(:disabled),
+  button[style*='background: rgb(184, 117, 34)'],
+  button[style*='background: #b87522' i]
+),
+.app-shell.theme-monstera input[type='file']::file-selector-button,
+.financial-storage-upgrade.theme-monstera button:not(:last-child):not(:disabled) {
+  background: #34492A !important;
+  border-color: #34492A !important;
+  color: #FFF8E8 !important;
+}
+
+/* Selected and unselected controls */
+
+.app-shell.theme-monstera.theme-customized main button[aria-pressed='true']:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+.app-shell.theme-monstera.theme-customized [role='tab'][aria-selected='true'],
+.app-shell.theme-monstera.theme-customized .bills-segmented-control .bills-segmented-option[aria-pressed='true'],
+#root .app-shell.theme-monstera.theme-customized .settings-appearance-options button[aria-pressed='true'] {
+  background: #A6AD79 !important;
+  border-color: #758347 !important;
+  color: #26351F !important;
+}
+
+.app-shell.theme-monstera.theme-customized main button[aria-pressed='false']:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+.app-shell.theme-monstera.theme-customized [role='tab'][aria-selected='false'],
+.app-shell.theme-monstera.theme-customized .bills-segmented-control .bills-segmented-option[aria-pressed='false'],
+#root .app-shell.theme-monstera.theme-customized .settings-appearance-options button[aria-pressed='false'] {
+  background: #EDE4CF !important;
+  border-color: #B89A64 !important;
+  color: #38382C !important;
+}
+
+.app-shell.theme-monstera.theme-customized :is(
+  .theme-primary-action,
+  .debt-fab-action,
+  .settings-appearance-options button[aria-pressed],
+  .bills-segmented-control button[aria-pressed],
+  main button[aria-pressed]:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+  [role='tab'][aria-selected]
+) :is(span, strong, svg) {
+  color: inherit !important;
+}
+
+.app-shell.theme-monstera .debt-fab-action :is(.debt-fab-label, .debt-fab-circle) {
+  background: transparent !important;
+  color: #FFF8E8 !important;
+}
+
+/* Forms and inputs */
+
+.app-shell.theme-monstera :is(
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+  select, textarea, option
+) {
+  background: #EDE4CF !important;
+  border-color: #B89A64 !important;
+  color: #38382C !important;
+}
+
+.app-shell.theme-monstera :is(input[type='checkbox'], input[type='radio']) {
+  accent-color: #52633B;
+}
+
+/* Settings, accounts and debt cards */
+
+.app-shell.theme-monstera.theme-customized :is(
+  .settings-menu-list > button,
+  .theme-manual-card,
+  .debt-active-list > button,
+  .account-overview-card
+) {
+  background: var(--theme-card-surface) !important;
+  border-color: #B89A64 !important;
+  color: #38382C !important;
+}
+
+.app-shell.theme-monstera .settings-menu-list > button {
+  background: linear-gradient(145deg, #EDE4CF, #D5C4A5) !important;
+}
+
+.app-shell.theme-monstera :is(
+  .settings-appearance-icon,
+  .settings-menu-icon,
+  .theme-manual-icon
+) {
+  background: #A6AD79 !important;
+  color: #26351F !important;
+}
+
+.app-shell.theme-monstera .settings-menu-chevron {
+  background: transparent !important;
+  color: #34492A !important;
+}
+
+/* Replace leftover default gold styling */
+
+.app-shell.theme-monstera main :is(
+  [style*='background: rgb(246, 213, 138)'],
+  [style*='background: #f6d58a' i],
+  [style*='background: rgb(245, 214, 165)'],
+  [style*='background: #f5d6a5' i]
+):not(button):not(section):not(.theme-preview):not(.theme-preview *) {
+  background: #D5C4A5 !important;
+  color: #38382C !important;
+}
+
+.app-shell.theme-monstera main :is(
+  [style*='color: rgb(121, 80, 42)'],
+  [style*='color: #79502a' i],
+  [style*='color: rgb(155, 121, 85)'],
+  [style*='color: #9b7955' i]
+):not(.theme-preview):not(.theme-preview *):not(button):not(button *):not(.home-projected-card *):not(main:has(> .home-projected-card) > p) {
+  color: #62583F !important;
+}
+
+/* Bills and month dividers */
+
+.app-shell.theme-monstera.theme-customized .bill-list-month-heading {
+  background: #A6AD79 !important;
+  color: #26351F !important;
+}
+
+.app-shell.theme-monstera.theme-customized .bill-list-month-heading :is(h2, strong, span) {
+  color: #26351F !important;
+}
+
+.app-shell.theme-monstera.theme-customized .theme-month-separator {
+  background: #34492A !important;
+  color: #FFF8E8 !important;
+}
+
+.app-shell.theme-monstera.theme-customized .theme-month-separator :is(h2, strong, span) {
+  color: #FFF8E8 !important;
+}
+
+/* Cleared and uncleared transactions */
+
+.app-shell.theme-monstera .account-transaction-row-cleared {
+  background: #CBD5B4 !important;
+}
+
+.app-shell.theme-monstera .account-transaction-row-uncleared {
+  background: #EDE4CF !important;
+}
+
+#root .app-shell.theme-monstera .account-transaction-row-cleared > button[aria-pressed='true'] {
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: #47713D !important;
+  color: #FFFFFF !important;
+}
+
+#root .app-shell.theme-monstera .account-transaction-row-uncleared > button[aria-pressed='false'] {
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  color: #62583F !important;
+}
+
+.app-shell.theme-monstera section .account-transaction-row .account-transaction-amount:not(.account-transaction-income) {
+  color: #A52D38 !important;
+}
+
+.app-shell.theme-monstera section .account-transaction-row-cleared .account-transaction-income {
+  color: #28623B !important;
+}
+
+/* Warnings and destructive actions */
+
+.app-shell.theme-monstera :is(
+  .profile-action-warning,
+  [role='alert'] p,
+  p[role='alert']
+) {
+  color: #A52D38 !important;
+}
+
+.app-shell.theme-monstera.theme-customized :is(
+  .theme-danger-action,
+  .debt-delete-action,
+  .profile-action-button-danger
+) {
+  background: #A52D38 !important;
+  border-color: #A52D38 !important;
+  color: #FFFFFF !important;
+}
+
+.app-shell.theme-monstera :is(
+  .theme-status-action-recorded,
+  .profile-action-success
+) {
+  color: #28623B !important;
+}
+
+/* Progress bars */
+
+.app-shell.theme-monstera :is(progress, [role='progressbar']) {
+  accent-color: #52633B;
+  background: #D5C4A5 !important;
+}
+
+.app-shell.theme-monstera progress::-webkit-progress-bar {
+  background: #D5C4A5 !important;
+}
+
+.app-shell.theme-monstera progress::-webkit-progress-value {
+  background: #52633B !important;
+}
+
+.app-shell.theme-monstera progress::-moz-progress-bar {
+  background: #52633B !important;
+}
+
+.app-shell.theme-monstera [role='progressbar'] > div:not([style*='rgb(155, 70, 62)']):not([style*='#9b463e' i]) {
+  background: #52633B !important;
+}
+
+/* Reset and delete profile screens */
+
+.app-shell.theme-monstera .profile-action-screen .profile-action-secondary {
+  color: #62583F !important;
+}
+
+.app-shell.theme-monstera .profile-action-screen .profile-action-code {
+  color: #38382C !important;
+}
+
+.app-shell.theme-monstera .profile-action-screen .profile-action-button:disabled {
+  background: #D5C4A5 !important;
+  border-color: #B89A64 !important;
+  color: #62583F !important;
+  opacity: 1 !important;
+}
+
+/* Secure storage screens */
+
+.financial-storage-upgrade.theme-monstera {
+  background: var(--theme-card-surface) !important;
+  color: #38382C !important;
+}
+
+.financial-storage-upgrade.theme-monstera h1 {
+  color: #34492A !important;
+}
+
+.financial-storage-upgrade.theme-monstera div > button:last-child {
+  background: #EDE4CF !important;
+  border-color: #B89A64 !important;
+  color: #38382C !important;
+}
+
+/* End Afternoon Shadows */
