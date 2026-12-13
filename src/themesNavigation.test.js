@@ -351,8 +351,8 @@ test('Buzz Buzz settings use theme colors and theme previews show available Home
     '#493329'
   ])
   const grounded = preview('Grounded')
-  assert.equal(grounded.style.getPropertyValue('--preview-pattern'), 'url("/themes/sage-stone/home-background.png")')
-  assert.equal(grounded.style.getPropertyValue('--preview-pattern-size'), 'cover')
+  assert.equal(grounded.style.getPropertyValue('--preview-pattern'), 'linear-gradient(#F3ECDDBF, #F3ECDDBF), url("/themes/sage-stone/preview-background.png")')
+  assert.equal(grounded.style.getPropertyValue('--preview-pattern-size'), '100% 100%, cover')
   assert.equal(grounded.style.getPropertyValue('--preview-heading-font'), "'Playfair Display', 'Palatino Linotype', Palatino, Georgia, serif")
   const afterHoursCss = readFileSync(new URL('./index.css', import.meta.url), 'utf8')
   assert.match(afterHoursCss, /\.app-shell\.theme-midnight \.settings-menu-list > button\s*\{[^}]*color:\s*var\(--theme-text\)/s)

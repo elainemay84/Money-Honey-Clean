@@ -362,6 +362,7 @@ export const THEME_STYLES = {
     cardBackground: 'linear-gradient(145deg, #F3ECDD 0%, #E3DCCB 100%)',
     pattern: 'url("/themes/sage-stone/shared-background.png")',
     homePattern: 'url("/themes/sage-stone/home-background.png")',
+    previewHomePattern: 'url("/themes/sage-stone/preview-background.png")',
     interiorPattern: 'url("/themes/sage-stone/shared-background.png")',
     patternSize: 'cover',
     border: '#C3C2AE',

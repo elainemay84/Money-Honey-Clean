@@ -92,6 +92,13 @@ test('Grounded applies its wallpaper and readable controls across pages', async 
   await page.getByRole('button', { name: /Reset App Data/ }).click()
   await expect(page.locator('.profile-action-warning').first()).toHaveCSS('color', 'rgb(165, 45, 56)')
   await expect(page.locator('.profile-action-button-danger')).toHaveCSS('background-color', 'rgb(165, 45, 56)')
+  await page.locator('.page-back').click()
+  await page.getByRole('button', { name: /Themes & Fonts/ }).click()
+  const groundedPreview = page.locator('.theme-preview').filter({ hasText: 'Grounded' })
+  await expect(groundedPreview).toHaveAttribute('aria-pressed', 'true')
+  await expect(groundedPreview).toHaveCSS('background-image', /rgba\(243, 236, 221, 0\.75\).*preview-background\.png/)
+  await expect(groundedPreview).toHaveCSS('border-top-color', 'rgb(82, 103, 71)')
+  await expect(groundedPreview.locator('.theme-preview-swatch')).toHaveCount(3)
 })
 
 function contrast(first, second) {

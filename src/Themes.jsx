@@ -391,12 +391,11 @@ export default function Themes({
             const previewPattern = homeArtwork
               ? theme.id === 'desert-cactus'
                 || theme.id === 'bookstore'
-                || theme.id === 'sage-stone'
                 ? homeArtwork
-                : `linear-gradient(${theme.colors.background}${previewOverlay}, ${theme.colors.background}${previewOverlay}), ${homeArtwork}`
+                : `linear-gradient(${theme.id === 'sage-stone' ? '#F3ECDD' : theme.colors.background}${previewOverlay}, ${theme.id === 'sage-stone' ? '#F3ECDD' : theme.colors.background}${previewOverlay}), ${homeArtwork}`
               : fallbackPattern
             const previewPatternSize = homeArtwork
-              ? theme.id === 'desert-cactus' || theme.id === 'bookstore' || theme.id === 'sage-stone' ? style.patternSize : '100% 100%, cover'
+              ? theme.id === 'desert-cactus' || theme.id === 'bookstore' ? style.patternSize : '100% 100%, cover'
               : theme.id !== 'funky-pop' && theme.id !== 'pink-sugar' ? style.patternSize : 'auto'
             return (
             <button

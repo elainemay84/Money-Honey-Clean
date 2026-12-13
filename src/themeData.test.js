@@ -525,6 +525,7 @@ test('Grounded keeps its saved ID and uses the approved palette and page wallpap
   assert.equal(style.unclearedTransactionBackground, '#F3ECDD')
   assert.equal(style.transactionIncomeText, '#28623B')
   assert.equal(style.homePattern, 'url("/themes/sage-stone/home-background.png")')
+  assert.equal(style.previewHomePattern, 'url("/themes/sage-stone/preview-background.png")')
   assert.equal(style.interiorPattern, 'url("/themes/sage-stone/shared-background.png")')
   assert.equal(style.patternSize, 'cover')
   assert.equal(getThemeBackgroundPattern(style, 'Home'), style.homePattern)
