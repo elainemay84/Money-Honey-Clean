@@ -385,18 +385,11 @@ export default function Themes({
             const fallbackPattern = theme.id !== 'funky-pop' && theme.id !== 'pink-sugar'
               ? style.pattern
               : 'none'
-            const previewOverlay = theme.id === 'moody-plum'
-              ? 'B3'
-              : theme.id === 'funky-pop' || theme.id === 'pink-sugar' || theme.id === 'midnight' || theme.id === 'forest-cabin' ? '40' : 'BF'
-            const previewPattern = homeArtwork
-              ? theme.id === 'desert-cactus'
-                || theme.id === 'bookstore'
-                ? homeArtwork
-                : `linear-gradient(${theme.id === 'sage-stone' ? '#F3ECDD' : theme.colors.background}${previewOverlay}, ${theme.id === 'sage-stone' ? '#F3ECDD' : theme.colors.background}${previewOverlay}), ${homeArtwork}`
-              : fallbackPattern
+            const previewPattern = homeArtwork ?? fallbackPattern
             const previewPatternSize = homeArtwork
-              ? theme.id === 'desert-cactus' || theme.id === 'bookstore' ? style.patternSize : '100% 100%, cover'
+              ? theme.id === 'desert-cactus' || theme.id === 'bookstore' ? style.patternSize : 'cover'
               : theme.id !== 'funky-pop' && theme.id !== 'pink-sugar' ? style.patternSize : 'auto'
+            const previewText = theme.id === 'sage-stone' ? '#fffaf2' : previewTextColor(theme.colors.background)
             return (
             <button
               key={theme.id}
@@ -415,9 +408,9 @@ export default function Themes({
                 ...(theme.id === 'pink-sugar'
                   ? { backgroundPosition: 'center, center 35%' }
                   : theme.id === 'bookstore' ? { backgroundPosition: 'center top' } : {}),
-                color: previewTextColor(theme.colors.background),
+                color: previewText,
                 '--preview-background': theme.colors.background,
-                '--preview-text': previewTextColor(theme.colors.background),
+                '--preview-text': previewText,
                 '--preview-pattern': previewPattern,
                 '--preview-pattern-size': previewPatternSize,
                 '--preview-heading-font': FONT_STYLES[theme.headingFont]?.family ?? FONT_STYLES.classicSerif.family,
@@ -434,7 +427,7 @@ export default function Themes({
                 {theme.name}
               </strong>
               <span style={{ display: 'block', marginTop: 2, fontSize: 10 }}>{theme.description}</span>
-              <span style={{ display: 'block', marginTop: 3, fontSize: 9, fontFamily: FONT_STYLES[theme.bodyFont]?.family ?? FONT_STYLES.modernSans.family, opacity: 0.8 }}>
+              <span style={{ display: 'block', marginTop: 3, fontSize: 9, fontFamily: FONT_STYLES[theme.bodyFont]?.family ?? FONT_STYLES.modernSans.family }}>
                 {FONT_STYLES[theme.headingFont]?.label ?? theme.headingFont} · {FONT_STYLES[theme.bodyFont]?.label ?? theme.bodyFont}
               </span>
             </button>
