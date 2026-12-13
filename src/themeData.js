@@ -8,6 +8,7 @@ const DESERT_DARLING_PRESET_VERSION = 6
 const ONE_MORE_CHAPTER_PRESET_VERSION = 7
 const GROUNDED_PRESET_VERSION = 8
 const MATERIAL_GIRL_PRESET_VERSION = 9
+const AFTERNOON_SHADOWS_PRESET_VERSION = 10
 const LEGACY_FUNKY_POP_COLORS = {
   background: '#FFF09A',
   card: '#FFF9ED',
@@ -56,7 +57,12 @@ const LEGACY_GLAM_COLORS = {
   accent: '#9A4E78',
   text: '#402638'
 }
-
+const LEGACY_MONSTERA_COLORS = {
+  background: '#E7F0E7',
+  card: '#FFFFFF',
+  accent: '#3E7857',
+  text: '#234331'
+}
 export const FONT_STYLES = {
   classicSerif: {
     label: 'Classic Serif',
@@ -430,12 +436,31 @@ export const THEME_STYLES = {
     statusBar: '#39241B',
     buttonText: '#39241B'
   },
-  monstera: {
-    shadow: '0 7px 18px rgba(35, 67, 49, 0.14)',
-    pattern: 'radial-gradient(ellipse at 9px 12px, rgba(62, 120, 87, 0.14) 0 3px, transparent 3.5px), linear-gradient(64deg, transparent 45%, rgba(35, 67, 49, 0.08) 46% 49%, transparent 50% 100%)',
-    patternSize: '24px 28px, 42px 50px',
-    nav: '#234331',
-    buttonText: '#F5FFF6'
+    monstera: {
+    shadow: '0 5px 16px rgba(52, 73, 42, 0.14)',
+    cardBackground: 'linear-gradient(145deg, #EDE4CF 0%, #D5C4A5 100%)',
+    pattern: 'url("/themes/monstera/shared-background.png")',
+    homePattern: 'url("/themes/monstera/home-background.png")',
+    interiorPattern: 'url("/themes/monstera/shared-background.png")',
+    previewHomePattern: 'url("/themes/monstera/shared-background.png")',
+    patternSize: 'cover',
+    border: '#B89A64',
+    cardBorder: '#B89A64',
+    dividerColor: '#A6AD79',
+    clearedTransactionBackground: '#CBD5B4',
+    unclearedTransactionBackground: '#EDE4CF',
+    transactionIncomeText: '#28623B',
+    transactionPendingText: '#62583F',
+    secondaryText: '#62583F',
+    warningText: '#A52D38',
+    buttonForeground: '#FFF8E8',
+    statusText: '#38382C',
+    separatorText: '#FFF8E8',
+    nav: '#34492A',
+    navActive: '#A6AD79',
+    navInactive: '#EDE4CF',
+    statusBar: '#D5C4A5',
+    buttonText: '#FFF8E8'
   },
   'retro-groovy': {
     shadow: '4px 4px 0 rgba(74, 46, 61, 0.15)',
@@ -586,7 +611,7 @@ export function getNavigationColors(background, accent) {
 
 const extraPresets = [
   ['glam', 'Material Girl', 'A little luxury, a little leopard and a whole lot of attitude. Rich mocha, champagne gold, pink orchids and timeless glamour.', '#F8E8D8', '#F8E8D8', '#C69A4B', '#2C201C', 'playfairDisplay', 'workSans'],
-  ['monstera', 'Monstera', 'Leafy green and cream', '#E7F0E7', '#FFFFFF', '#3E7857', '#234331', 'fraunces', 'outfit'],
+  ['monstera', 'Afternoon Shadows', 'Golden afternoon sunlight, lush houseplants, vintage gallery walls and warm, cozy neutrals.', '#D5C4A5', '#EDE4CF', '#758347', '#38382C', 'fraunces', 'outfit'],
   ['retro-groovy', 'Retro Groovy', 'Warm orange and violet', '#FFF0D7', '#FFF9EC', '#D56B3D', '#4A2E3D', 'shrikhand', 'poppins'],
   ['modern-minimal', 'Modern Minimal', 'Stone, white, and ink', '#F3F3F0', '#FFFFFF', '#5D6670', '#24272B', 'montserrat', 'dmSans'],
   ['preppy-navy', 'Preppy Navy', 'Navy, coral, and cream', '#EEF2F7', '#FFFFFF', '#294C73', '#1E2C3B', 'montserrat', 'sora'],
@@ -739,6 +764,8 @@ export function loadThemeSettings(storage = localStorage) {
       && saved?.presetVersion !== GROUNDED_PRESET_VERSION
     const legacyGlamSelection = saved?.themeId === 'glam'
       && saved?.presetVersion !== MATERIAL_GIRL_PRESET_VERSION
+    const legacyMonsteraSelection = saved?.themeId === 'monstera'
+      && saved?.presetVersion !== AFTERNOON_SHADOWS_PRESET_VERSION
     const savedColors = saved?.themeId === 'forest-cabin' && saved?.presetVersion !== CABIN_PRESET_VERSION
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_CABIN_COLORS[key]))
       : legacyDesertSelection
@@ -749,6 +776,8 @@ export function loadThemeSettings(storage = localStorage) {
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_SAGE_STONE_COLORS[key]))
       : legacyGlamSelection
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_GLAM_COLORS[key]))
+      : legacyMonsteraSelection
+      ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_MONSTERA_COLORS[key]))
       : saved?.themeId === 'midnight' && saved?.presetVersion !== AFTER_HOURS_PRESET_VERSION
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_MIDNIGHT_COLORS[key]))
       : saved?.themeId === 'pink-sugar' && saved?.presetVersion !== PINK_SUGAR_PRESET_VERSION
@@ -808,6 +837,7 @@ export function saveThemeSettings(settings, storage = localStorage) {
       : preset.id === 'bookstore' ? ONE_MORE_CHAPTER_PRESET_VERSION
       : preset.id === 'sage-stone' ? GROUNDED_PRESET_VERSION
       : preset.id === 'glam' ? MATERIAL_GIRL_PRESET_VERSION
+      : preset.id === 'monstera' ? AFTERNOON_SHADOWS_PRESET_VERSION
       : preset.id === 'pink-sugar' ? PINK_SUGAR_PRESET_VERSION
       : preset.id === 'midnight' ? AFTER_HOURS_PRESET_VERSION : THEME_PRESET_VERSION,
     themeId: preset.id,
