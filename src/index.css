@@ -4588,3 +4588,356 @@ body:has(.theme-glam)::after {
 }
 
 /* End Afternoon Shadows */
+
+
+/* ========================================
+   GOOD VIBRATIONS (Retro Groovy)
+   ======================================== */
+
+.app-shell.theme-retro-groovy {
+  color-scheme: light;
+  --theme-status-success-text: #38632D;
+  --theme-danger-text: #A52D38;
+}
+
+/* Home headings and projected balance */
+
+.app-shell.theme-retro-groovy main:has(> .home-projected-card) > :is(.responsive-page-title, p),
+.app-shell.theme-retro-groovy .page-header :is(h1, p) {
+  color: #582B18 !important;
+  text-shadow: 0 1px 3px #FFF3D8;
+}
+
+.app-shell.theme-retro-groovy.theme-customized section.home-projected-card {
+  background: linear-gradient(145deg, #FFF3D8, #FCE8BD) !important;
+  border-color: #B84420 !important;
+  color: #582B18 !important;
+}
+
+.app-shell.theme-retro-groovy .home-projected-card :is(h2, h3, p, span, strong, small) {
+  color: #582B18 !important;
+}
+
+.app-shell.theme-retro-groovy .home-projected-card h2 {
+  font-family: var(--theme-body-font) !important;
+}
+
+/* Bottom navigation */
+
+.app-shell.theme-retro-groovy nav {
+  background: #582B18 !important;
+  border-color: #D69A4C !important;
+  font-family: var(--theme-body-font) !important;
+}
+
+.app-shell.theme-retro-groovy nav > .theme-nav-item {
+  background: transparent !important;
+  color: #FCE8BD !important;
+}
+
+.app-shell.theme-retro-groovy nav > .theme-nav-item-active {
+  background: #E8A52B !important;
+  color: #582B18 !important;
+}
+
+.app-shell.theme-retro-groovy nav > :is(.theme-nav-item, .theme-nav-item-active) :is(span, svg) {
+  color: inherit !important;
+}
+
+/* Floating add button */
+
+.app-shell.theme-retro-groovy.theme-customized .theme-floating-add {
+  background: #B84420 !important;
+  border-color: #FCE8BD !important;
+  color: #FFF3D8 !important;
+}
+
+.app-shell.theme-retro-groovy .theme-floating-add :is(span, strong, svg) {
+  color: #FFF3D8 !important;
+  stroke: #FFF3D8 !important;
+}
+
+/* Standard buttons and controls */
+
+.app-shell.theme-retro-groovy.theme-customized main button:where(
+  :not(main > button, .theme-preview, .theme-manual-card,
+    .settings-menu-list > button, .budget-category-row,
+    .report-row-button, .profile-action-button,
+    .theme-primary-action, .theme-status-action,
+    .theme-danger-action, .debt-fab-action,
+    .account-transaction-row button,
+    [style*='transparent'],
+    [style*='rgb(155, 70, 62)'],
+    [style*='rgb(161, 40, 40)'],
+    [style*='#9b463e' i],
+    [style*='#a12828' i])
+),
+.app-shell.theme-retro-groovy.theme-customized :is(
+  .theme-secondary-action,
+  .profile-action-button-secondary,
+  .bills-segmented-control,
+  input[type='file']
+) {
+  background: #FFF3D8 !important;
+  border-color: #D69A4C !important;
+  color: #582B18 !important;
+}
+
+/* Primary actions */
+
+.app-shell.theme-retro-groovy.theme-customized :is(
+  .theme-primary-action:not(.theme-floating-add),
+  .debt-fab-action,
+  .theme-status-action:not(.theme-status-action-recorded),
+  .settings-secure-storage button,
+  .profile-action-button:not(.profile-action-button-secondary):not(.profile-action-button-danger):not(:disabled),
+  button[style*='background: rgb(184, 117, 34)'],
+  button[style*='background: #b87522' i]
+),
+.app-shell.theme-retro-groovy input[type='file']::file-selector-button,
+.financial-storage-upgrade.theme-retro-groovy button:not(:last-child):not(:disabled) {
+  background: #B84420 !important;
+  border-color: #B84420 !important;
+  color: #FFF3D8 !important;
+}
+
+/* Selected and unselected controls */
+
+.app-shell.theme-retro-groovy.theme-customized main button[aria-pressed='true']:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+.app-shell.theme-retro-groovy.theme-customized [role='tab'][aria-selected='true'],
+.app-shell.theme-retro-groovy.theme-customized .bills-segmented-control .bills-segmented-option[aria-pressed='true'],
+#root .app-shell.theme-retro-groovy.theme-customized .settings-appearance-options button[aria-pressed='true'] {
+  background: #E8A52B !important;
+  border-color: #B84420 !important;
+  color: #582B18 !important;
+}
+
+.app-shell.theme-retro-groovy.theme-customized main button[aria-pressed='false']:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+.app-shell.theme-retro-groovy.theme-customized [role='tab'][aria-selected='false'],
+.app-shell.theme-retro-groovy.theme-customized .bills-segmented-control .bills-segmented-option[aria-pressed='false'],
+#root .app-shell.theme-retro-groovy.theme-customized .settings-appearance-options button[aria-pressed='false'] {
+  background: #FFF3D8 !important;
+  border-color: #D69A4C !important;
+  color: #582B18 !important;
+}
+
+.app-shell.theme-retro-groovy.theme-customized :is(
+  .theme-primary-action,
+  .debt-fab-action,
+  .settings-appearance-options button[aria-pressed],
+  .bills-segmented-control button[aria-pressed],
+  main button[aria-pressed]:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+  [role='tab'][aria-selected]
+) :is(span, strong, svg) {
+  color: inherit !important;
+}
+
+.app-shell.theme-retro-groovy .debt-fab-action :is(.debt-fab-label, .debt-fab-circle) {
+  background: transparent !important;
+  color: #FFF3D8 !important;
+}
+
+/* Forms and inputs */
+
+.app-shell.theme-retro-groovy :is(
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+  select, textarea, option
+) {
+  background: #FFF3D8 !important;
+  border-color: #D69A4C !important;
+  color: #582B18 !important;
+}
+
+.app-shell.theme-retro-groovy :is(input[type='checkbox'], input[type='radio']) {
+  accent-color: #34756F;
+}
+
+/* Settings, accounts and debt cards */
+
+.app-shell.theme-retro-groovy.theme-customized :is(
+  .settings-menu-list > button,
+  .theme-manual-card,
+  .debt-active-list > button,
+  .account-overview-card
+) {
+  background: var(--theme-card-surface) !important;
+  border-color: #D69A4C !important;
+  color: #582B18 !important;
+}
+
+.app-shell.theme-retro-groovy .settings-menu-list > button {
+  background: linear-gradient(145deg, #FFF3D8, #FCE8BD) !important;
+}
+
+.app-shell.theme-retro-groovy :is(
+  .settings-appearance-icon,
+  .settings-menu-icon,
+  .theme-manual-icon
+) {
+  background: #34756F !important;
+  color: #FFFFFF !important;
+}
+
+.app-shell.theme-retro-groovy .settings-menu-chevron {
+  background: transparent !important;
+  color: #582B18 !important;
+}
+
+/* Replace leftover default styling */
+
+.app-shell.theme-retro-groovy main :is(
+  [style*='background: rgb(246, 213, 138)'],
+  [style*='background: #f6d58a' i],
+  [style*='background: rgb(245, 214, 165)'],
+  [style*='background: #f5d6a5' i]
+):not(button):not(section):not(.theme-preview):not(.theme-preview *) {
+  background: #FCE8BD !important;
+  color: #582B18 !important;
+}
+
+.app-shell.theme-retro-groovy main :is(
+  [style*='color: rgb(121, 80, 42)'],
+  [style*='color: #79502a' i],
+  [style*='color: rgb(155, 121, 85)'],
+  [style*='color: #9b7955' i]
+):not(.theme-preview):not(.theme-preview *):not(button):not(button *):not(.home-projected-card *):not(main:has(> .home-projected-card) > p) {
+  color: #795039 !important;
+}
+
+/* Bills and month dividers */
+
+.app-shell.theme-retro-groovy.theme-customized .bill-list-month-heading {
+  background: #34756F !important;
+  color: #FFFFFF !important;
+}
+
+.app-shell.theme-retro-groovy.theme-customized .bill-list-month-heading :is(h2, strong, span) {
+  color: #FFFFFF !important;
+}
+
+.app-shell.theme-retro-groovy.theme-customized .theme-month-separator {
+  background: #B84420 !important;
+  color: #FFF3D8 !important;
+}
+
+.app-shell.theme-retro-groovy.theme-customized .theme-month-separator :is(h2, strong, span) {
+  color: #FFF3D8 !important;
+}
+
+/* Cleared and uncleared transactions */
+
+.app-shell.theme-retro-groovy .account-transaction-row-cleared {
+  background: #D7DFB5 !important;
+}
+
+.app-shell.theme-retro-groovy .account-transaction-row-uncleared {
+  background: #FFF3D8 !important;
+}
+
+#root .app-shell.theme-retro-groovy .account-transaction-row-cleared > button[aria-pressed='true'] {
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: #38632D !important;
+  color: #FFFFFF !important;
+}
+
+#root .app-shell.theme-retro-groovy .account-transaction-row-uncleared > button[aria-pressed='false'] {
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  color: #795039 !important;
+}
+
+.app-shell.theme-retro-groovy section .account-transaction-row .account-transaction-amount:not(.account-transaction-income) {
+  color: #A52D38 !important;
+}
+
+.app-shell.theme-retro-groovy section .account-transaction-row-cleared .account-transaction-income {
+  color: #38632D !important;
+}
+
+/* Warnings and destructive actions */
+
+.app-shell.theme-retro-groovy :is(
+  .profile-action-warning,
+  [role='alert'] p,
+  p[role='alert']
+) {
+  color: #A52D38 !important;
+}
+
+.app-shell.theme-retro-groovy.theme-customized :is(
+  .theme-danger-action,
+  .debt-delete-action,
+  .profile-action-button-danger
+) {
+  background: #A52D38 !important;
+  border-color: #A52D38 !important;
+  color: #FFFFFF !important;
+}
+
+.app-shell.theme-retro-groovy :is(
+  .theme-status-action-recorded,
+  .profile-action-success
+) {
+  color: #38632D !important;
+}
+
+/* Progress bars */
+
+.app-shell.theme-retro-groovy :is(progress, [role='progressbar']) {
+  accent-color: #34756F;
+  background: #FCE8BD !important;
+}
+
+.app-shell.theme-retro-groovy progress::-webkit-progress-bar {
+  background: #FCE8BD !important;
+}
+
+.app-shell.theme-retro-groovy progress::-webkit-progress-value {
+  background: #34756F !important;
+}
+
+.app-shell.theme-retro-groovy progress::-moz-progress-bar {
+  background: #34756F !important;
+}
+
+.app-shell.theme-retro-groovy [role='progressbar'] > div:not([style*='rgb(155, 70, 62)']):not([style*='#9b463e' i]) {
+  background: #34756F !important;
+}
+
+/* Reset and delete profile screens */
+
+.app-shell.theme-retro-groovy .profile-action-screen .profile-action-secondary {
+  color: #795039 !important;
+}
+
+.app-shell.theme-retro-groovy .profile-action-screen .profile-action-code {
+  color: #582B18 !important;
+}
+
+.app-shell.theme-retro-groovy .profile-action-screen .profile-action-button:disabled {
+  background: #FCE8BD !important;
+  border-color: #D69A4C !important;
+  color: #795039 !important;
+  opacity: 1 !important;
+}
+
+/* Secure storage screens */
+
+.financial-storage-upgrade.theme-retro-groovy {
+  background: var(--theme-card-surface) !important;
+  color: #582B18 !important;
+}
+
+.financial-storage-upgrade.theme-retro-groovy h1 {
+  color: #582B18 !important;
+}
+
+.financial-storage-upgrade.theme-retro-groovy div > button:last-child {
+  background: #FFF3D8 !important;
+  border-color: #D69A4C !important;
+  color: #582B18 !important;
+}
+
+/* End Good Vibrations */
