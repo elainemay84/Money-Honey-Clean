@@ -821,7 +821,8 @@ export function loadThemeSettings(storage = localStorage) {
     const legacyRetroGroovySelection = saved?.themeId === 'retro-groovy'
       && saved?.presetVersion !== GOOD_VIBRATIONS_PRESET_VERSION
     const legacyPreppyNavySelection = saved?.themeId === 'preppy-navy'
-      && saved?.presetVersion !== INDIGO_AFFAIR_PRESET_VERSION    const savedColors = saved?.themeId === 'forest-cabin' && saved?.presetVersion !== CABIN_PRESET_VERSION
+         && saved?.presetVersion !== INDIGO_AFFAIR_PRESET_VERSION
+    const savedColors = saved?.themeId === 'forest-cabin' && saved?.presetVersion !== CABIN_PRESET_VERSION
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_CABIN_COLORS[key]))
       : legacyDesertSelection
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_DESERT_CACTUS_COLORS[key]))
