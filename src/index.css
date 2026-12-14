@@ -4941,3 +4941,357 @@ body:has(.theme-glam)::after {
 }
 
 /* End Good Vibrations */
+
+
+/* ========================================
+   INDIGO AFFAIR (Preppy Navy)
+   ======================================== */
+
+.app-shell.theme-preppy-navy {
+  color-scheme: light;
+  --theme-status-success-text: #28623B;
+  --theme-danger-text: #A52D38;
+}
+
+/* Home headings and projected balance */
+
+.app-shell.theme-preppy-navy main:has(> .home-projected-card) > :is(.responsive-page-title, p),
+.app-shell.theme-preppy-navy .page-header :is(h1, p) {
+  color: #F7F4EC !important;
+  text-shadow: 0 1px 4px #080F26;
+}
+
+.app-shell.theme-preppy-navy.theme-customized section.home-projected-card {
+  background: linear-gradient(145deg, #F7F4EC, #E8E3D8) !important;
+  border-color: #C2A569 !important;
+  color: #0B1B3D !important;
+}
+
+.app-shell.theme-preppy-navy .home-projected-card :is(h2, h3, p, span, strong, small) {
+  color: #0B1B3D !important;
+}
+
+.app-shell.theme-preppy-navy .home-projected-card h2 {
+  font-family: var(--theme-body-font) !important;
+}
+
+/* Bottom navigation */
+
+.app-shell.theme-preppy-navy nav {
+  background: #080F26 !important;
+  border-color: #C2A569 !important;
+  font-family: var(--theme-body-font) !important;
+}
+
+.app-shell.theme-preppy-navy nav > .theme-nav-item {
+  background: transparent !important;
+  color: #F7F4EC !important;
+}
+
+.app-shell.theme-preppy-navy nav > .theme-nav-item-active {
+  background: #C2A569 !important;
+  color: #0B1B3D !important;
+}
+
+.app-shell.theme-preppy-navy nav > :is(.theme-nav-item, .theme-nav-item-active) :is(span, svg) {
+  color: inherit !important;
+}
+
+/* Floating add button */
+
+.app-shell.theme-preppy-navy.theme-customized .theme-floating-add {
+  background: #C2A569 !important;
+  border-color: #C2A569 !important;
+  color: #0B1B3D !important;
+}
+
+.app-shell.theme-preppy-navy .theme-floating-add :is(span, strong, svg) {
+  color: #0B1B3D !important;
+  stroke: #0B1B3D !important;
+}
+
+/* Standard buttons and controls */
+
+.app-shell.theme-preppy-navy.theme-customized main button:where(
+  :not(main > button, .theme-preview, .theme-manual-card,
+    .settings-menu-list > button, .budget-category-row,
+    .report-row-button, .profile-action-button,
+    .theme-primary-action, .theme-status-action,
+    .theme-danger-action, .debt-fab-action,
+    .account-transaction-row button,
+    [style*='transparent'],
+    [style*='rgb(155, 70, 62)'],
+    [style*='rgb(161, 40, 40)'],
+    [style*='#9b463e' i],
+    [style*='#a12828' i])
+),
+.app-shell.theme-preppy-navy.theme-customized :is(
+  .theme-secondary-action,
+  .profile-action-button-secondary,
+  .bills-segmented-control,
+  input[type='file']
+) {
+  background: #F7F4EC !important;
+  border-color: #C2A569 !important;
+  color: #0B1B3D !important;
+}
+
+/* Primary actions */
+
+.app-shell.theme-preppy-navy.theme-customized :is(
+  .theme-primary-action:not(.theme-floating-add),
+  .debt-fab-action,
+  .theme-status-action:not(.theme-status-action-recorded),
+  .settings-secure-storage button,
+  .profile-action-button:not(.profile-action-button-secondary):not(.profile-action-button-danger):not(:disabled),
+  button[style*='background: rgb(184, 117, 34)'],
+  button[style*='background: #b87522' i]
+),
+.app-shell.theme-preppy-navy input[type='file']::file-selector-button,
+.financial-storage-upgrade.theme-preppy-navy button:not(:last-child):not(:disabled) {
+  background: #2F4C7A !important;
+  border-color: #2F4C7A !important;
+  color: #F7F4EC !important;
+}
+
+/* Selected and unselected controls */
+
+.app-shell.theme-preppy-navy.theme-customized main button[aria-pressed='true']:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+.app-shell.theme-preppy-navy.theme-customized [role='tab'][aria-selected='true'],
+.app-shell.theme-preppy-navy.theme-customized .bills-segmented-control .bills-segmented-option[aria-pressed='true'],
+#root .app-shell.theme-preppy-navy.theme-customized .settings-appearance-options button[aria-pressed='true'] {
+  background: #C2A569 !important;
+  border-color: #C2A569 !important;
+  color: #0B1B3D !important;
+}
+
+.app-shell.theme-preppy-navy.theme-customized main button[aria-pressed='false']:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+.app-shell.theme-preppy-navy.theme-customized [role='tab'][aria-selected='false'],
+.app-shell.theme-preppy-navy.theme-customized .bills-segmented-control .bills-segmented-option[aria-pressed='false'],
+#root .app-shell.theme-preppy-navy.theme-customized .settings-appearance-options button[aria-pressed='false'] {
+  background: #F7F4EC !important;
+  border-color: #C2A569 !important;
+  color: #0B1B3D !important;
+}
+
+.app-shell.theme-preppy-navy.theme-customized :is(
+  .theme-primary-action,
+  .debt-fab-action,
+  .settings-appearance-options button[aria-pressed],
+  .bills-segmented-control button[aria-pressed],
+  main button[aria-pressed]:not(.theme-preview):not(.theme-status-action):not(.account-transaction-row button),
+  [role='tab'][aria-selected]
+) :is(span, strong, svg) {
+  color: inherit !important;
+}
+
+.app-shell.theme-preppy-navy .debt-fab-action :is(.debt-fab-label, .debt-fab-circle) {
+  background: transparent !important;
+  color: #F7F4EC !important;
+}
+
+/* Forms and inputs */
+
+.app-shell.theme-preppy-navy :is(
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+  select, textarea, option
+) {
+  background: #F7F4EC !important;
+  border-color: #C2A569 !important;
+  color: #0B1B3D !important;
+}
+
+.app-shell.theme-preppy-navy :is(input[type='checkbox'], input[type='radio']) {
+  accent-color: #2F4C7A;
+}
+
+/* Settings, accounts and debt cards */
+
+.app-shell.theme-preppy-navy.theme-customized :is(
+  .settings-menu-list > button,
+  .theme-manual-card,
+  .debt-active-list > button,
+  .account-overview-card
+) {
+  background: var(--theme-card-surface) !important;
+  border-color: #C2A569 !important;
+  color: #0B1B3D !important;
+}
+
+.app-shell.theme-preppy-navy .settings-menu-list > button {
+  background: linear-gradient(145deg, #F7F4EC, #E8E3D8) !important;
+}
+
+.app-shell.theme-preppy-navy :is(
+  .settings-appearance-icon,
+  .settings-menu-icon,
+  .theme-manual-icon
+) {
+  background: #2F4C7A !important;
+  color: #F7F4EC !important;
+}
+
+.app-shell.theme-preppy-navy .settings-menu-chevron {
+  background: transparent !important;
+  color: #0B1B3D !important;
+}
+
+/* Replace leftover default styling */
+
+.app-shell.theme-preppy-navy main :is(
+  [style*='background: rgb(246, 213, 138)'],
+  [style*='background: #f6d58a' i],
+  [style*='background: rgb(245, 214, 165)'],
+  [style*='background: #f5d6a5' i]
+):not(button):not(section):not(.theme-preview):not(.theme-preview *) {
+  background: #E8E3D8 !important;
+  color: #0B1B3D !important;
+}
+
+.app-shell.theme-preppy-navy main :is(
+  [style*='color: rgb(121, 80, 42)'],
+  [style*='color: #79502a' i],
+  [style*='color: rgb(155, 121, 85)'],
+  [style*='color: #9b7955' i]
+):not(.theme-preview):not(.theme-preview *):not(button):not(button *):not(.home-projected-card *):not(main:has(> .home-projected-card) > p) {
+  color: #465B78 !important;
+}
+
+/* Bills and month dividers */
+
+.app-shell.theme-preppy-navy.theme-customized .bill-list-month-heading {
+  background: #2F4C7A !important;
+  color: #F7F4EC !important;
+}
+
+.app-shell.theme-preppy-navy.theme-customized .bill-list-month-heading :is(h2, strong, span) {
+  color: #F7F4EC !important;
+}
+
+.app-shell.theme-preppy-navy.theme-customized .theme-month-separator {
+  background: #0B1B3D !important;
+  color: #F7F4EC !important;
+}
+
+.app-shell.theme-preppy-navy.theme-customized .theme-month-separator :is(h2, strong, span) {
+  color: #F7F4EC !important;
+}
+
+/* Cleared and uncleared transactions */
+
+.app-shell.theme-preppy-navy .account-transaction-row-cleared {
+  background: #D5E0ED !important;
+}
+
+.app-shell.theme-preppy-navy .account-transaction-row-uncleared {
+  background: #F7F4EC !important;
+}
+
+#root .app-shell.theme-preppy-navy .account-transaction-row-cleared > button[aria-pressed='true'] {
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: #28623B !important;
+  color: #FFFFFF !important;
+}
+
+#root .app-shell.theme-preppy-navy .account-transaction-row-uncleared > button[aria-pressed='false'] {
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  color: #465B78 !important;
+}
+
+.app-shell.theme-preppy-navy section .account-transaction-row .account-transaction-amount:not(.account-transaction-income) {
+  color: #A52D38 !important;
+}
+
+.app-shell.theme-preppy-navy section .account-transaction-row-cleared .account-transaction-income {
+  color: #28623B !important;
+}
+
+/* Warnings and destructive actions */
+
+.app-shell.theme-preppy-navy :is(
+  .profile-action-warning,
+  [role='alert'] p,
+  p[role='alert']
+) {
+  color: #A52D38 !important;
+}
+
+.app-shell.theme-preppy-navy.theme-customized :is(
+  .theme-danger-action,
+  .debt-delete-action,
+  .profile-action-button-danger
+) {
+  background: #A52D38 !important;
+  border-color: #A52D38 !important;
+  color: #FFFFFF !important;
+}
+
+.app-shell.theme-preppy-navy :is(
+  .theme-status-action-recorded,
+  .profile-action-success
+) {
+  color: #28623B !important;
+}
+
+/* Progress bars */
+
+.app-shell.theme-preppy-navy :is(progress, [role='progressbar']) {
+  accent-color: #2F4C7A;
+  background: #D5E0ED !important;
+}
+
+.app-shell.theme-preppy-navy progress::-webkit-progress-bar {
+  background: #D5E0ED !important;
+}
+
+.app-shell.theme-preppy-navy progress::-webkit-progress-value {
+  background: #2F4C7A !important;
+}
+
+.app-shell.theme-preppy-navy progress::-moz-progress-bar {
+  background: #2F4C7A !important;
+}
+
+.app-shell.theme-preppy-navy [role='progressbar'] > div:not([style*='rgb(155, 70, 62)']):not([style*='#9b463e' i]) {
+  background: #2F4C7A !important;
+}
+
+/* Reset and delete profile screens */
+
+.app-shell.theme-preppy-navy .profile-action-screen .profile-action-secondary {
+  color: #465B78 !important;
+}
+
+.app-shell.theme-preppy-navy .profile-action-screen .profile-action-code {
+  color: #0B1B3D !important;
+}
+
+.app-shell.theme-preppy-navy .profile-action-screen .profile-action-button:disabled {
+  background: #E8E3D8 !important;
+  border-color: #C2A569 !important;
+  color: #465B78 !important;
+  opacity: 1 !important;
+}
+
+/* Secure storage screens */
+
+.financial-storage-upgrade.theme-preppy-navy {
+  background: var(--theme-card-surface) !important;
+  color: #0B1B3D !important;
+}
+
+.financial-storage-upgrade.theme-preppy-navy h1 {
+  color: #0B1B3D !important;
+}
+
+.financial-storage-upgrade.theme-preppy-navy div > button:last-child {
+  background: #F7F4EC !important;
+  border-color: #C2A569 !important;
+  color: #0B1B3D !important;
+}
+
+/* End Indigo Affair */
+
