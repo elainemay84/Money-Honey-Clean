@@ -10,6 +10,7 @@ const GROUNDED_PRESET_VERSION = 8
 const MATERIAL_GIRL_PRESET_VERSION = 9
 const AFTERNOON_SHADOWS_PRESET_VERSION = 10
 const GOOD_VIBRATIONS_PRESET_VERSION = 11
+const INDIGO_AFFAIR_PRESET_VERSION = 12
 const LEGACY_FUNKY_POP_COLORS = {
   background: '#FFF09A',
   card: '#FFF9ED',
@@ -69,6 +70,12 @@ const LEGACY_RETRO_GROOVY_COLORS = {
   card: '#FFF9EC',
   accent: '#D56B3D',
   text: '#4A2E3D'
+}
+const LEGACY_PREPPY_NAVY_COLORS = {
+  background: '#EEF2F7',
+  card: '#FFFFFF',
+  accent: '#294C73',
+  text: '#1E2C3B'
 }
 export const FONT_STYLES = {
   classicSerif: {
@@ -502,12 +509,31 @@ export const THEME_STYLES = {
     nav: '#24272B',
     buttonText: '#FFFFFF'
   },
-  'preppy-navy': {
-    shadow: '0 6px 16px rgba(41, 76, 115, 0.14)',
-    pattern: 'linear-gradient(90deg, rgba(41, 76, 115, 0.08) 0 2px, transparent 2px 12px), linear-gradient(0deg, rgba(214, 91, 82, 0.07) 0 2px, transparent 2px 12px)',
-    patternSize: '12px 12px',
-    nav: '#294C73',
-    buttonText: '#FFFFFF'
+    'preppy-navy': {
+    shadow: '0 5px 16px rgba(11, 27, 61, 0.22)',
+    cardBackground: 'linear-gradient(145deg, #F7F4EC 0%, #E8E3D8 100%)',
+    pattern: 'url("/themes/preppy-navy/shared-background.png")',
+    homePattern: 'url("/themes/preppy-navy/home-background.png")',
+    interiorPattern: 'url("/themes/preppy-navy/shared-background.png")',
+    previewHomePattern: 'url("/themes/preppy-navy/shared-background.png")',
+    patternSize: 'cover',
+    border: '#C2A569',
+    cardBorder: '#C2A569',
+    dividerColor: '#2F4C7A',
+    clearedTransactionBackground: '#D5E0ED',
+    unclearedTransactionBackground: '#F7F4EC',
+    transactionIncomeText: '#28623B',
+    transactionPendingText: '#465B78',
+    secondaryText: '#465B78',
+    warningText: '#A52D38',
+    buttonForeground: '#0B1B3D',
+    statusText: '#0B1B3D',
+    separatorText: '#F7F4EC',
+    nav: '#0B1B3D',
+    navActive: '#C2A569',
+    navInactive: '#F7F4EC',
+    statusBar: '#080F26',
+    buttonText: '#0B1B3D'
   },
   'coastal-clean': {
     shadow: '0 6px 16px rgba(36, 67, 70, 0.12)',
@@ -640,7 +666,7 @@ const extraPresets = [
   ['monstera', 'Afternoon Shadows', 'Golden afternoon sunlight, lush houseplants, vintage gallery walls and warm, cozy neutrals.', '#D5C4A5', '#EDE4CF', '#758347', '#38382C', 'fraunces', 'outfit'],
   ['retro-groovy', 'Good Vibrations', 'A groovy 70s escape with retro rainbow waves, golden sunbursts, vintage teal and warm vanilla cream.', '#FCE8BD', '#FFF3D8', '#B84420', '#582B18', 'shrikhand', 'outfit'],
   ['modern-minimal', 'Modern Minimal', 'Stone, white, and ink', '#F3F3F0', '#FFFFFF', '#5D6670', '#24272B', 'montserrat', 'dmSans'],
-  ['preppy-navy', 'Preppy Navy', 'Navy, coral, and cream', '#EEF2F7', '#FFFFFF', '#294C73', '#1E2C3B', 'montserrat', 'sora'],
+  ['preppy-navy', 'Indigo Affair', 'A sophisticated affair with deep indigo, luxurious textures, timeless porcelain and understated gold.', '#0B1B3D', '#F7F4EC', '#C2A569', '#0B1B3D', 'playfairDisplay', 'montserrat'],
   ['coastal-clean', 'Coastal Clean', 'Sea glass and sand', '#EAF4F3', '#FFFFFF', '#4C9A99', '#244346', 'josefinSans', 'workSans'],
   ['sunflower-farmhouse', 'Sunflower Farmhouse', 'Sunflower, cream, and denim', '#FFF5D9', '#FFFDF5', '#C79524', '#4B4028', 'amaticSc', 'nunito'],
   ['lavender-garden', 'Lavender Garden', 'Lavender, sage, and ivory', '#F1ECF8', '#FFFFFF', '#8B76AE', '#3B3150', 'cormorantGaramond', 'quicksand'],
@@ -794,7 +820,8 @@ export function loadThemeSettings(storage = localStorage) {
       && saved?.presetVersion !== AFTERNOON_SHADOWS_PRESET_VERSION
     const legacyRetroGroovySelection = saved?.themeId === 'retro-groovy'
       && saved?.presetVersion !== GOOD_VIBRATIONS_PRESET_VERSION
-    const savedColors = saved?.themeId === 'forest-cabin' && saved?.presetVersion !== CABIN_PRESET_VERSION
+    const legacyPreppyNavySelection = saved?.themeId === 'preppy-navy'
+      && saved?.presetVersion !== INDIGO_AFFAIR_PRESET_VERSION    const savedColors = saved?.themeId === 'forest-cabin' && saved?.presetVersion !== CABIN_PRESET_VERSION
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_CABIN_COLORS[key]))
       : legacyDesertSelection
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_DESERT_CACTUS_COLORS[key]))
@@ -807,7 +834,10 @@ export function loadThemeSettings(storage = localStorage) {
       : legacyMonsteraSelection
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_MONSTERA_COLORS[key]))
       : legacyRetroGroovySelection
-      ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_RETRO_GROOVY_COLORS[key]))      : saved?.themeId === 'midnight' && saved?.presetVersion !== AFTER_HOURS_PRESET_VERSION
+      ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_RETRO_GROOVY_COLORS[key]))
+      : legacyPreppyNavySelection
+      ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_PREPPY_NAVY_COLORS[key]))
+      : saved?.themeId === 'midnight' && saved?.presetVersion !== AFTER_HOURS_PRESET_VERSION
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_MIDNIGHT_COLORS[key]))
       : saved?.themeId === 'pink-sugar' && saved?.presetVersion !== PINK_SUGAR_PRESET_VERSION
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_PINK_SUGAR_COLORS[key]))
@@ -826,6 +856,7 @@ export function loadThemeSettings(storage = localStorage) {
         || legacyBookstoreSelection && saved?.headingFont === 'imFellEnglish'
         || legacyGroundedSelection && saved?.headingFont === 'marcellus'
         || legacyGlamSelection && saved?.headingFont === 'parisienne'
+        || legacyPreppyNavySelection && saved?.headingFont === 'montserrat'
         ? preset.headingFont
         : FONT_STYLES[saved?.headingFont] ? saved.headingFont : preset.headingFont,
       bodyFont: legacyDesertSelection
@@ -836,6 +867,8 @@ export function loadThemeSettings(storage = localStorage) {
         && (saved?.bodyFont === 'poppins' || (!saved?.bodyFont && saved?.appFont === 'poppins'))
         || legacyRetroGroovySelection
         && (saved?.bodyFont === 'poppins' || (!saved?.bodyFont && saved?.appFont === 'poppins'))
+        || legacyPreppyNavySelection
+        && (saved?.bodyFont === 'sora' || (!saved?.bodyFont && saved?.appFont === 'sora'))
         ? preset.bodyFont
         : FONT_STYLES[saved?.bodyFont]
           ? saved.bodyFont
@@ -844,6 +877,7 @@ export function loadThemeSettings(storage = localStorage) {
         || legacyBookstoreSelection && saved?.appFont === 'libreBaskerville'
         || legacyGlamSelection && saved?.appFont === 'poppins'
         || legacyRetroGroovySelection && saved?.appFont === 'poppins'
+        || legacyPreppyNavySelection && saved?.appFont === 'sora'
         ? preset.bodyFont
         : FONT_STYLES[saved?.appFont] ? saved.appFont : (preset.bodyFont ?? defaultTheme.bodyFont),
       lineSpacing: LINE_SPACING[saved?.lineSpacing] ? saved.lineSpacing : 'normal',
@@ -871,6 +905,7 @@ export function saveThemeSettings(settings, storage = localStorage) {
       : preset.id === 'glam' ? MATERIAL_GIRL_PRESET_VERSION
       : preset.id === 'monstera' ? AFTERNOON_SHADOWS_PRESET_VERSION
       : preset.id === 'retro-groovy' ? GOOD_VIBRATIONS_PRESET_VERSION
+      : preset.id === 'preppy-navy' ? INDIGO_AFFAIR_PRESET_VERSION
       : preset.id === 'pink-sugar' ? PINK_SUGAR_PRESET_VERSION
       : preset.id === 'midnight' ? AFTER_HOURS_PRESET_VERSION : THEME_PRESET_VERSION,
     themeId: preset.id,
