@@ -5295,3 +5295,256 @@ body:has(.theme-glam)::after {
 
 /* End Indigo Affair */
 
+
+
+/* ========================================
+   INDIGO AFFAIR - FINAL COLOR CORRECTIONS
+   ======================================== */
+
+/* Exterior page titles */
+
+#root .app-shell.theme-preppy-navy :is(
+  .responsive-page-title,
+  .page-header h1,
+  .page-header-title-group h1,
+  .page-header-subtitle,
+  .page-title-row > h1,
+  main > h1
+) {
+  color: #F7F4EC !important;
+  text-shadow: 0 1px 4px #080F26;
+}
+
+/* Bills section dividers */
+
+#root .app-shell.theme-preppy-navy :is(
+  .bill-list-month-heading,
+  .theme-month-separator
+) {
+  background: #2F4C7A !important;
+  border-color: #C2A569 !important;
+  color: #F7F4EC !important;
+}
+
+#root .app-shell.theme-preppy-navy :is(
+  .bill-list-month-heading,
+  .theme-month-separator
+) :is(h2, h3, strong, span, p) {
+  color: #F7F4EC !important;
+}
+
+/* Bills segmented controls */
+
+#root .app-shell.theme-preppy-navy .bills-segmented-control {
+  background: #E8E3D8 !important;
+  border-color: #C2A569 !important;
+}
+
+#root .app-shell.theme-preppy-navy .bills-segmented-control button[aria-pressed='true'] {
+  background: #C2A569 !important;
+  border-color: #C2A569 !important;
+  color: #0B1B3D !important;
+}
+
+#root .app-shell.theme-preppy-navy .bills-segmented-control button[aria-pressed='false'] {
+  background: #E8E3D8 !important;
+  color: #0B1B3D !important;
+}
+
+#root .app-shell.theme-preppy-navy .bills-segmented-control button :is(span, strong) {
+  color: inherit !important;
+}
+
+/* Appearance size and selected controls */
+
+#root .app-shell.theme-preppy-navy .settings-appearance-options button[aria-pressed='true'],
+#root .app-shell.theme-preppy-navy [role='tab'][aria-selected='true'] {
+  background: #C2A569 !important;
+  border-color: #C2A569 !important;
+  color: #0B1B3D !important;
+}
+
+#root .app-shell.theme-preppy-navy .settings-appearance-options button[aria-pressed='false'],
+#root .app-shell.theme-preppy-navy [role='tab'][aria-selected='false'] {
+  background: #F7F4EC !important;
+  border-color: #C2A569 !important;
+  color: #0B1B3D !important;
+}
+
+/* Settings cards */
+
+#root .app-shell.theme-preppy-navy .settings-menu-list > button {
+  background: linear-gradient(145deg, #F7F4EC, #E8E3D8) !important;
+  border-color: #C2A569 !important;
+  color: #0B1B3D !important;
+}
+
+#root .app-shell.theme-preppy-navy .settings-menu-list > button :is(strong, h2, h3, span) {
+  color: #0B1B3D !important;
+}
+
+#root .app-shell.theme-preppy-navy .settings-menu-list > button :is(p, small) {
+  color: #465B78 !important;
+}
+
+/* Settings and appearance icons */
+
+#root .app-shell.theme-preppy-navy :is(
+  .settings-menu-icon,
+  .settings-appearance-icon,
+  .theme-manual-icon
+),
+#root .app-shell.theme-preppy-navy .settings-menu-list [style*='rgb(238, 241, 223)'],
+#root .app-shell.theme-preppy-navy .settings-menu-list [style*='#eef1df' i] {
+  background: #2F4C7A !important;
+  color: #F7F4EC !important;
+}
+
+#root .app-shell.theme-preppy-navy :is(
+  .settings-menu-icon,
+  .settings-appearance-icon,
+  .theme-manual-icon
+) :is(span, svg) {
+  color: #F7F4EC !important;
+}
+
+#root .app-shell.theme-preppy-navy .settings-menu-chevron {
+  background: transparent !important;
+  color: #2F4C7A !important;
+}
+
+/* Primary buttons and backup actions */
+
+#root .app-shell.theme-preppy-navy :is(
+  .theme-primary-action:not(.theme-floating-add),
+  .theme-status-action:not(.theme-status-action-recorded),
+  .debt-fab-action,
+  .settings-secure-storage button,
+  button[style*='background: rgb(184, 117, 34)'],
+  button[style*='background-color: rgb(184, 117, 34)'],
+  button[style*='background: #b87522' i],
+  .profile-action-button:not(.profile-action-button-secondary):not(.profile-action-button-danger)
+):not(:disabled):not(.theme-floating-add):not(.theme-preview):not(.theme-danger-action):not(.debt-delete-action):not(.profile-action-button-danger) {
+  background: #2F4C7A !important;
+  border-color: #2F4C7A !important;
+  color: #F7F4EC !important;
+}
+
+#root .app-shell.theme-preppy-navy :is(
+  .theme-primary-action,
+  .theme-status-action,
+  .debt-fab-action,
+  .settings-secure-storage button
+) :is(span, strong, svg) {
+  color: inherit !important;
+}
+
+/* Legacy green selected highlights */
+
+#root .app-shell.theme-preppy-navy main button:is(
+  [style*='background: rgb(143, 160, 108)'],
+  [style*='background-color: rgb(143, 160, 108)'],
+  [style*='background: #8fa06c' i]
+):not(.theme-preview):not(.theme-preview *):not(.theme-status-action):not(.account-transaction-row *):not(.profile-action-button):not(.theme-danger-action) {
+  background: #C2A569 !important;
+  border-color: #C2A569 !important;
+  color: #0B1B3D !important;
+}
+
+/* File upload controls */
+
+#root .app-shell.theme-preppy-navy input[type='file'] {
+  background: #F7F4EC !important;
+  color: #0B1B3D !important;
+  border-color: #C2A569 !important;
+}
+
+#root .app-shell.theme-preppy-navy input[type='file']::file-selector-button {
+  background: #2F4C7A !important;
+  color: #F7F4EC !important;
+  border: 1px solid #C2A569 !important;
+}
+
+/* Font and payee dropdowns */
+
+#root .app-shell.theme-preppy-navy :is(
+  .font-picker-menu,
+  .font-picker-trigger,
+  .font-picker-option,
+  .payee-autocomplete-menu,
+  .payee-autocomplete-menu button
+) {
+  background: #F7F4EC !important;
+  border-color: #C2A569 !important;
+  color: #0B1B3D !important;
+}
+
+#root .app-shell.theme-preppy-navy :is(
+  .font-picker-option[aria-selected='true'],
+  .font-picker-option:hover,
+  .payee-autocomplete-menu button[aria-selected='true'],
+  .payee-autocomplete-menu button:focus-visible
+) {
+  background: #C2A569 !important;
+  color: #0B1B3D !important;
+}
+
+/* Backup preview and dialog highlights */
+
+#root .app-shell.theme-preppy-navy [aria-label='Backup preview'] > div,
+#root .app-shell.theme-preppy-navy [role='dialog'] :is(
+  [style*='background: rgb(246, 213, 138)'],
+  [style*='background: rgb(245, 214, 165)'],
+  [style*='background: #f6d58a' i],
+  [style*='background: #f5d6a5' i]
+):not(button) {
+  background: #D5E0ED !important;
+  border-color: #C2A569 !important;
+  color: #0B1B3D !important;
+}
+
+/* Debt payment history headings */
+
+#root .app-shell.theme-preppy-navy .debt-payment-history h3 {
+  color: #0B1B3D !important;
+}
+
+/* Input placeholders */
+
+#root .app-shell.theme-preppy-navy :is(input, textarea)::placeholder {
+  color: #465B78 !important;
+}
+
+/* Preserve meaningful success colors */
+
+#root .app-shell.theme-preppy-navy :is(
+  .theme-status-action-recorded,
+  .profile-action-success
+) {
+  background: #E3EFE4 !important;
+  border-color: #28623B !important;
+  color: #28623B !important;
+}
+
+/* Preserve destructive action colors */
+
+#root .app-shell.theme-preppy-navy :is(
+  .theme-danger-action,
+  .debt-delete-action,
+  .profile-action-button-danger
+):not(:disabled) {
+  background: #A52D38 !important;
+  border-color: #A52D38 !important;
+  color: #FFFFFF !important;
+}
+
+#root .app-shell.theme-preppy-navy :is(
+  .theme-danger-action,
+  .debt-delete-action,
+  .profile-action-button-danger
+):not(:disabled) :is(span, strong, svg) {
+  color: #FFFFFF !important;
+}
+
+/* End Indigo Affair final color corrections */
+
