@@ -256,7 +256,7 @@ export default function Settings({ onBack, transactions = [], onTransactionsChan
   }
 
   return (
-    <main style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
+  <main className="categories-payees-page" style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
       <PageHeader backLabel="Settings" onBack={onBack}>Categories &amp; Payees</PageHeader>
       {managementError && !editingCategory && !editingPayee && <p role="alert">{managementError}</p>}
 
