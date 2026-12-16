@@ -6020,3 +6020,35 @@ body:has(.theme-glam)::after {
   border-color: #A7D56A !important;
   color: #FFFFFF !important;
 }
+
+/* Cherry Cola - Categories and Payees */
+
+#root .app-shell.theme-cherry-cola
+.categories-payees-page > section button:not(.theme-primary-action) {
+  background: linear-gradient(145deg, #FFF0DA, #FFDFB5) !important;
+  color: #54050B !important;
+  border-color: #C98B59 !important;
+}
+
+#root .app-shell.theme-cherry-cola
+.categories-payees-page > section button:not(.theme-primary-action):hover {
+  background: #DCA18F !important;
+  color: #54050B !important;
+}
+
+#root .app-shell.theme-cherry-cola
+.categories-payees-page h3 {
+  color: #FFDFB5 !important;
+}
+
+#root .app-shell.theme-cherry-cola
+.categories-payees-page [role='dialog'] button:not(.theme-primary-action) {
+  background: #760910 !important;
+  border-color: #C98B59 !important;
+  color: #FFDFB5 !important;
+}
+
+#root .app-shell.theme-cherry-cola
+.categories-payees-page [role='alert'] {
+  color: #FFADB2 !important;
+}
