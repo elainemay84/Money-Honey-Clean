@@ -6226,3 +6226,30 @@ div[style*="155, 121, 85"],
   align-self: center;
   justify-self: start;
 }
+
+/* UNIVERSAL MINIMAL HEADER BUTTONS */
+
+#root .app-shell :is(
+  .page-header-action,
+  .page-title-row
+) button:not(:disabled),
+#root .app-shell .page-header > .page-back {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: var(--page-title-color, var(--theme-text)) !important;
+  border-radius: 0 !important;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px !important;
+  font-size: 18px !important;
+}
+
+#root .app-shell :is(
+  .page-header-action,
+  .page-title-row
+) button svg {
+  width: 18px;
+  height: 18px;
+  color: inherit !important;
+}
