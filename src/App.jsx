@@ -595,7 +595,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
                 fontSize: 12
               }
               return (
-                <div key={label} style={row}>
+<div key={label} className="home-daily-spending-row" style={row}>
                   <span>{label}</span>
                   <strong style={{
                     color: label === 'Available to spend today' && dailySpending.remainingToday < 0
