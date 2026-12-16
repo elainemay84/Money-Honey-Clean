@@ -558,13 +558,26 @@ export const THEME_STYLES = {
     nav: '#4B3E68',
     buttonText: '#FFFFFF'
   },
-  'cherry-cola': {
-    shadow: '0 6px 16px rgba(64, 38, 40, 0.16)',
-    pattern: 'radial-gradient(ellipse at 50% 120%, transparent 0 18px, rgba(165, 61, 69, 0.1) 19px 21px, transparent 22px 32px)',
-    patternSize: '64px 40px',
-    nav: '#402628',
-    buttonText: '#FFF9F7'
-  }
+'cherry-cola': {
+  shadow: '0 10px 24px rgba(40, 0, 5, 0.35)',
+  cardBackground: 'linear-gradient(145deg, #760910 0%, #54050B 55%, #350507 100%)',
+  pattern: 'linear-gradient(rgba(40, 0, 5, 0.10), rgba(40, 0, 5, 0.22)), url("/themes/cherry-cola/interior.png")',
+  previewHomePattern: 'url("/themes/cherry-cola/home.png")',
+  patternSize: '100% 100%, cover',
+  cardBorder: 'rgba(255, 202, 139, 0.65)',
+  dividerColor: 'rgba(255, 202, 139, 0.25)',
+  clearedTransactionBackground: '#380608',
+  unclearedTransactionBackground: '#760910',
+  transactionIncomeText: '#A7D56A',
+  transactionPendingText: '#FFD08A',
+  secondaryText: '#E6BFA9',
+  warningText: '#FFADB2',
+  nav: 'linear-gradient(145deg, #A50812 0%, #54050B 100%)',
+  navActive: '#FFD18A',
+  navInactive: '#FFDFB5',
+  statusBar: '#54050B',
+  buttonText: '#FFDFB5'
+}
 }
 
 export function getThemeStyle(themeId) {
@@ -670,7 +683,7 @@ const extraPresets = [
   ['coastal-clean', 'Coastal Clean', 'Sea glass and sand', '#EAF4F3', '#FFFFFF', '#4C9A99', '#244346', 'josefinSans', 'workSans'],
   ['sunflower-farmhouse', 'Sunflower Farmhouse', 'Sunflower, cream, and denim', '#FFF5D9', '#FFFDF5', '#C79524', '#4B4028', 'amaticSc', 'nunito'],
   ['lavender-garden', 'Lavender Garden', 'Lavender, sage, and ivory', '#F1ECF8', '#FFFFFF', '#8B76AE', '#3B3150', 'cormorantGaramond', 'quicksand'],
-  ['cherry-cola', 'Cherry Cola', 'Cherry red and cola brown', '#F4E9E7', '#FFF9F7', '#A53D45', '#402628', 'crimsonText', 'dmSans']
+  ['cherry-cola', 'Cherry Cola', 'Vintage soda-fountain glamour with glossy cherry reds, rich cola browns and warm vanilla cream.', '#411509', '#54050B', '#A50812', '#FFDFB5', 'crimsonText', 'dmSans']
 ].map(([id, name, description, background, card, accent, text, headingFont, bodyFont]) => ({
   id,
   name,
