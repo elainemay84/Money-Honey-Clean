@@ -449,12 +449,14 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
           fontStyle: 'italic',
           textAlign: 'center'
         }}>
-          Money, Honey 🍯
+          Money, Honey
         </ResponsiveText>
 
-        <p style={{ margin: '0 0 14px', textAlign: 'center', color: '#79502A', fontSize: 13 }}>
-          Your financial snapshot
-        </p>
+       <img
+  src="/money-honey-divider.png"
+  alt=""
+  className="money-honey-divider"
+/>
 
         <section className="home-projected-card" style={{
           background: '#F5D6A5',
