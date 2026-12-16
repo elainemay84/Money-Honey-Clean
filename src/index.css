@@ -6052,3 +6052,18 @@ body:has(.theme-glam)::after {
 .categories-payees-page [role='alert'] {
   color: #FFADB2 !important;
 }
+
+/* Cherry Cola - Home readability corrections */
+
+#root .app-shell.theme-cherry-cola .app-scroll main {
+  --theme-muted-text: #E6BFA9 !important;
+  --theme-secondary-text: #F5D5B8 !important;
+}
+
+#root .app-shell.theme-cherry-cola .app-scroll main section
+div[style*="121, 80, 42"],
+#root .app-shell.theme-cherry-cola .app-scroll main section
+div[style*="155, 121, 85"],
+#root .app-shell.theme-cherry-cola .app-scroll main section summary {
+  color: #FFDFB5 !important;
+}
