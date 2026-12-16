@@ -11,6 +11,7 @@ const MATERIAL_GIRL_PRESET_VERSION = 9
 const AFTERNOON_SHADOWS_PRESET_VERSION = 10
 const GOOD_VIBRATIONS_PRESET_VERSION = 11
 const INDIGO_AFFAIR_PRESET_VERSION = 12
+const CHERRY_COLA_PRESET_VERSION = 13
 const LEGACY_FUNKY_POP_COLORS = {
   background: '#FFF09A',
   card: '#FFF9ED',
@@ -835,6 +836,8 @@ export function loadThemeSettings(storage = localStorage) {
       && saved?.presetVersion !== GOOD_VIBRATIONS_PRESET_VERSION
     const legacyPreppyNavySelection = saved?.themeId === 'preppy-navy'
       && saved?.presetVersion !== INDIGO_AFFAIR_PRESET_VERSION
+    const legacyCherryColaSelection = saved?.themeId === 'cherry-cola'
+  && saved?.presetVersion !== CHERRY_COLA_PRESET_VERSION
     const savedColors = saved?.themeId === 'forest-cabin' && saved?.presetVersion !== CABIN_PRESET_VERSION
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_CABIN_COLORS[key]))
       : legacyDesertSelection
