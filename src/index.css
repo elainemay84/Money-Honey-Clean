@@ -6076,3 +6076,30 @@ div[style*="155, 121, 85"],
   color: #FFDFB5 !important;
 }
 
+/* Shared Home Card Transparency - Wallpaper Themes */
+
+#root .app-shell.theme-customized:is(
+  .theme-honey-classic,
+  .theme-funky-pop,
+  .theme-pink-sugar,
+  .theme-moody-plum,
+  .theme-midnight,
+  .theme-forest-cabin,
+  .theme-bookstore,
+  .theme-desert-cactus,
+  .theme-sage-stone,
+  .theme-glam,
+  .theme-monstera,
+  .theme-retro-groovy,
+  .theme-preppy-navy
+) :is(
+  .home-projected-card,
+  .home-bills-card,
+  .home-debt-card
+) {
+  background: color-mix(
+    in srgb,
+    var(--theme-card) 65%,
+    transparent
+  ) !important;
+}
