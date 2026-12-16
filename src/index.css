@@ -5608,18 +5608,18 @@ body:has(.theme-glam)::after {
   background-position: center top;
 }
 
-/* Glossy cherry-red page headers */
+/* Cherry Cola - Open Page Headers */
 
 #root .app-shell.theme-cherry-cola :is(
   .page-header,
   .bills-page-header,
   .page-title-row
 ) {
-  background: linear-gradient(180deg, #A50812, #54050B) !important;
-  border-radius: var(--theme-radius) !important;
-  box-shadow: inset 0 1px 0 #FFFFFF22, 0 4px 12px #35050755;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
-
 #root .app-shell.theme-cherry-cola :is(
   .responsive-page-title,
   .page-header h1,
