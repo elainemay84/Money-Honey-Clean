@@ -5639,7 +5639,7 @@ body:has(.theme-glam)::after {
   .home-bills-card,
   .home-debt-card
 ) {
-  background: linear-gradient(145deg, #760910F5, #350507F5) !important;
+background: linear-gradient(145deg, #76091080, #35050799) !important;
   border-color: #FFD18A !important;
   color: #FFDFB5 !important;
 }
