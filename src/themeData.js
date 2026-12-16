@@ -78,6 +78,12 @@ const LEGACY_PREPPY_NAVY_COLORS = {
   accent: '#294C73',
   text: '#1E2C3B'
 }
+const LEGACY_CHERRY_COLA_COLORS = {
+  background: '#F4E9E7',
+  card: '#FFF9F7',
+  accent: '#A53D45',
+  text: '#402628'
+}
 export const FONT_STYLES = {
   classicSerif: {
     label: 'Classic Serif',
@@ -562,9 +568,11 @@ export const THEME_STYLES = {
 'cherry-cola': {
   shadow: '0 10px 24px rgba(40, 0, 5, 0.35)',
   cardBackground: 'linear-gradient(145deg, #760910 0%, #54050B 55%, #350507 100%)',
-  pattern: 'linear-gradient(rgba(40, 0, 5, 0.10), rgba(40, 0, 5, 0.22)), url("/themes/cherry-cola/interior.png")',
-  previewHomePattern: 'url("/themes/cherry-cola/home.png")',
-  patternSize: '100% 100%, cover',
+ pattern: 'url("/themes/cherry-cola/interior.png")',
+homePattern: 'url("/themes/cherry-cola/home.png")',
+interiorPattern: 'url("/themes/cherry-cola/interior.png")',
+previewHomePattern: 'url("/themes/cherry-cola/home.png")',
+patternSize: 'cover',
   cardBorder: 'rgba(255, 202, 139, 0.65)',
   dividerColor: 'rgba(255, 202, 139, 0.25)',
   clearedTransactionBackground: '#380608',
@@ -684,7 +692,7 @@ const extraPresets = [
   ['coastal-clean', 'Coastal Clean', 'Sea glass and sand', '#EAF4F3', '#FFFFFF', '#4C9A99', '#244346', 'josefinSans', 'workSans'],
   ['sunflower-farmhouse', 'Sunflower Farmhouse', 'Sunflower, cream, and denim', '#FFF5D9', '#FFFDF5', '#C79524', '#4B4028', 'amaticSc', 'nunito'],
   ['lavender-garden', 'Lavender Garden', 'Lavender, sage, and ivory', '#F1ECF8', '#FFFFFF', '#8B76AE', '#3B3150', 'cormorantGaramond', 'quicksand'],
-  ['cherry-cola', 'Cherry Cola', 'Vintage soda-fountain glamour with glossy cherry reds, rich cola browns and warm vanilla cream.', '#411509', '#54050B', '#A50812', '#FFDFB5', 'crimsonText', 'dmSans']
+  ['cherry-cola', 'Cherry Cola', 'Vintage soda-fountain glamour with glossy cherry reds, rich cola browns and warm vanilla cream.', '#411509', '#54050B', '#A50812', '#FFDFB5', 'dancingScript', 'dmSans']
 ].map(([id, name, description, background, card, accent, text, headingFont, bodyFont]) => ({
   id,
   name,
@@ -854,6 +862,8 @@ export function loadThemeSettings(storage = localStorage) {
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_RETRO_GROOVY_COLORS[key]))
       : legacyPreppyNavySelection
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_PREPPY_NAVY_COLORS[key]))
+      : legacyCherryColaSelection
+      ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_CHERRY_COLA_COLORS[key]))
       : saved?.themeId === 'midnight' && saved?.presetVersion !== AFTER_HOURS_PRESET_VERSION
       ? Object.fromEntries(Object.entries(saved?.colors ?? {}).filter(([key, color]) => color !== LEGACY_MIDNIGHT_COLORS[key]))
       : saved?.themeId === 'pink-sugar' && saved?.presetVersion !== PINK_SUGAR_PRESET_VERSION
@@ -874,6 +884,7 @@ export function loadThemeSettings(storage = localStorage) {
         || legacyGroundedSelection && saved?.headingFont === 'marcellus'
         || legacyGlamSelection && saved?.headingFont === 'parisienne'
         || legacyPreppyNavySelection && saved?.headingFont === 'montserrat'
+        || legacyCherryColaSelection && saved?.headingFont === 'crimsonText'
         ? preset.headingFont
         : FONT_STYLES[saved?.headingFont] ? saved.headingFont : preset.headingFont,
       bodyFont: legacyDesertSelection
@@ -923,6 +934,7 @@ export function saveThemeSettings(settings, storage = localStorage) {
       : preset.id === 'monstera' ? AFTERNOON_SHADOWS_PRESET_VERSION
       : preset.id === 'retro-groovy' ? GOOD_VIBRATIONS_PRESET_VERSION
       : preset.id === 'preppy-navy' ? INDIGO_AFFAIR_PRESET_VERSION
+      : preset.id === 'cherry-cola' ? CHERRY_COLA_PRESET_VERSION
       : preset.id === 'pink-sugar' ? PINK_SUGAR_PRESET_VERSION
       : preset.id === 'midnight' ? AFTER_HOURS_PRESET_VERSION : THEME_PRESET_VERSION,
     themeId: preset.id,
