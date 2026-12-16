@@ -184,7 +184,7 @@ export default function Backup({
   const otherData = inBackup.filter(item => item.id !== 'accounts').map(item => item.label.toLowerCase())
 
   return (
-    <main style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
+<main className="backup-page" style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
       <PageHeader backLabel="Settings" onBack={onBack}>Backup &amp; Transfer</PageHeader>
 
       <section style={card}>
