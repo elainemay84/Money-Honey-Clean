@@ -6253,3 +6253,36 @@ div[style*="155, 121, 85"],
   height: 18px;
   color: inherit !important;
 }
+
+/* Transparent Payday Card - Readability Fix */
+
+#root .app-shell.theme-bookstore .home-projected-card {
+  background: rgba(112, 45, 59, 0.78) !important;
+}
+
+#root .app-shell.theme-forest-cabin .home-projected-card {
+  background: rgba(77, 48, 27, 0.78) !important;
+}
+
+#root .app-shell.theme-desert-cactus .home-projected-card {
+  background: rgba(63, 91, 75, 0.78) !important;
+}
+
+#root .app-shell.theme-sage-stone .home-projected-card {
+  background: rgba(52, 69, 46, 0.78) !important;
+}
+
+#root .app-shell.theme-glam .home-projected-card {
+  background: rgba(57, 36, 27, 0.78) !important;
+}
+
+#root .app-shell:is(
+  .theme-bookstore,
+  .theme-forest-cabin,
+  .theme-desert-cactus,
+  .theme-sage-stone,
+  .theme-glam
+) .home-projected-card :is(h2, h3, p, span, strong, div, small) {
+  color: #FFF8ED !important;
+  text-shadow: 0 1px 3px #00000080;
+}
