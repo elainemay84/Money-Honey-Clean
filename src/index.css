@@ -6117,3 +6117,112 @@ div[style*="155, 121, 85"],
   font-family: var(--theme-heading-font) !important;
   font-style: normal !important;
 }
+
+/* UNIVERSAL PAGE HEADER STANDARD */
+
+#root .app-shell {
+  --page-title-color: var(--theme-text, #493320);
+  --page-title-size: 30px;
+  --page-title-line-height: 40px;
+  --page-header-action-height: 48px;
+}
+
+/* Theme-specific title colors */
+
+#root .app-shell.theme-moody-plum {
+  --page-title-color: #D3AD76;
+}
+
+#root .app-shell.theme-cherry-cola {
+  --page-title-color: #FFDFB5;
+}
+
+#root .app-shell.theme-forest-cabin {
+  --page-title-color: #F2E4C8;
+}
+
+#root .app-shell.theme-glam {
+  --page-title-color: #F8E8D8;
+}
+
+#root .app-shell.theme-preppy-navy {
+  --page-title-color: #F7F4EC;
+}
+
+/* Consistent header structure */
+
+#root .app-shell main > :is(
+  .page-header,
+  .page-title-row,
+  .bills-page-header
+) {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 0 14px !important;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Reserve equal space for header buttons */
+
+#root .app-shell main > :is(
+  .page-header,
+  .page-title-row
+) {
+  display: grid !important;
+  grid-template-rows: var(--page-header-action-height) auto;
+  row-gap: 0 !important;
+  align-items: center !important;
+}
+
+/* Pages without header buttons */
+
+#root .app-shell main:not(:has(> .home-projected-card))
+> .responsive-page-title,
+#root .app-shell .bills-page-header > h1 {
+  padding-top: var(--page-header-action-height) !important;
+}
+
+/* Universal title typography */
+
+#root .app-shell main:not(:has(> .home-projected-card))
+> :is(h1, .responsive-page-title),
+#root .app-shell main > :is(
+  .page-header,
+  .page-title-row,
+  .bills-page-header
+) :is(h1, .page-header-main-title) {
+  --responsive-base-size: var(--page-title-size);
+  font-size: var(--page-title-size) !important;
+  font-family: var(--theme-heading-font, Georgia) !important;
+  font-weight: 600 !important;
+  font-style: normal !important;
+  line-height: var(--page-title-line-height) !important;
+  color: var(--page-title-color) !important;
+  text-align: center !important;
+  margin: 0 !important;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Consistent spacing after standalone titles */
+
+#root .app-shell main:not(:has(> .home-projected-card))
+> :is(h1, .responsive-page-title) {
+  margin-bottom: 14px !important;
+}
+
+/* Header action placement */
+
+#root .app-shell .page-header-action {
+  align-self: center;
+  justify-self: end;
+}
+
+#root .app-shell .page-back {
+  align-self: center;
+  justify-self: start;
+}
