@@ -1996,6 +1996,35 @@ code {
   box-sizing: border-box;
   overflow-x: clip;
 }
+.app-shell.theme-cherry-cola {
+  --mh-cherry-900: #350507;
+  --mh-cherry-800: #54050B;
+  --mh-cherry-700: #760910;
+  --mh-cherry-600: #A50812;
+  --mh-cola-900: #411509;
+  --mh-blush-400: #B94C50;
+  --mh-cream-100: #FFDFB5;
+  --mh-gold-400: #FFD18A;
+
+  --theme-text: var(--mh-cream-100) !important;
+  --theme-modal-text: var(--mh-cream-100) !important;
+  --theme-button-text: var(--mh-cream-100) !important;
+  --theme-separator-text: var(--mh-gold-400) !important;
+  --theme-border: var(--theme-card-border) !important;
+  --theme-shadow: 0 4px 12px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --theme-status-text: var(--mh-cream-100) !important;
+
+  isolation: isolate;
+  position: relative;
+  color-scheme: dark;
+  box-sizing: border-box;
+  overflow-x: clip;
+}
+
+#root:has(.app-shell.theme-cherry-cola) {
+  border-inline: 0;
+}
 
 #root:has(.app-shell.theme-moody-plum) {
   border-inline: 0;
