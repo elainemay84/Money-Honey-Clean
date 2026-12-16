@@ -5595,3 +5595,385 @@ body:has(.theme-glam)::after {
   opacity: 1;
   pointer-events: none;
 }
+
+/* ========================================
+   CHERRY COLA - FINAL COMPONENT STYLING
+   ======================================== */
+
+/* Wallpaper layering */
+
+.app-shell.theme-cherry-cola .theme-home-cherry-cola {
+  z-index: -1;
+  background-size: cover;
+  background-position: center top;
+}
+
+/* Glossy cherry-red page headers */
+
+#root .app-shell.theme-cherry-cola :is(
+  .page-header,
+  .bills-page-header,
+  .page-title-row
+) {
+  background: linear-gradient(180deg, #A50812, #54050B) !important;
+  border-radius: var(--theme-radius) !important;
+  box-shadow: inset 0 1px 0 #FFFFFF22, 0 4px 12px #35050755;
+}
+
+#root .app-shell.theme-cherry-cola :is(
+  .responsive-page-title,
+  .page-header h1,
+  .page-header-title-group h1,
+  .page-header-subtitle,
+  .page-title-row > h1,
+  main > h1
+) {
+  color: #FFDFB5 !important;
+  text-shadow: 0 1px 4px #350507;
+}
+
+/* Home cards */
+
+#root .app-shell.theme-cherry-cola :is(
+  .home-projected-card,
+  .home-bills-card,
+  .home-debt-card
+) {
+  background: linear-gradient(145deg, #760910F5, #350507F5) !important;
+  border-color: #FFD18A !important;
+  color: #FFDFB5 !important;
+}
+
+#root .app-shell.theme-cherry-cola :is(
+  .home-projected-card,
+  .home-bills-card,
+  .home-debt-card
+) :is(h2, h3, p, strong, span) {
+  color: #FFDFB5 !important;
+}
+
+/* Vanilla cream debt cards */
+
+#root .app-shell.theme-cherry-cola :is(
+  .debt-active-list > button,
+  .debt-paid-off
+) {
+  --theme-text: #54050B !important;
+  --theme-secondary-text: #704135 !important;
+  --theme-muted-text: #704135 !important;
+  background: linear-gradient(145deg, #FFF0DA, #FFDFB5) !important;
+  border-color: #C98B59 !important;
+  color: #54050B !important;
+}
+
+#root .app-shell.theme-cherry-cola :is(
+  .debt-active-list > button,
+  .debt-paid-off
+) :is(h2, h3, strong, p, span, small) {
+  color: #54050B !important;
+}
+
+/* Month separator bars */
+
+#root .app-shell.theme-cherry-cola :is(
+  .bill-list-month-heading,
+  .theme-month-separator
+) {
+  background: linear-gradient(145deg, #FFF0DA, #FFDFB5) !important;
+  border-color: #C98B59 !important;
+  color: #54050B !important;
+}
+
+#root .app-shell.theme-cherry-cola :is(
+  .bill-list-month-heading,
+  .theme-month-separator
+) :is(h2, h3, strong, span, p) {
+  color: #54050B !important;
+}
+
+/* Transaction shading */
+
+#root .app-shell.theme-cherry-cola .account-transaction-row-cleared {
+  background: #380608 !important;
+}
+
+#root .app-shell.theme-cherry-cola .account-transaction-row-uncleared {
+  background: #760910 !important;
+}
+
+#root .app-shell.theme-cherry-cola .account-transaction-row .account-transaction-income {
+  color: #B5E48A !important;
+}
+
+#root .app-shell.theme-cherry-cola .account-transaction-row-uncleared .account-transaction-income {
+  color: #FFD18A !important;
+}
+
+#root .app-shell.theme-cherry-cola .account-transaction-row-cleared > button[aria-pressed='true'] {
+  background: #397A42 !important;
+  border-color: #B5E48A !important;
+  color: #FFFFFF !important;
+}
+
+#root .app-shell.theme-cherry-cola .account-transaction-row-uncleared > button[aria-pressed='false'] {
+  background: transparent !important;
+  border-color: #FFD18A !important;
+  color: #FFD18A !important;
+}
+
+/* Glossy primary buttons */
+
+#root .app-shell.theme-cherry-cola :is(
+  .theme-primary-action,
+  .debt-fab-action,
+  .settings-secure-storage button,
+  .profile-action-button:not(.profile-action-button-secondary):not(.profile-action-button-danger)
+):not(:disabled):not(.theme-danger-action) {
+  background: linear-gradient(180deg, #C31824, #760910) !important;
+  border-color: #FFD18A !important;
+  color: #FFDFB5 !important;
+  box-shadow: inset 0 1px 0 #FFFFFF26, 0 3px 9px #35050766 !important;
+}
+
+#root .app-shell.theme-cherry-cola :is(
+  .theme-primary-action,
+  .debt-fab-action,
+  .settings-secure-storage button
+) :is(span, strong, svg) {
+  color: inherit !important;
+}
+
+#root .app-shell.theme-cherry-cola .debt-fab-action :is(
+  .debt-fab-label,
+  .debt-fab-circle
+) {
+  background: transparent !important;
+  color: #FFDFB5 !important;
+}
+
+/* Secondary buttons */
+
+#root .app-shell.theme-cherry-cola :is(
+  .theme-secondary-action,
+  .page-back,
+  .profile-action-button-secondary
+) {
+  background: #54050B !important;
+  border-color: #FFD18A !important;
+  color: #FFDFB5 !important;
+}
+
+/* Bills and appearance controls */
+
+#root .app-shell.theme-cherry-cola .bills-segmented-control {
+  background: #350507 !important;
+  border-color: #FFD18A !important;
+}
+
+#root .app-shell.theme-cherry-cola :is(
+  .bills-segmented-control button[aria-pressed='true'],
+  .settings-appearance-options button[aria-pressed='true'],
+  [role='tab'][aria-selected='true']
+) {
+  background: #FFDFB5 !important;
+  border-color: #FFD18A !important;
+  color: #54050B !important;
+}
+
+#root .app-shell.theme-cherry-cola :is(
+  .bills-segmented-control button[aria-pressed='false'],
+  .settings-appearance-options button[aria-pressed='false'],
+  [role='tab'][aria-selected='false']
+) {
+  background: #54050B !important;
+  border-color: #FFD18A !important;
+  color: #FFDFB5 !important;
+}
+
+#root .app-shell.theme-cherry-cola :is(
+  .bills-segmented-control button,
+  .settings-appearance-options button,
+  [role='tab']
+) :is(span, strong, svg) {
+  color: inherit !important;
+}
+
+/* Pay and Receive buttons */
+
+#root .app-shell.theme-cherry-cola .theme-status-action:not(.theme-status-action-recorded) {
+  background: #DCA18F !important;
+  border-color: #C98B59 !important;
+  color: #54050B !important;
+}
+
+#root .app-shell.theme-cherry-cola .theme-status-action-recorded {
+  background: #315E39 !important;
+  border-color: #A7D56A !important;
+  color: #F0FFE8 !important;
+}
+
+#root .app-shell.theme-cherry-cola .theme-status-action :is(span, strong, svg) {
+  color: inherit !important;
+}
+
+/* Navigation */
+
+#root .app-shell.theme-cherry-cola nav {
+  background: linear-gradient(180deg, #A50812, #350507) !important;
+  border-color: #FFD18A !important;
+}
+
+#root .app-shell.theme-cherry-cola nav > div {
+  color: #FFDFB5 !important;
+}
+
+#root .app-shell.theme-cherry-cola nav > .theme-nav-item-active {
+  color: #FFD18A !important;
+}
+
+/* Settings cards */
+
+#root .app-shell.theme-cherry-cola :is(
+  .settings-menu-list > button,
+  .theme-manual-card,
+  .account-overview-card
+) {
+  background: linear-gradient(145deg, #760910, #54050B) !important;
+  border-color: #C98B59 !important;
+  color: #FFDFB5 !important;
+}
+
+#root .app-shell.theme-cherry-cola :is(
+  .settings-menu-icon,
+  .settings-appearance-icon,
+  .theme-manual-icon
+) {
+  background: #A50812 !important;
+  color: #FFDFB5 !important;
+}
+
+#root .app-shell.theme-cherry-cola .settings-menu-chevron {
+  background: transparent !important;
+  color: #FFD18A !important;
+}
+
+/* Forms and dropdowns */
+
+#root .app-shell.theme-cherry-cola :is(
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+  select,
+  textarea,
+  option,
+  .font-picker-menu,
+  .font-picker-trigger,
+  .font-picker-option,
+  .payee-autocomplete-menu,
+  .payee-autocomplete-menu button
+) {
+  background: #380608 !important;
+  border-color: #C98B59 !important;
+  color: #FFDFB5 !important;
+}
+
+#root .app-shell.theme-cherry-cola :is(input, textarea)::placeholder {
+  color: #E6BFA9 !important;
+}
+
+#root .app-shell.theme-cherry-cola :is(
+  .font-picker-option[aria-selected='true'],
+  .font-picker-option:hover,
+  .payee-autocomplete-menu button[aria-selected='true']
+) {
+  background: #760910 !important;
+  color: #FFDFB5 !important;
+}
+
+#root .app-shell.theme-cherry-cola :is(
+  input[type='checkbox'],
+  input[type='radio']
+) {
+  accent-color: #A50812;
+}
+
+/* Dialogs */
+
+#root .app-shell.theme-cherry-cola [role='dialog'] {
+  background: linear-gradient(145deg, #760910, #350507) !important;
+  border-color: #FFD18A !important;
+  color: #FFDFB5 !important;
+}
+
+/* Progress indicators */
+
+#root .app-shell.theme-cherry-cola [role='progressbar'] {
+  background: #DCA18F !important;
+  border-color: #C98B59 !important;
+}
+
+#root .app-shell.theme-cherry-cola progress {
+  accent-color: #A50812;
+}
+
+#root .app-shell.theme-cherry-cola .debt-payment-history h3 {
+  color: #FFD18A !important;
+}
+
+#root .app-shell.theme-cherry-cola .debt-payment-history-status[data-status='Completed'] {
+  color: #B5E48A !important;
+}
+
+#root .app-shell.theme-cherry-cola .debt-payment-history-status[data-status='Pending'] {
+  color: #FFD18A !important;
+}
+
+/* File uploads */
+
+#root .app-shell.theme-cherry-cola input[type='file']::file-selector-button {
+  background: #A50812;
+  border: 1px solid #FFD18A;
+  color: #FFDFB5;
+}
+
+/* Profile reset and delete screens */
+
+#root .app-shell.theme-cherry-cola .profile-action-secondary {
+  color: #E6BFA9 !important;
+}
+
+#root .app-shell.theme-cherry-cola .profile-action-code {
+  color: #FFDFB5 !important;
+}
+
+#root .app-shell.theme-cherry-cola .profile-action-success {
+  color: #B5E48A !important;
+}
+
+#root .app-shell.theme-cherry-cola :is(
+  .theme-danger-action,
+  .debt-delete-action,
+  .profile-action-button-danger
+):not(:disabled) {
+  background: #921C28 !important;
+  border-color: #FFADB2 !important;
+  color: #FFFFFF !important;
+}
+
+#root .app-shell.theme-cherry-cola .profile-action-button:disabled {
+  background: #594046 !important;
+  color: #E6BFA9 !important;
+  box-shadow: none !important;
+}
+
+/* Secure storage */
+
+.financial-storage-upgrade.theme-cherry-cola {
+  background: linear-gradient(145deg, #760910, #350507) !important;
+  border-color: #FFD18A !important;
+  color: #FFDFB5 !important;
+}
+
+.financial-storage-upgrade.theme-cherry-cola :is(h1, p, li, label) {
+  color: #FFDFB5 !important;
+}
+
+/* End Cherry Cola */
