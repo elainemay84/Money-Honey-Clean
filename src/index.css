@@ -6103,3 +6103,17 @@ div[style*="155, 121, 85"],
     transparent
   ) !important;
 }
+
+/* Moody Plum - Consistent Page Titles */
+
+#root .app-shell.theme-moody-plum :is(
+  .responsive-page-title,
+  .page-header > h1,
+  .page-header-title-group > h1,
+  .page-title-row > h1,
+  main > h1
+) {
+  color: #D3AD76 !important;
+  font-family: var(--theme-heading-font) !important;
+  font-style: normal !important;
+}
