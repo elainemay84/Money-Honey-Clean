@@ -428,6 +428,9 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
       {activeTheme.themeId === 'moody-plum' && (
         <span className={`theme-artwork ${activePage === 'Home' ? 'theme-home-floral' : 'theme-interior-floral'}`} aria-hidden="true" />
       )}
+        {activeTheme.themeId === 'cherry-cola' && activePage === 'Home' && (
+  <span className="theme-artwork theme-home-cherry-cola" aria-hidden="true" />
+)}
       <PendingOperationNotice />
       {indexedSession && syncError && (
         <section role="alert" aria-label="Financial storage recovery">
