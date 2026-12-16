@@ -5977,3 +5977,46 @@ body:has(.theme-glam)::after {
 }
 
 /* End Cherry Cola */
+
+/* Cherry Cola - Backup and Debt Detail Corrections */
+
+#root .app-shell.theme-cherry-cola .backup-page section > button,
+#root .app-shell.theme-cherry-cola .backup-page button[style*="184, 117, 34"],
+#root .app-shell.theme-cherry-cola [aria-label$=" debt details"] > button:last-child {
+  background: linear-gradient(180deg, #C31824, #760910) !important;
+  border-color: #FFD18A !important;
+  color: #FFDFB5 !important;
+}
+
+/* Outstanding balance */
+
+#root .app-shell.theme-cherry-cola [aria-label$=" debt details"] > div:nth-child(2) {
+  background: linear-gradient(145deg, #FFF0DA, #FFDFB5) !important;
+  color: #54050B !important;
+}
+
+#root .app-shell.theme-cherry-cola [aria-label$=" debt details"] > div:nth-child(2) * {
+  color: #54050B !important;
+}
+
+/* Secondary debt labels */
+
+#root .app-shell.theme-cherry-cola [aria-label$=" debt details"] div[style*="155, 121, 85"],
+#root .app-shell.theme-cherry-cola [aria-label$=" debt details"] div[style*="121, 80, 42"] {
+  color: #E6BFA9 !important;
+}
+
+/* Close button */
+
+#root .app-shell.theme-cherry-cola button[aria-label="Close debt details"] {
+  background: #FFDFB5 !important;
+  color: #54050B !important;
+}
+
+/* Pay Off Balance and Confirm Payoff */
+
+#root .app-shell.theme-cherry-cola [aria-label$=" debt details"] button[style*="110, 154, 114"] {
+  background: #315E39 !important;
+  border-color: #A7D56A !important;
+  color: #FFFFFF !important;
+}
