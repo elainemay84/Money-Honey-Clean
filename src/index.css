@@ -6316,3 +6316,91 @@ div[style*="155, 121, 85"],
   opacity: 1;
   pointer-events: none;
 }
+
+/* =========================================
+   LAVENDER LEMONADE - COMPONENT STYLING
+   ========================================= */
+
+/* Page title bars */
+#root .app-shell.theme-lavender-garden :is(
+  .page-header,
+  .bills-page-header,
+  .page-title-row
+) {
+  background: linear-gradient(180deg, #794597, #51265F) !important;
+  border-radius: var(--theme-radius) !important;
+  color: #FFF4FC !important;
+  box-shadow: inset 0 1px 0 #FFFFFF33,
+              0 4px 12px #51265F44;
+}
+
+/* Readable page titles */
+#root .app-shell.theme-lavender-garden :is(
+  .page-header,
+  .bills-page-header,
+  .page-title-row,
+  .responsive-page-title
+) :is(h1, h2) {
+  color: #FFF4FC !important;
+}
+
+#root .app-shell.theme-lavender-garden .responsive-page-title {
+  color: #FFF4FC !important;
+  text-shadow: 0 2px 5px #301439;
+}
+
+/* Fully opaque Home cards */
+#root .app-shell.theme-lavender-garden :is(
+  .home-projected-card,
+  .home-bills-card,
+  .home-debt-card
+) {
+  background: #F3E5F5 !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  border-color: #B48ACE !important;
+  color: #301439 !important;
+}
+
+/* Debt and Settings cards */
+#root .app-shell.theme-lavender-garden :is(
+  .debt-active-list > button,
+  .debt-paid-off,
+  .settings-menu-list > button,
+  .theme-manual-card,
+  .account-overview-card
+) {
+  background: #F3E5F5 !important;
+  border-color: #B48ACE !important;
+  color: #301439 !important;
+}
+
+/* Primary action buttons */
+#root .app-shell.theme-lavender-garden :is(
+  .theme-primary-action,
+  .debt-fab-action
+) {
+  background: linear-gradient(145deg, #9370BA, #794597) !important;
+  color: #FFFFFF !important;
+  border-color: #B48ACE !important;
+}
+
+/* Unselected tabs */
+#root .app-shell.theme-lavender-garden :is(
+  button[aria-pressed='false'],
+  [role='tab'][aria-selected='false']
+) {
+  background: #E5CDEB !important;
+  color: #51265F !important;
+  border-color: #B48ACE !important;
+}
+
+/* Selected tabs */
+#root .app-shell.theme-lavender-garden :is(
+  button[aria-pressed='true'],
+  [role='tab'][aria-selected='true']
+) {
+  background: #794597 !important;
+  color: #FFFFFF !important;
+  border-color: #B48ACE !important;
+}
