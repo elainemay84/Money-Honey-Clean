@@ -559,12 +559,23 @@ export const THEME_STYLES = {
     buttonText: '#FFFDF5'
   },
   'lavender-garden': {
-    shadow: '0 7px 18px rgba(59, 49, 80, 0.13)',
-    pattern: 'radial-gradient(ellipse at 10px 10px, rgba(139, 118, 174, 0.13) 0 3px, transparent 3.5px), radial-gradient(ellipse at 22px 22px, rgba(114, 143, 111, 0.1) 0 3px, transparent 3.5px)',
-    patternSize: '34px 36px',
-    nav: '#4B3E68',
-    buttonText: '#FFFFFF'
-  },
+  shadow: '0 7px 18px rgba(81, 38, 95, 0.18)',
+  cardBackground: 'linear-gradient(145deg, #F3E5F5 0%, #E5CDEB 100%)',
+  pattern: 'url("/themes/lavender-lemonade/lavender-lemonade-interior.png")',
+  homePattern: 'url("/themes/lavender-lemonade/lavender-lemonade-home.png")',
+  previewHomePattern: 'url("/themes/lavender-lemonade/lavender-lemonade-home.png")',
+  interiorPattern: 'url("/themes/lavender-lemonade/lavender-lemonade-interior.png")',
+  patternSize: 'cover',
+  border: '#B48ACE',
+  cardBorder: '#C4A0D5',
+  dividerColor: '#B48ACE',
+  clearedTransactionBackground: '#E0D4EB',
+  unclearedTransactionBackground: '#F3E5F5',
+  transactionIncomeText: '#28623B',
+  transactionExpenseText: '#9C2947',
+  nav: '#51265F',
+  buttonText: '#FFFFFF'
+},
 'cherry-cola': {
   shadow: '0 10px 24px rgba(40, 0, 5, 0.35)',
   cardBackground: 'linear-gradient(145deg, #760910 0%, #54050B 55%, #350507 100%)',
