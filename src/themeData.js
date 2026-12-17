@@ -691,7 +691,7 @@ const extraPresets = [
   ['preppy-navy', 'Indigo Affair', 'A sophisticated affair with deep indigo, luxurious textures, timeless porcelain and understated gold.', '#0B1B3D', '#F7F4EC', '#C2A569', '#0B1B3D', 'playfairDisplay', 'montserrat'],
   ['coastal-clean', 'Coastal Clean', 'Sea glass and sand', '#EAF4F3', '#FFFFFF', '#4C9A99', '#244346', 'josefinSans', 'workSans'],
   ['sunflower-farmhouse', 'Sunflower Farmhouse', 'Sunflower, cream, and denim', '#FFF5D9', '#FFFDF5', '#C79524', '#4B4028', 'amaticSc', 'nunito'],
-  ['lavender-garden', 'Lavender Garden', 'Lavender, sage, and ivory', '#F1ECF8', '#FFFFFF', '#8B76AE', '#3B3150', 'cormorantGaramond', 'quicksand'],
+ ['lavender-garden', 'Lavender Lemonade', 'A playful lilac patio with fresh lemonade, blooming purple flowers and warm summer string lights.', '#B48ACE', '#F3E5F5', '#794597', '#301439', 'cormorantGaramond', 'quicksand'],
   ['cherry-cola', 'Cherry Cola', 'Vintage soda-fountain glamour with glossy cherry reds, rich cola browns and warm vanilla cream.', '#411509', '#54050B', '#A50812', '#FFDFB5', 'dancingScript', 'dmSans']
 ].map(([id, name, description, background, card, accent, text, headingFont, bodyFont]) => ({
   id,
