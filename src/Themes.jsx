@@ -262,12 +262,21 @@ function ManualThemePreview({ settings, background, colors }) {
   const body = FONT_STYLES[settings.bodyFont]?.family ?? FONT_STYLES.modernSans.family
   return (
     <div className="manual-theme-live-preview" style={{ display: 'grid', gap: 7, textAlign: 'left' }}>
+      <style>{`
+        #root .app-shell.theme-customized .manual-theme-editor [data-manual-preview-color][data-manual-preview-color],
+        #root .app-shell.theme-customized .manual-theme-editor [data-manual-preview-color][data-manual-preview-color] :is(span, strong) {
+          color: var(--manual-preview-color) !important;
+        }
+        #root .app-shell.theme-customized .manual-theme-editor [data-manual-preview-font][data-manual-preview-font] {
+          font-family: var(--manual-preview-font) !important;
+        }
+      `}</style>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <strong style={{ fontSize: 12 }}>Live Preview</strong>
         <div style={{ display: 'flex', gap: 4 }}>
           {['Home', 'Interior'].map(name => (
-            <button key={name} type="button" aria-pressed={page === name} onClick={() => setPage(name)}
-              style={{ ...field, padding: '5px 8px', fontSize: 11, background: page === name ? colors.accent : colors.card, color: previewTextColor(page === name ? colors.accent : colors.card) }}>
+            <button key={name} type="button" aria-pressed={page === name} onClick={() => setPage(name)} data-manual-preview-color
+              style={{ ...field, padding: '5px 8px', fontSize: 11, background: page === name ? colors.accent : colors.card, '--manual-preview-color': previewTextColor(page === name ? colors.accent : colors.card) }}>
               {name}
             </button>
           ))}
@@ -277,16 +286,16 @@ function ManualThemePreview({ settings, background, colors }) {
         {background.type === 'image' && photo && (
           <img src={photo} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: imageOpacity(opacity) / 100, zIndex: -1, pointerEvents: 'none' }} />
         )}
-        <strong style={{ fontFamily: heading, fontSize: 19, textAlign: 'center', color: previewTextColor(colors.background), textShadow: '0 1px 4px rgba(0,0,0,.25)' }}>
+        <strong data-manual-preview-color data-manual-preview-font style={{ '--manual-preview-font': heading, '--manual-preview-color': textColor, fontSize: 19, textAlign: 'center', textShadow: '0 1px 4px rgba(0,0,0,.25)' }}>
           {isHome ? 'Money, Honey' : 'Accounts'}
         </strong>
-        <div style={{ background: colors.card, color: textColor, padding: 11, borderRadius: 9, fontSize: 12, fontWeight: 'bold' }}>
+        <div data-manual-preview-color data-manual-preview-font style={{ background: colors.card, '--manual-preview-color': textColor, '--manual-preview-font': body, padding: 11, borderRadius: 9, fontSize: 12, fontWeight: 'bold' }}>
           {isHome ? 'Account Balance' : 'Account Details'}
         </div>
-        <div style={{ background: isHome ? `color-mix(in srgb, ${colors.card} 60%, transparent)` : colors.card, color: textColor, padding: 11, borderRadius: 9, fontSize: 12, fontWeight: 'bold' }}>
+        <div data-manual-preview-color data-manual-preview-font style={{ background: isHome ? `color-mix(in srgb, ${colors.card} 65%, transparent)` : colors.card, '--manual-preview-color': textColor, '--manual-preview-font': body, padding: 11, borderRadius: 9, fontSize: 12, fontWeight: 'bold' }}>
           {isHome ? 'Debt Journey' : 'Recent Transactions'}
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-around', gap: 3, padding: 7, borderRadius: 8, background: colors.tabs, color: previewTextColor(colors.tabs), fontSize: 10 }}>
+        <div data-manual-preview-color style={{ display: 'flex', justifyContent: 'space-around', gap: 3, padding: 7, borderRadius: 8, background: colors.tabs, '--manual-preview-color': previewTextColor(colors.tabs), fontSize: 10 }}>
           <span>Home</span><span>Accounts</span><span>Bills</span><span>Debt</span>
         </div>
       </div>
@@ -324,22 +333,30 @@ export default function Themes({
 
   useEffect(() => {
     if (!statusMessage) return undefined
-    const timer = window.setTimeout(() => setStatusMessage(''), 2200)
+    const timer = window.setTimeout(() => setStatusMessage(''), 6500)
     return () => window.clearTimeout(timer)
   }, [statusMessage])
 
   function commitTheme(settingsToSave, nextThemes, onSuccess = () => {}, preview = settings) {
     if (!indexedSession) {
+      let savedList = false
       try {
         setSaveError('')
-        if (nextThemes) setCustomThemes(saveCustomThemes(nextThemes))
+        if (nextThemes) {
+          saveCustomThemes(nextThemes, storage)
+          setCustomThemes(nextThemes)
+          savedList = true
+        }
         if (settingsToSave) onSave(settingsToSave)
         onSuccess()
         if (settingsToSave) setStatusMessage('Theme saved!')
       } catch (error) {
-        setSaveError(error.name === 'QuotaExceededError'
+        const message = error.name === 'QuotaExceededError'
           ? 'Theme storage is full. Try smaller photos or remove an unused custom theme.'
-          : error.message || 'This theme could not be saved.')
+          : error.message || 'This theme could not be saved.'
+        setSaveError(savedList && settingsToSave
+          ? 'Saved in My Saved Themes, but could not apply it. ' + message
+          : message)
       }
       return
     }
@@ -367,7 +384,9 @@ export default function Themes({
       onSuccess()
       if (settingsToSave) setStatusMessage('Theme saved!')
     } catch (error) {
-      setSaveError(error.message)
+      setSaveError(error.name === 'QuotaExceededError'
+        ? 'Theme storage is full. Try smaller photos or remove an unused custom theme.'
+        : error.message || 'This theme could not be saved.')
     } finally {
       saving.current = false
       setIsSaving(false)
@@ -421,8 +440,14 @@ export default function Themes({
   }
 
   function saveAsNew() {
+    setStatusMessage('')
+    setSaveError('')
     const name = customName.trim()
-    if (!name || uploading.current) return
+    if (uploading.current) return
+    if (!name) {
+      setSaveError('Enter a custom theme name at the top before saving.')
+      return
+    }
     const customTheme = {
       id: `custom-${Date.now()}`,
       name,
@@ -439,6 +464,8 @@ export default function Themes({
   }
 
   function updateSelected() {
+    setStatusMessage('')
+    setSaveError('')
     if (!editingCustomId || uploading.current) return
     const existing = customThemes.find(theme => theme.id === editingCustomId)
     if (!existing) return
@@ -512,7 +539,7 @@ export default function Themes({
 
   return (
     <main inert={isSaving || isUploading || undefined} aria-busy={isSaving || isUploading || undefined} style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
-      {saveError && <p role="alert">{saveError}</p>}
+      {!manualMode && saveError && <p role="alert">{saveError}</p>}
       <PageHeader
         className={manualMode ? 'manual-theme-header' : 'themes-page-header'}
         backLabel={manualMode ? 'Themes & Fonts' : 'Settings'}
@@ -642,7 +669,7 @@ const previewText = theme.id === 'sage-stone' ? '#fffaf2' : theme.id === 'glam' 
                 ['gradient', 'Gradient'],
                 ['image', 'Custom Image']
               ].map(([type, label]) => (
-                <button key={type} type="button" aria-pressed={editorBackground.type === type}
+                <button key={type} type="button" data-manual-preview-color aria-pressed={editorBackground.type === type}
                   onClick={() => {
                     if (type === editorBackground.type) return
                     updateBackground({
@@ -661,7 +688,7 @@ const previewText = theme.id === 'sage-stone' ? '#fffaf2' : theme.id === 'glam' 
                   }}
                   style={{ ...field, fontSize: 11, padding: '8px 4px',
                     background: editorBackground.type === type ? editorColors.accent : editorColors.card,
-                    color: previewTextColor(editorBackground.type === type ? editorColors.accent : editorColors.card),
+                    '--manual-preview-color': previewTextColor(editorBackground.type === type ? editorColors.accent : editorColors.card),
                     fontWeight: editorBackground.type === type ? 'bold' : 'normal'
                   }}>
                   {label}
@@ -764,7 +791,7 @@ const previewText = theme.id === 'sage-stone' ? '#fffaf2' : theme.id === 'glam' 
           ))}
         </div>
         <div className="manual-theme-actions" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 10 }}>
-          <button type="button" className="theme-primary-action" onClick={saveAsNew} disabled={!customName.trim() || isUploading} style={{ ...field, background: '#B87522', color: '#FFFFFF', fontWeight: 'bold', cursor: 'pointer' }}>
+          <button type="button" className="theme-primary-action" onClick={saveAsNew} disabled={isUploading || isSaving} style={{ ...field, background: '#B87522', color: '#FFFFFF', fontWeight: 'bold', cursor: 'pointer' }}>
             Save as New
           </button>
           <button
@@ -776,6 +803,11 @@ const previewText = theme.id === 'sage-stone' ? '#fffaf2' : theme.id === 'glam' 
             Update Selected
           </button>
         </div>
+        {saveError && (
+          <p role="alert" style={{ margin: '9px 0 0', color: 'var(--theme-danger-text)', fontSize: 12, fontWeight: 'bold' }}>
+            {saveError}
+          </p>
+        )}
         {statusMessage && (
           <p role="status" style={{ margin: '9px 0 0', color: '#3E7857', fontSize: 12, fontWeight: 'bold' }}>
             {statusMessage}
