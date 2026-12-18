@@ -379,7 +379,7 @@ export default function Themes({
           Choose a look for Money Honey.
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-          {THEME_PRESETS.map(theme => {
+   {[...THEME_PRESETS].sort((a, b) => a.name.localeCompare(b.name)).map(theme => {
             const style = getThemeStyle(theme.id)
             const homeArtwork = style.previewHomePattern ?? style.homePattern
             const fallbackPattern = theme.id !== 'funky-pop' && theme.id !== 'pink-sugar'
