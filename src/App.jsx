@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from 'react'
 import Accounts from './Accounts'
 import HomeAddMenu from './HomeAddMenu'
@@ -64,6 +63,28 @@ function readBillSchedules(storage, indexedSession) {
     : loadBillData(createDemoBills(), storage)
 }
 
+// Only image artwork is faded; the page and all foreground cards remain opaque.
+function manualWallpaper(theme, page) {
+  const style = theme.backgroundStyle
+  if (style?.type !== 'image') return 'none'
+  const home = page === 'Home'
+  const photo = home || style.useSameImage ? style.homeImage : style.interiorImage
+  if (typeof photo !== 'string' || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(photo)) return 'none'
+  const rawOpacity = home ? style.homeOpacity : style.interiorOpacity
+  const opacity = typeof rawOpacity === 'number' && Number.isFinite(rawOpacity)
+    ? Math.min(100, Math.max(0, rawOpacity)) / 100
+    : 1
+  if (opacity === 0) return 'none'
+  if (opacity === 1) return `url("${photo}")`
+  const base = theme.colors.background
+  const hex = /^#[0-9a-f]{6}$/i.test(base) ? base : '#F3F4F6'
+  const red = parseInt(hex.slice(1, 3), 16)
+  const green = parseInt(hex.slice(3, 5), 16)
+  const blue = parseInt(hex.slice(5, 7), 16)
+  const overlay = `rgba(${red}, ${green}, ${blue}, ${1 - opacity})`
+  return `linear-gradient(${overlay}, ${overlay}), url("${photo}")`
+}
+
 function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
   const shellRef = useRef(null)
   const navRef = useRef(null)
@@ -92,15 +113,28 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
   const [integrationNotice, setIntegrationNotice] = useState('')
   const [syncError, setSyncError] = useState('')
   const activeTheme = themePreview ?? themeSettings
-  const themeStyle = getThemeStyle(activeTheme.themeId)
   const isCustomTheme = activeTheme.themeId.startsWith('custom-')
+  const isManualPreview = activePage === 'Settings' && settingsView === 'manual-theme' && themePreview !== null
+  const usesManualStyle = isCustomTheme || isManualPreview
+  // Never inherit preset-specific Honey Classic colors for a custom theme.
+  const themeStyle = usesManualStyle
+    ? {
+        shadow: '0 8px 20px rgba(0, 0, 0, 0.14)',
+        clearedTransactionBackground: activeTheme.colors.card,
+        unclearedTransactionBackground: `color-mix(in srgb, ${activeTheme.colors.card} 88%, ${activeTheme.colors.accent})`
+      }
+    : getThemeStyle(activeTheme.themeId)
   const themeBackground = getThemeBackground(activeTheme)
   const isGradientBackground = activeTheme.backgroundStyle?.type === 'gradient'
-  const themeBackgroundImage = isGradientBackground
+  const isImageBackground = usesManualStyle && activeTheme.backgroundStyle?.type === 'image'
+  const themeBackgroundImage = isImageBackground
+    ? manualWallpaper(activeTheme, activePage)
+    : isGradientBackground
     ? themeBackground
-    : isCustomTheme ? 'none' : getThemeBackgroundPattern(themeStyle, activePage)
-  const themeBackgroundSize = isGradientBackground || isCustomTheme ? 'auto' : themeStyle.patternSize
-  const themeNavigation = isCustomTheme
+    : usesManualStyle ? 'none' : getThemeBackgroundPattern(themeStyle, activePage)
+  const themeBackgroundSize = isImageBackground ? 'cover'
+    : isGradientBackground || usesManualStyle ? 'auto' : themeStyle.patternSize
+  const themeNavigation = usesManualStyle
     ? activeTheme.colors.tabs ?? activeTheme.colors.accent
     : themeStyle.nav
   const navigationColors = themeStyle.navActive && themeStyle.navInactive
@@ -380,7 +414,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
   return (
     <div
       ref={shellRef}
-      className={`app-shell appearance-${appearanceSize} theme-${activeTheme.themeId} theme-typography theme-customized`}
+      className={`app-shell appearance-${appearanceSize} theme-${isManualPreview && !isCustomTheme ? 'manual-preview' : activeTheme.themeId} theme-typography theme-customized${usesManualStyle ? ' theme-manual' : ''}`}
       style={{
       boxSizing: 'border-box',
       color: activeTheme.colors.text,
@@ -404,13 +438,13 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
       '--theme-border': themeStyle.border ?? `${activeTheme.colors.accent}66`,
       '--theme-heading-font': FONT_STYLES[activeTheme.headingFont].family,
       '--theme-body-font': FONT_STYLES[activeTheme.bodyFont].family,
-      '--theme-line-spacing': LINE_SPACING[activeTheme.lineSpacing ?? 'normal'],
+      '--theme-line-spacing': LINE_SPACING[usesManualStyle ? 'normal' : activeTheme.lineSpacing ?? 'normal'],
       '--theme-radius': MASTER_LAYOUT.cardRadius,
       '--theme-shadow': themeStyle.shadow,
-      '--theme-pattern': isGradientBackground
+      '--theme-pattern': usesManualStyle ? themeBackgroundImage : isGradientBackground
         ? themeBackground
-        : isCustomTheme ? 'none' : themeStyle.pattern,
-      '--theme-pattern-size': isGradientBackground || isCustomTheme ? 'auto' : themeStyle.patternSize,
+        : themeStyle.pattern,
+      '--theme-pattern-size': usesManualStyle ? themeBackgroundSize : isGradientBackground ? 'auto' : themeStyle.patternSize,
       '--theme-nav': themeNavigation,
       '--theme-nav-text': navigationColors.inactive,
       '--theme-nav-active': navigationColors.active,
@@ -424,8 +458,27 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
       '--theme-page-background-size': themeBackgroundSize
     }}
     >
+      {usesManualStyle && (
+        <style>{`
+          body:has(.app-shell.theme-manual)::before {
+            background-position: center;
+            background-repeat: no-repeat;
+          }
+          :is(#root, body) .app-shell.theme-manual main:has(.home-projected-card) > section:not(.debt-active-list):not(.debt-payment-history):not(.page-header):not(.bills-page-header) {
+            background: var(--theme-card) !important;
+          }
+          :is(#root, body) .app-shell.theme-manual main:has(.home-projected-card) > section:is(.home-projected-card, .home-bills-card, .home-debt-card):not(.debt-active-list):not(.debt-payment-history):not(.page-header):not(.bills-page-header),
+          :is(#root, body) .app-shell.theme-manual main .home-debt-card {
+            background: color-mix(in srgb, var(--theme-card) 65%, transparent) !important;
+            background-image: none !important;
+            opacity: 1 !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+          }
+        `}</style>
+      )}
       <div className="app-scroll">
-      {activeTheme.themeId === 'moody-plum' && (
+      {!usesManualStyle && activeTheme.themeId === 'moody-plum' && (
         <span className={`theme-artwork ${activePage === 'Home' ? 'theme-home-floral' : 'theme-interior-floral'}`} aria-hidden="true" />
       )}
       <PendingOperationNotice />
@@ -1243,3 +1296,4 @@ export default function App({ indexedSession = null, onStartStorageUpgrade = nul
     ? <DebtStorageReview report={report} storage={readStorage} onRetry={() => setReport(inspectFinancialStorage(readStorage))} />
     : <MainApp indexedSession={indexedSession} onStartStorageUpgrade={onStartStorageUpgrade} />
 }
+
