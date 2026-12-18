@@ -7138,3 +7138,18 @@ main:has(.home-projected-card) > .responsive-page-title {
 }
 
 /* End universal Debt Journey progress bar */
+
+/* Side B — artwork and preview */
+
+body:has(.app-shell.theme-modern-minimal)::before {
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+#root .theme-preview[style*="/themes/side-b/home.png"] {
+  background-image: linear-gradient(rgba(0,0,0,0.25), rgba(0,0,0,0.25)), var(--preview-pattern) !important;
+  background-position: center, center 52% !important;
+  background-size: cover, cover !important;
+  --preview-text: #F2E1C8 !important;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.65);
+}
