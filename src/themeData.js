@@ -737,7 +737,7 @@ const extraPresets = [
   ['retro-groovy', 'Good Vibrations', 'A groovy 70s escape with retro rainbow waves, golden sunbursts, vintage teal and warm vanilla cream.', '#FCE8BD', '#FFF3D8', '#B84420', '#582B18', 'shrikhand', 'outfit'],
   ['modern-minimal', 'Modern Minimal', 'Stone, white, and ink', '#F3F3F0', '#FFFFFF', '#5D6670', '#24272B', 'montserrat', 'dmSans'],
   ['preppy-navy', 'Indigo Affair', 'A sophisticated affair with deep indigo, luxurious textures, timeless porcelain and understated gold.', '#0B1B3D', '#F7F4EC', '#C2A569', '#0B1B3D', 'playfairDisplay', 'montserrat'],
-['coastal-clean', 'Saltwater Soul', 'A peaceful coastal escape with weathered beach cottages, golden dunes, sea glass and ocean breezes.', '#D4BD9F', '#F0E5D5', '#405E68', '#493C30', 'cormorantGaramond', 'dmSans'],
+['coastal-clean', 'Saltwater Soul', 'A peaceful coastal escape with weathered beach cottages, golden dunes, sea glass and ocean breezes.', '#D4BD9F', '#F0E5D5', '#405E68', '#493C30', 'caveat', 'josefinSans'],
   ['sunflower-farmhouse', 'Sunflower Farmhouse', 'Sunflower, cream, and denim', '#FFF5D9', '#FFFDF5', '#C79524', '#4B4028', 'amaticSc', 'nunito'],
   ['lavender-garden', 'Lavender Lemonade', 'A playful lilac patio with fresh lemonade, blooming purple flowers and warm summer string lights.', '#B48ACE', '#F3E5F5', '#794597', '#301439', 'cormorantGaramond', 'quicksand'],
   ['cherry-cola', 'Cherry Cola', 'Vintage soda-fountain glamour with glossy cherry reds, rich cola browns and warm vanilla cream.', '#411509', '#54050B', '#A50B12', '#FFDFB5', 'dancingScript', 'dmSans'],
