@@ -598,7 +598,30 @@ patternSize: 'cover',
   statusBar: '#54050B',
   buttonText: '#FFDFB5'
 }
-}
+  },
+  'crisco': {
+    shadow: '0 10px 24px rgba(43, 20, 35, 0.35)',
+    cardBackground: 'linear-gradient(145deg, #593644 0%, #432B35 100%)',
+    pattern: 'url("/themes/crisco/secondary.png")',
+    homePattern: 'url("/themes/crisco/home.png")',
+    interiorPattern: 'url("/themes/crisco/secondary.png")',
+    previewHomePattern: 'url("/themes/crisco/home.png")',
+    patternSize: 'cover',
+    cardBorder: 'rgba(224, 207, 203, 0.75)',
+    dividerColor: 'rgba(224, 207, 203, 0.35)',
+    clearedTransactionBackground: '#432B35',
+    unclearedTransactionBackground: '#754C61',
+    transactionIncomeText: '#A7D9BE',
+    transactionPendingText: '#FFD0E7',
+    secondaryText: '#E4C6D3',
+    warningText: '#FFABC8',
+    nav: 'linear-gradient(145deg, #285B56 0%, #193E3C 100%)',
+    navActive: '#FFD0E7',
+    navInactive: '#FFF0DF',
+    statusBar: '#432B35',
+    buttonText: '#FFF0DF'
+  }
+}}
 
 export function getThemeStyle(themeId) {
   return THEME_STYLES[themeId] ?? THEME_STYLES['honey-classic']
