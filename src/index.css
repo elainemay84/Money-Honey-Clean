@@ -6398,7 +6398,7 @@ div[style*="155, 121, 85"],
 
 /* Unselected tabs */
 #root .app-shell.theme-lavender-garden :is(
-  button[aria-pressed='false'],
+  button[aria-pressed='false']:not(.theme-preview),
   [role='tab'][aria-selected='false']
 ) {
   background: #E5CDEB !important;
@@ -6408,7 +6408,7 @@ div[style*="155, 121, 85"],
 
 /* Selected tabs */
 #root .app-shell.theme-lavender-garden :is(
-  button[aria-pressed='true'],
+  button[aria-pressed='true']:not(.theme-preview),
   [role='tab'][aria-selected='true']
 ) {
   background: #794597 !important;
