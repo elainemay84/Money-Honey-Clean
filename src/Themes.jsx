@@ -47,3 +47,794 @@ function FontPicker({ label, value, onChange }) {
     function closePicker(event) {
       if (!pickerRef.current?.contains(event.target)) setIsOpen(false)
     }
+
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') setIsOpen(false)
+    }
+
+    document.addEventListener('mousedown', closePicker)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('mousedown', closePicker)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [])
+
+  function chooseFont(fontValue) {
+    onChange(fontValue)
+    setIsOpen(false)
+    setQuery('')
+  }
+
+  return (
+    <label className="font-picker-field">
+      {label}
+      <span ref={pickerRef} className="font-picker">
+        <button
+          type="button"
+          className="font-picker-trigger"
+          aria-haspopup="listbox"
+          aria-expanded={isOpen}
+          onClick={() => setIsOpen(open => !open)}
+          style={{ fontFamily: selectedFont.family }}
+        >
+          <span>{selectedFont.label}</span>
+          <span aria-hidden="true">⌄</span>
+        </button>
+        {isOpen && (
+          <span className="font-picker-menu" role="listbox" aria-label={`${label} options`}>
+            <input
+              type="search"
+              aria-label={`Search ${label.toLowerCase()}s`}
+              placeholder="Search fonts"
+              value={query}
+              onChange={event => setQuery(event.target.value)}
+              className="font-picker-search"
+              autoFocus
+            />
+            <span className="font-picker-options">
+              {fonts.length ? fonts.map(([fontValue, font]) => (
+                <button
+                  key={fontValue}
+                  type="button"
+                  role="option"
+                  aria-selected={value === fontValue}
+                  className="font-picker-option"
+                  onClick={() => chooseFont(fontValue)}
+                  style={{ fontFamily: font.family }}
+                >
+                  <span>{font.label}</span>
+                  {value === fontValue && <span aria-label="Selected">✓</span>}
+                </button>
+              )) : (
+                <span className="font-picker-empty">No fonts found</span>
+              )}
+            </span>
+          </span>
+        )}
+      </span>
+    </label>
+  )
+}
+
+function colorsFor(settings) {
+  return {
+    background: settings.colors.background,
+    glow: settings.colors.glow ?? settings.colors.background,
+    accent: settings.colors.accent,
+    tabs: settings.colors.tabs ?? settings.colors.accent,
+    card: settings.colors.card,
+    text: settings.colors.text
+  }
+}
+
+function backgroundStyleFor(settings) {
+  const saved = settings.backgroundStyle
+  if (saved?.type === 'image') {
+    return {
+      type: 'image',
+      color1: settings.colors.background,
+      color2: settings.colors.background,
+      direction: 'diagonal',
+      homeImage: saved.homeImage ?? '',
+      interiorImage: saved.interiorImage ?? '',
+      useSameImage: saved.useSameImage ?? false,
+      homeOpacity: imageOpacity(saved.homeOpacity),
+      interiorOpacity: imageOpacity(saved.interiorOpacity)
+    }
+  }
+  if (saved?.type === 'gradient') {
+    return {
+      type: 'gradient',
+      color1: saved.color1 ?? settings.colors.background,
+      color2: saved.color2 ?? settings.colors.background,
+      direction: saved.direction ?? 'diagonal'
+    }
+  }
+  return {
+    type: 'solid',
+    color1: settings.colors.background,
+    color2: settings.colors.background,
+    direction: 'diagonal'
+  }
+}
+
+function imageOpacity(value) {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(0, Math.min(100, value))
+    : 100
+}
+
+// Keep photos small enough for the existing theme storage and backups.
+async function resizeWallpaper(file) {
+  if (!file || (file.type && !file.type.startsWith('image/'))) {
+    throw new Error('Please select an image file.')
+  }
+  const objectUrl = URL.createObjectURL(file)
+  try {
+    const image = new Image()
+    await new Promise((resolve, reject) => {
+      image.onload = resolve
+      image.onerror = () => reject(new Error('This photo could not be opened. Try a JPG, PNG or WebP.'))
+      image.src = objectUrl
+    })
+    const canvas = document.createElement('canvas')
+    const ctx = canvas.getContext('2d')
+    if (!ctx || !image.naturalWidth || !image.naturalHeight) {
+      throw new Error('This photo could not be processed.')
+    }
+    for (const limit of [1600, 1200, 900, 600]) {
+      const scale = Math.min(1, limit / Math.max(image.naturalWidth, image.naturalHeight))
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+      ctx.fillStyle = '#FFFFFF'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+      for (const quality of [0.85, 0.7, 0.55, 0.4]) {
+        const result = canvas.toDataURL('image/jpeg', quality)
+        if (result.startsWith('data:image/jpeg;') && result.length <= 220000) return result
+      }
+    }
+    throw new Error('This photo is too large. Please try a smaller image.')
+  } finally {
+    URL.revokeObjectURL(objectUrl)
+  }
+}
+
+function WallpaperUpload({ label, image, onChoose, onRemove, busy }) {
+  return (
+    <div className="manual-wallpaper-upload" style={{ minWidth: 0, display: 'grid', gap: 5 }}>
+      <label style={{
+        position: 'relative', display: 'grid', gap: 4, placeItems: 'center',
+        padding: 8, minHeight: 105, border: '1px dashed currentColor', borderRadius: 12,
+        textAlign: 'center', overflow: 'hidden', cursor: busy ? 'wait' : 'pointer'
+      }}>
+        {image
+          ? <img src={image} alt="" style={{ width: '100%', height: 70, objectFit: 'cover', borderRadius: 7 }} />
+          : <span aria-hidden="true" style={{ fontSize: 24, lineHeight: 1 }}>＋</span>}
+        <strong style={{ fontSize: 12 }}>{label}</strong>
+        <span style={{ fontSize: 10 }}>{image ? 'Replace photo' : 'Choose photo'}</span>
+        <input
+          type="file"
+          accept="image/*"
+          aria-label={label}
+          disabled={busy}
+          onChange={event => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (file) onChoose(file)
+          }}
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer' }}
+        />
+      </label>
+      {image && <button type="button" disabled={busy} onClick={onRemove} style={{ ...field, fontSize: 11, color: 'inherit' }}>Remove photo</button>}
+    </div>
+  )
+}
+
+function WallpaperOpacity({ label, value, onChange }) {
+  return (
+    <label className="manual-wallpaper-opacity" style={{ display: 'grid', gap: 4, textAlign: 'left', fontSize: 12 }}>
+      <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+        <strong>{label}</strong><span>{value}%</span>
+      </span>
+      <input type="range" min="0" max="100" step="5" value={value}
+        aria-label={label} onChange={event => onChange(Number(event.target.value))}
+        style={{ width: '100%', accentColor: 'var(--accent)' }} />
+      <span style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10 }}>
+        <span>Transparent</span><span>Fully visible</span>
+      </span>
+    </label>
+  )
+}
+
+function ManualThemePreview({ settings, background, colors }) {
+  const [page, setPage] = useState('Home')
+  const isHome = page === 'Home'
+  const photo = isHome || background.useSameImage ? background.homeImage : background.interiorImage
+  const opacity = isHome ? background.homeOpacity : background.interiorOpacity
+  const gradientDirection = { 'left-to-right': 'to right', 'top-to-bottom': 'to bottom', diagonal: '135deg' }
+  const surface = background.type === 'gradient'
+    ? `linear-gradient(${gradientDirection[background.direction] ?? '135deg'}, ${background.color1}, ${background.color2})`
+    : colors.background
+  const textColor = colors.text
+  const heading = FONT_STYLES[settings.headingFont]?.family ?? FONT_STYLES.classicSerif.family
+  const body = FONT_STYLES[settings.bodyFont]?.family ?? FONT_STYLES.modernSans.family
+  return (
+    <div className="manual-theme-live-preview" style={{ display: 'grid', gap: 7, textAlign: 'left' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <strong style={{ fontSize: 12 }}>Live Preview</strong>
+        <div style={{ display: 'flex', gap: 4 }}>
+          {['Home', 'Interior'].map(name => (
+            <button key={name} type="button" aria-pressed={page === name} onClick={() => setPage(name)}
+              style={{ ...field, padding: '5px 8px', fontSize: 11, background: page === name ? colors.accent : colors.card, color: previewTextColor(page === name ? colors.accent : colors.card) }}>
+              {name}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div style={{ position: 'relative', isolation: 'isolate', overflow: 'hidden', borderRadius: 12, background: surface, padding: 12, display: 'grid', gap: 8, fontFamily: body }}>
+        {background.type === 'image' && photo && (
+          <img src={photo} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: imageOpacity(opacity) / 100, zIndex: -1, pointerEvents: 'none' }} />
+        )}
+        <strong style={{ fontFamily: heading, fontSize: 19, textAlign: 'center', color: previewTextColor(colors.background), textShadow: '0 1px 4px rgba(0,0,0,.25)' }}>
+          {isHome ? 'Money, Honey' : 'Accounts'}
+        </strong>
+        <div style={{ background: colors.card, color: textColor, padding: 11, borderRadius: 9, fontSize: 12, fontWeight: 'bold' }}>
+          {isHome ? 'Account Balance' : 'Account Details'}
+        </div>
+        <div style={{ background: isHome ? `color-mix(in srgb, ${colors.card} 60%, transparent)` : colors.card, color: textColor, padding: 11, borderRadius: 9, fontSize: 12, fontWeight: 'bold' }}>
+          {isHome ? 'Debt Journey' : 'Recent Transactions'}
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-around', gap: 3, padding: 7, borderRadius: 8, background: colors.tabs, color: previewTextColor(colors.tabs), fontSize: 10 }}>
+          <span>Home</span><span>Accounts</span><span>Bills</span><span>Debt</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default function Themes({
+  settings,
+  onPreview,
+  onSave,
+  onBack,
+  onManualTheme,
+  manualMode = false,
+  indexedSession = null,
+  onIndexedSave
+}) {
+  const storage = indexedSession?.storage ?? localStorage
+  const [customThemes, setCustomThemes] = useState(() => loadCustomThemes(storage))
+  const initialSnapshot = useRef(indexedSession
+    ? [storage.getItem(THEME_STORAGE_KEY), storage.getItem(CUSTOM_THEME_STORAGE_KEY)]
+    : null)
+  const saving = useRef(false)
+  const activeCustomTheme = customThemes.find(theme => theme.id === settings.themeId)
+  const [customName, setCustomName] = useState(() => activeCustomTheme?.name ?? '')
+  const [editingCustomId, setEditingCustomId] = useState(() => activeCustomTheme?.id ?? null)
+  const [statusMessage, setStatusMessage] = useState('')
+  const [saveError, setSaveError] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
+  const [gradientExpanded, setGradientExpanded] = useState(false)
+  const [isUploading, setIsUploading] = useState(false)
+  const uploading = useRef(false)
+  const editorColors = colorsFor(settings)
+  const editorBackground = backgroundStyleFor(settings)
+
+  useEffect(() => {
+    if (!statusMessage) return undefined
+    const timer = window.setTimeout(() => setStatusMessage(''), 2200)
+    return () => window.clearTimeout(timer)
+  }, [statusMessage])
+
+  function commitTheme(settingsToSave, nextThemes, onSuccess = () => {}, preview = settings) {
+    if (!indexedSession) {
+      try {
+        setSaveError('')
+        if (nextThemes) setCustomThemes(saveCustomThemes(nextThemes))
+        if (settingsToSave) onSave(settingsToSave)
+        onSuccess()
+        if (settingsToSave) setStatusMessage('Theme saved!')
+      } catch (error) {
+        setSaveError(error.name === 'QuotaExceededError'
+          ? 'Theme storage is full. Try smaller photos or remove an unused custom theme.'
+          : error.message || 'This theme could not be saved.')
+      }
+      return
+    }
+    return commitIndexedTheme(settingsToSave, nextThemes, onSuccess, preview)
+  }
+
+  async function commitIndexedTheme(settingsToSave, nextThemes, onSuccess, preview) {
+    if (saving.current) return
+    saving.current = true
+    setIsSaving(true)
+    setSaveError('')
+    try {
+      const saved = await indexedSession.transaction(draft => {
+        const current = [draft.getItem(THEME_STORAGE_KEY), draft.getItem(CUSTOM_THEME_STORAGE_KEY)]
+        if (JSON.stringify(current) !== JSON.stringify(initialSnapshot.current)) {
+          throw new Error('Theme settings changed. Reopen this screen before saving.')
+        }
+        if (nextThemes) saveCustomThemes(nextThemes, draft)
+        const result = settingsToSave ? saveThemeSettings(settingsToSave, draft) : null
+        return { result, snapshot: [draft.getItem(THEME_STORAGE_KEY), draft.getItem(CUSTOM_THEME_STORAGE_KEY)] }
+      })
+      initialSnapshot.current = saved.snapshot
+      if (nextThemes) setCustomThemes(nextThemes)
+      if (saved.result) onIndexedSave(saved.result, preview)
+      onSuccess()
+      if (settingsToSave) setStatusMessage('Theme saved!')
+    } catch (error) {
+      setSaveError(error.message)
+    } finally {
+      saving.current = false
+      setIsSaving(false)
+    }
+  }
+
+  function chooseTheme(theme) {
+    const nextSettings = {
+      ...settings,
+      themeId: theme.id,
+      headingFont: theme.headingFont,
+      bodyFont: theme.bodyFont,
+      appFont: theme.bodyFont,
+      lineSpacing: theme.lineSpacing ?? 'normal',
+      backgroundStyle: undefined,
+      colors: colorsFor({ colors: theme.colors })
+    }
+    onPreview(nextSettings)
+    commitTheme(nextSettings, null, () => {
+      setEditingCustomId(theme.id.startsWith('custom-') ? theme.id : null)
+      setCustomName(theme.id.startsWith('custom-') ? theme.name : '')
+    }, nextSettings)
+  }
+
+  function updateColor(key, value) {
+    onPreview({ ...settings, colors: { ...editorColors, [key]: value } })
+  }
+
+  async function uploadWallpaper(key, file) {
+    if (uploading.current) return
+    uploading.current = true
+    setIsUploading(true)
+    setSaveError('')
+    try {
+      const photo = await resizeWallpaper(file)
+      updateBackground({ ...editorBackground, [key]: photo })
+    } catch (error) {
+      setSaveError(error.message || 'This photo could not be uploaded.')
+    } finally {
+      uploading.current = false
+      setIsUploading(false)
+    }
+  }
+
+  function updateBackground(nextBackground) {
+    onPreview({
+      ...settings,
+      backgroundStyle: nextBackground,
+      colors: { ...editorColors, background: nextBackground.color1 }
+    })
+  }
+
+  function saveAsNew() {
+    const name = customName.trim()
+    if (!name || uploading.current) return
+    const customTheme = {
+      id: `custom-${Date.now()}`,
+      name,
+      description: 'Custom theme',
+      headingFont: settings.headingFont ?? settings.appFont ?? settings.bodyFont,
+      bodyFont: settings.bodyFont ?? settings.appFont,
+      appFont: settings.appFont ?? settings.bodyFont,
+      lineSpacing: 'normal',
+      backgroundStyle: editorBackground,
+      colors: editorColors
+    }
+    const nextThemes = [...customThemes, customTheme]
+    commitTheme({ ...customTheme, themeId: customTheme.id }, nextThemes, () => setEditingCustomId(customTheme.id))
+  }
+
+  function updateSelected() {
+    if (!editingCustomId || uploading.current) return
+    const existing = customThemes.find(theme => theme.id === editingCustomId)
+    if (!existing) return
+    const updated = {
+      ...existing,
+      name: customName.trim() || existing.name,
+      headingFont: settings.headingFont ?? settings.appFont ?? settings.bodyFont,
+      bodyFont: settings.bodyFont ?? settings.appFont,
+      appFont: settings.appFont ?? settings.bodyFont,
+      lineSpacing: 'normal',
+      backgroundStyle: editorBackground,
+      colors: editorColors
+    }
+    const nextThemes = customThemes.map(theme => theme.id === editingCustomId ? updated : theme)
+    commitTheme({ ...updated, themeId: updated.id }, nextThemes)
+  }
+
+  function editCustomTheme(theme) {
+    setEditingCustomId(theme.id)
+    setCustomName(theme.name)
+    onPreview({
+      ...settings,
+      ...theme,
+      themeId: theme.id,
+      headingFont: theme.headingFont ?? settings.headingFont,
+      bodyFont: theme.bodyFont ?? theme.appFont ?? settings.bodyFont,
+      lineSpacing: 'normal',
+      backgroundStyle: backgroundStyleFor(theme),
+      colors: colorsFor(theme)
+    })
+  }
+
+  function applyCustomTheme(theme) {
+    const appliedTheme = {
+      ...settings,
+      ...theme,
+      themeId: theme.id,
+      headingFont: theme.headingFont ?? settings.headingFont,
+      bodyFont: theme.bodyFont ?? theme.appFont ?? settings.bodyFont,
+      appFont: theme.appFont ?? theme.bodyFont,
+      lineSpacing: 'normal',
+      backgroundStyle: backgroundStyleFor(theme),
+      colors: colorsFor(theme)
+    }
+    onPreview(appliedTheme)
+    commitTheme(appliedTheme, null, undefined, appliedTheme)
+  }
+
+  function deleteCustomTheme(theme) {
+    if (!window.confirm(`Delete ${theme.name}?`)) return
+    const nextThemes = customThemes.filter(item => item.id !== theme.id)
+    if (settings.themeId === theme.id) {
+      const fallback = {
+        ...THEME_PRESETS[0],
+        appFont: THEME_PRESETS[0].bodyFont,
+        lineSpacing: 'normal',
+        backgroundStyle: undefined,
+        colors: colorsFor(THEME_PRESETS[0])
+      }
+      commitTheme(fallback, nextThemes, () => {
+        setEditingCustomId(null)
+        setCustomName('')
+      })
+    } else if (editingCustomId === theme.id) {
+      commitTheme(null, nextThemes, () => {
+        setEditingCustomId(null)
+        setCustomName('')
+      })
+    } else commitTheme(null, nextThemes)
+  }
+
+  return (
+    <main inert={isSaving || isUploading || undefined} aria-busy={isSaving || isUploading || undefined} style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
+      {saveError && <p role="alert">{saveError}</p>}
+      <PageHeader
+        className={manualMode ? 'manual-theme-header' : 'themes-page-header'}
+        backLabel={manualMode ? 'Themes & Fonts' : 'Settings'}
+        onBack={onBack}
+      >
+        {manualMode ? 'Manual Theme' : 'Themes & Fonts'}
+      </PageHeader>
+
+      {!manualMode && (
+      <section className="theme-picker-page" style={{ background: '#FFFFFF', padding: 14, borderRadius: 16, marginBottom: 12 }}>
+        <button
+          type="button"
+          className="theme-manual-card"
+          onClick={onManualTheme}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            width: '100%',
+            marginBottom: 12,
+            padding: 13,
+            border: '1px solid #E9D6B7',
+            borderRadius: 14,
+            background: '#FFFFFF',
+            color: '#493320',
+            textAlign: 'left',
+            cursor: 'pointer'
+          }}
+        >
+          <span className="theme-manual-icon" aria-hidden="true" style={{ display: 'grid', placeItems: 'center', width: 36, height: 36, borderRadius: 10, background: '#8FA06C', color: '#FFFFFF', fontSize: 20 }}>☷</span>
+          <span style={{ display: 'grid', gap: 2, flex: 1 }}>
+            <strong style={{ fontSize: 15 }}>Manual Theme</strong>
+            <span style={{ color: '#79502A', fontSize: 12 }}>Create a custom theme</span>
+          </span>
+          <span aria-hidden="true" style={{ fontSize: 22, color: '#9B7955' }}>›</span>
+        </button>
+        <h2 style={{ margin: '0 0 4px', fontSize: 18 }}>Themes</h2>
+        <p style={{ margin: '0 0 10px', color: '#79502A', fontSize: 12 }}>
+          Choose a look for Money Honey.
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+   {[...THEME_PRESETS].sort((a, b) => a.name.localeCompare(b.name)).map(theme => {
+            const style = getThemeStyle(theme.id)
+            const homeArtwork = style.previewHomePattern ?? style.homePattern
+            const fallbackPattern = theme.id !== 'funky-pop' && theme.id !== 'pink-sugar'
+              ? style.pattern
+              : 'none'
+            const previewPattern = homeArtwork ?? fallbackPattern
+            const previewPatternSize = homeArtwork
+              ? theme.id === 'desert-cactus' || theme.id === 'bookstore' ? style.patternSize : 'cover'
+              : theme.id !== 'funky-pop' && theme.id !== 'pink-sugar' ? style.patternSize : 'auto'
+const previewText = theme.id === 'sage-stone' ? '#fffaf2' : theme.id === 'glam' ? '#2C201C' : theme.id === 'monstera' ? '#38382C' : theme.id === 'retro-groovy' ? '#582B18' : theme.id === 'preppy-navy' ? '#F7F4EC' : previewTextColor(theme.colors.background)
+            return (
+            <button
+              key={theme.id}
+              type="button"
+              aria-pressed={settings.themeId === theme.id}
+              onClick={() => chooseTheme(theme)}
+              className="theme-preview"
+              style={{
+                padding: 10,
+                border: `2px solid ${settings.themeId === theme.id ? theme.colors.accent : '#E9D6B7'}`,
+                borderRadius: 12,
+                background: theme.colors.background,
+                ...(homeArtwork || (theme.id !== 'funky-pop' && theme.id !== 'pink-sugar')
+                  ? { backgroundImage: previewPattern, backgroundSize: previewPatternSize }
+                  : {}),
+                ...(theme.id === 'pink-sugar'
+                  ? { backgroundPosition: 'center, center 35%' }
+                  : theme.id === 'bookstore' ? { backgroundPosition: 'center top' } : {}),
+                color: previewText,
+                '--preview-background': theme.colors.background,
+                '--preview-text': previewText,
+                '--preview-pattern': previewPattern,
+                '--preview-pattern-size': previewPatternSize,
+                '--preview-heading-font': FONT_STYLES[theme.headingFont]?.family ?? FONT_STYLES.classicSerif.family,
+                textAlign: 'left',
+                cursor: 'pointer'
+              }}
+            >
+              <span style={{ display: 'flex', gap: 4, marginBottom: 7 }}>
+                {[theme.colors.accent, theme.colors.card, theme.colors.text].map(color => (
+                  <span key={color} className="theme-preview-swatch" aria-hidden="true" style={{ width: 14, height: 14, borderRadius: '50%', background: color, border: '1px solid #FFFFFF66' }} />
+                ))}
+              </span>
+              <strong style={{ display: 'block', fontSize: 12, fontFamily: FONT_STYLES[theme.headingFont]?.family ?? FONT_STYLES.classicSerif.family }}>
+                {theme.name}
+              </strong>
+              <span style={{ display: 'block', marginTop: 2, fontSize: 10 }}>{theme.description}</span>
+              <span style={{ display: 'block', marginTop: 3, fontSize: 9, fontFamily: FONT_STYLES[theme.bodyFont]?.family ?? FONT_STYLES.modernSans.family }}>
+                {FONT_STYLES[theme.headingFont]?.label ?? theme.headingFont} · {FONT_STYLES[theme.bodyFont]?.label ?? theme.bodyFont}
+              </span>
+            </button>
+          )})}
+        </div>
+      </section>
+      )}
+
+      {manualMode && (
+      <>
+      <section className="manual-theme-editor" style={{ background: '#FFFFFF', padding: 14, borderRadius: 16, marginBottom: 12 }}>
+        <input
+          aria-label="Custom theme name"
+          placeholder="Custom theme name"
+          value={customName}
+          onChange={event => setCustomName(event.target.value)}
+          style={{ ...field, width: '100%', boxSizing: 'border-box', marginBottom: 8 }}
+        />
+        <div className="manual-theme-controls" style={{ display: 'grid', gap: 8 }}>
+          <div className="manual-theme-font-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <FontPicker
+              label="Heading Font"
+              value={settings.headingFont}
+              onChange={value => onPreview({ ...settings, headingFont: value })}
+            />
+            <FontPicker
+              label="Body Font"
+              value={settings.bodyFont}
+              onChange={value => onPreview({ ...settings, bodyFont: value, appFont: value })}
+            />
+          </div>
+          <div style={{ display: 'grid', gap: 5, textAlign: 'center' }}>
+            <span style={{ fontSize: 12 }}>Background Style</span>
+            <div role="group" aria-label="Background Style" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 5 }}>
+              {[
+                ['solid', 'Solid'],
+                ['gradient', 'Gradient'],
+                ['image', 'Custom Image']
+              ].map(([type, label]) => (
+                <button key={type} type="button" aria-pressed={editorBackground.type === type}
+                  onClick={() => {
+                    if (type === editorBackground.type) return
+                    updateBackground({
+                      ...editorBackground,
+                      type,
+                      color1: editorBackground.color1,
+                      color2: type === 'gradient' ? editorBackground.color2 : editorBackground.color1,
+                      ...(type === 'image' ? {
+                        homeImage: editorBackground.homeImage ?? '',
+                        interiorImage: editorBackground.interiorImage ?? '',
+                        useSameImage: editorBackground.useSameImage ?? false,
+                        homeOpacity: imageOpacity(editorBackground.homeOpacity),
+                        interiorOpacity: imageOpacity(editorBackground.interiorOpacity)
+                      } : {})
+                    })
+                  }}
+                  style={{ ...field, fontSize: 11, padding: '8px 4px',
+                    background: editorBackground.type === type ? editorColors.accent : editorColors.card,
+                    color: previewTextColor(editorBackground.type === type ? editorColors.accent : editorColors.card),
+                    fontWeight: editorBackground.type === type ? 'bold' : 'normal'
+                  }}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {editorBackground.type === 'image' && (
+            <div className="manual-wallpaper-options" style={{ display: 'grid', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: editorBackground.useSameImage ? '1fr' : 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+                <WallpaperUpload label="Home wallpaper" image={editorBackground.homeImage} busy={isUploading}
+                  onChoose={file => uploadWallpaper('homeImage', file)}
+                  onRemove={() => updateBackground({ ...editorBackground, homeImage: '' })} />
+                {!editorBackground.useSameImage && (
+                  <WallpaperUpload label="Interior wallpaper" image={editorBackground.interiorImage} busy={isUploading}
+                    onChoose={file => uploadWallpaper('interiorImage', file)}
+                    onRemove={() => updateBackground({ ...editorBackground, interiorImage: '' })} />
+                )}
+              </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, textAlign: 'left', fontSize: 12 }}>
+                <input type="checkbox" checked={editorBackground.useSameImage}
+                  onChange={event => updateBackground({ ...editorBackground, useSameImage: event.target.checked })} />
+                Use the Home wallpaper throughout the app
+              </label>
+              <WallpaperOpacity label="Home image opacity" value={editorBackground.homeOpacity}
+                onChange={value => updateBackground({ ...editorBackground, homeOpacity: value })} />
+              <WallpaperOpacity label="Interior image opacity" value={editorBackground.interiorOpacity}
+                onChange={value => updateBackground({ ...editorBackground, interiorOpacity: value })} />
+              {isUploading && <span role="status" style={{ fontSize: 12 }}>Preparing your photo…</span>}
+            </div>
+          )}
+          {editorBackground.type === 'gradient' && (
+            <div className="gradient-options">
+              <button
+                type="button"
+                className="gradient-options-toggle"
+                aria-expanded={gradientExpanded}
+                onClick={() => setGradientExpanded(expanded => !expanded)}
+              >
+                <span>Gradient Options</span>
+                <span aria-hidden="true">{gradientExpanded ? '⌃' : '⌄'}</span>
+              </button>
+              {gradientExpanded && (
+                <div className="gradient-options-panel">
+                  {[
+                    ['color1', 'Gradient Color 1'],
+                    ['color2', 'Gradient Color 2']
+                  ].map(([key, label]) => (
+                    <label key={key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, color: '#79502A', fontSize: 11 }}>
+                      <span>{label}</span>
+                      <input
+                        type="color"
+                        aria-label={label}
+                        value={editorBackground[key]}
+                        onChange={event => updateBackground({ ...editorBackground, [key]: event.target.value })}
+                        style={{ width: 36, height: 27, padding: 2, border: '1px solid #E9D6B7', borderRadius: 7 }}
+                      />
+                    </label>
+                  ))}
+                  <label style={{ display: 'grid', gap: 4, color: '#79502A', fontSize: 11 }}>
+                    Gradient Direction
+                    <select
+                      aria-label="Gradient Direction"
+                      value={editorBackground.direction}
+                      onChange={event => updateBackground({ ...editorBackground, direction: event.target.value })}
+                      style={field}
+                    >
+                      {backgroundDirections.map(([value, label]) => (
+                        <option key={value} value={value}>{label}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        <div style={{ marginTop: 12 }}>
+          <ManualThemePreview settings={settings} background={editorBackground} colors={editorColors} />
+        </div>
+        <div className="manual-theme-swatches" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 5, marginTop: 10 }}>
+          {colorNames
+            .map(([key, label]) => (
+            <label key={key} style={{ display: 'grid', justifyItems: 'center', gap: 3, minWidth: 0, color: '#79502A', fontSize: 10, textAlign: 'center' }}>
+              <input
+                type="color"
+                aria-label={label}
+                value={key === 'background' && editorBackground.type === 'gradient' ? editorBackground.color1 : editorColors[key]}
+                onChange={event => {
+                  if (key === 'background') {
+                    updateBackground({ ...editorBackground, color1: event.target.value })
+                  } else {
+                    updateColor(key, event.target.value)
+                  }
+                }}
+                style={{ width: 42, height: 30, padding: 2, border: '1px solid #E9D6B7', borderRadius: 7 }}
+              />
+              <span>{label}</span>
+            </label>
+          ))}
+        </div>
+        <div className="manual-theme-actions" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 10 }}>
+          <button type="button" className="theme-primary-action" onClick={saveAsNew} disabled={!customName.trim() || isUploading} style={{ ...field, background: '#B87522', color: '#FFFFFF', fontWeight: 'bold', cursor: 'pointer' }}>
+            Save as New
+          </button>
+          <button
+            type="button"
+            onClick={updateSelected}
+            disabled={!editingCustomId || isUploading}
+            style={{ ...field, background: '#FFF8ED', color: '#79502A', fontWeight: 'bold', cursor: editingCustomId ? 'pointer' : 'not-allowed', opacity: editingCustomId ? 1 : 0.6 }}
+          >
+            Update Selected
+          </button>
+        </div>
+        {statusMessage && (
+          <p role="status" style={{ margin: '9px 0 0', color: '#3E7857', fontSize: 12, fontWeight: 'bold' }}>
+            {statusMessage}
+          </p>
+        )}
+      </section>
+
+      {customThemes.length > 0 && (
+        <section className="manual-theme-saved" style={{ background: '#FFFFFF', padding: 14, borderRadius: 16, marginBottom: 12 }}>
+          <h2 style={{ margin: '0 0 8px', fontSize: 18 }}>My Saved Themes</h2>
+          <div style={{ display: 'grid', gap: 7 }}>
+            {customThemes.map(theme => (
+              <div key={theme.id} className="saved-theme-card" style={{ display: 'grid', gap: 7, padding: 9, border: '1px solid #E9D6B7', borderRadius: 11, background: theme.colors.card }}>
+                <div className="saved-theme-info">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                    <div style={{ display: 'flex', gap: 3 }}>
+                      {[
+                        theme.backgroundStyle?.type === 'gradient' ? theme.backgroundStyle.color1 : theme.colors.background,
+                        theme.backgroundStyle?.type === 'gradient' ? theme.backgroundStyle.color2 : theme.colors.background,
+                        theme.colors.accent,
+                        theme.colors.card
+                      ].map((color, index) => (
+                        <span key={`${color}-${index}`} aria-hidden="true" style={{ width: 16, height: 16, borderRadius: '50%', background: color, border: '1px solid #E9D6B7' }} />
+                      ))}
+                    </div>
+                    <strong style={{
+                      minWidth: 0,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      color: theme.colors.text,
+                      fontFamily: FONT_STYLES[theme.headingFont]?.family ?? FONT_STYLES.classicSerif.family,
+                      fontSize: 14
+                    }}>
+                      {theme.name}
+                    </strong>
+                  </div>
+                  <span style={{
+                    color: theme.colors.text,
+                    fontFamily: FONT_STYLES[theme.bodyFont]?.family ?? FONT_STYLES.modernSans.family,
+                    fontSize: 10
+                  }}>
+                    {FONT_STYLES[theme.headingFont]?.label ?? theme.headingFont} · {FONT_STYLES[theme.bodyFont]?.label ?? theme.bodyFont}
+                  </span>
+                </div>
+                <div className="saved-theme-actions" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, auto)', gap: 5 }}>
+                  <button type="button" onClick={() => applyCustomTheme(theme)} style={{ ...field, padding: '6px 8px', fontSize: 11, cursor: 'pointer' }}>Apply</button>
+                  <button type="button" onClick={() => editCustomTheme(theme)} style={{ ...field, padding: '6px 8px', fontSize: 11, cursor: 'pointer' }}>Edit</button>
+                  <button type="button" onClick={() => deleteCustomTheme(theme)} style={{ ...field, padding: '6px 8px', color: '#9B463E', fontSize: 11, cursor: 'pointer' }}>Delete</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      </>
+      )}
+    </main>
+  )
+}
+
