@@ -347,6 +347,9 @@ body::before {
   background: var(--theme-accent);
   color: var(--theme-button-text) !important;
 }
+.theme-lavender-garden #home-add-actions .debt-fab-label {
+  background: transparent !important;
+}
 
 .debt-fab-action:focus-visible {
   outline: 2px solid var(--theme-button-text);
