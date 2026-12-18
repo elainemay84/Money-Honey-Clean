@@ -6462,7 +6462,16 @@ div[style*="155, 121, 85"],
   border-color: #D6A36C !important;
 }
 
-/* Fully opaque homepage cards */
+/* Translucent homepage cards */
+
+:is(#root, body) .app-shell.theme-crisco
+main:has(.home-projected-card) > section {
+  background: rgba(243, 197, 191, 0.80) !important;
+  background-image: none !important;
+  opacity: 1 !important;
+  backdrop-filter: blur(3px) !important;
+  -webkit-backdrop-filter: blur(3px) !important;
+}
 
 :is(#root, body) .app-shell.theme-crisco
 main:has(.home-projected-card) > section {
