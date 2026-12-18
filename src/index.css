@@ -7103,3 +7103,38 @@ main:has(.home-projected-card) > .responsive-page-title {
 ) .home-debt-card progress {
   accent-color: var(--theme-accent);
 }
+
+/* Universal Debt Journey progress bar — ALL themes */
+
+#root .app-shell.theme-customized .home-debt-card progress {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  display: block !important;
+  width: 100% !important;
+  height: 8px !important;
+  min-height: 8px !important;
+  max-height: 8px !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 999px !important;
+  overflow: hidden !important;
+  background: color-mix(in srgb, var(--theme-card) 75%, var(--theme-text)) !important;
+  accent-color: var(--theme-accent) !important;
+}
+
+#root .app-shell.theme-customized .home-debt-card progress::-webkit-progress-bar {
+  background: color-mix(in srgb, var(--theme-card) 75%, var(--theme-text)) !important;
+  border-radius: 999px !important;
+}
+
+#root .app-shell.theme-customized .home-debt-card progress::-webkit-progress-value {
+  background: var(--theme-accent) !important;
+  border-radius: 999px !important;
+}
+
+#root .app-shell.theme-customized .home-debt-card progress::-moz-progress-bar {
+  background: var(--theme-accent) !important;
+  border-radius: 999px !important;
+}
+
+/* End universal Debt Journey progress bar */
