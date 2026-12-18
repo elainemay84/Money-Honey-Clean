@@ -7157,26 +7157,26 @@ body:has(.app-shell.theme-modern-minimal)::before {
 /* Side B — dark theme text and button contrast */
 
 /* Pay and Receive buttons */
-#root .app-shell.theme-modern-minimal
+#root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
 .theme-status-action:not(.theme-status-action-recorded) {
   background: #466259 !important;
   border-color: #9C713F !important;
   color: #F2E1C8 !important;
 }
 
-#root .app-shell.theme-modern-minimal
+#root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
 .theme-status-action-recorded {
   background: #315E39 !important;
   color: #FFFFFF !important;
 }
 
-#root .app-shell.theme-modern-minimal
+#root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
 .theme-status-action :is(span, strong) {
   color: inherit !important;
 }
 
 /* Categories and Payees buttons */
-#root .app-shell.theme-modern-minimal
+#root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
 .categories-payees-page > section
 button:not(.theme-primary-action) {
   background: #354F45 !important;
@@ -7185,7 +7185,7 @@ button:not(.theme-primary-action) {
 }
 
 /* Daily Spending and Home card text */
-#root .app-shell.theme-modern-minimal :is(
+#root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
   .home-daily-spending-row,
   .home-daily-spending-row span,
   .home-daily-spending-row strong,
@@ -7195,7 +7195,7 @@ button:not(.theme-primary-action) {
   color: #F2E1C8 !important;
 }
 
-#root .app-shell.theme-modern-minimal
+#root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
 .home-daily-spending-row strong:is(
   [style*="155, 70, 62"],
   [style*="#9b463e" i]
@@ -7203,13 +7203,13 @@ button:not(.theme-primary-action) {
   color: #FFAFA1 !important;
 }
 
-#root .app-shell.theme-modern-minimal
+#root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
 main:has(.home-projected-card) > p {
   color: #F2E1C8 !important;
 }
 
 /* Bills section headings */
-#root .app-shell.theme-modern-minimal :is(
+#root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
   .bill-list-month-heading,
   .theme-month-separator
 ) {
@@ -7217,7 +7217,7 @@ main:has(.home-projected-card) > p {
   color: #F2E1C8 !important;
 }
 
-#root .app-shell.theme-modern-minimal :is(
+#root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
   .bill-list-month-heading,
   .theme-month-separator
 ) :is(h2, h3, span, strong, p) {
@@ -7225,19 +7225,19 @@ main:has(.home-projected-card) > p {
 }
 
 /* Reset and Delete Profile readability */
-#root .app-shell.theme-modern-minimal :is(
+#root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
   .profile-action-code,
   .profile-action-secondary
 ) {
   color: #F2E1C8 !important;
 }
 
-#root .app-shell.theme-modern-minimal
+#root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
 .profile-action-warning {
   color: #FFAFA1 !important;
 }
 
-#root .app-shell.theme-modern-minimal
+#root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
 .profile-action-success {
   color: #B9D8A6 !important;
 }
