@@ -6814,3 +6814,74 @@ input[type='file']::file-selector-button {
 }
 
 /* END CRISCO */
+
+/* CRISCO — FINAL TARGETED CORRECTIONS */
+
+/* Translucent Home cards — highest priority */
+
+:is(#root, body)
+.app-shell.theme-crisco.theme-customized.theme-crisco
+main:has(.home-projected-card) > section {
+  background: rgba(243, 197, 191, 0.76) !important;
+  background-color: rgba(243, 197, 191, 0.76) !important;
+  background-image: none !important;
+  opacity: 1 !important;
+  backdrop-filter: blur(2px) !important;
+  -webkit-backdrop-filter: blur(2px) !important;
+}
+
+/* White text on teal bill headings */
+
+:is(#root, body)
+.app-shell.theme-crisco.theme-customized.theme-crisco
+:is(.bill-list-month-heading, .theme-month-separator),
+:is(#root, body)
+.app-shell.theme-crisco.theme-customized.theme-crisco
+:is(.bill-list-month-heading, .theme-month-separator) * {
+  color: #FFFFFF !important;
+}
+
+/* Outstanding balance — white text on teal */
+
+:is(#root, body)
+.app-shell.theme-crisco.theme-customized.theme-crisco
+[aria-label$=" debt details"] > div:nth-child(2) * {
+  color: #FFFFFF !important;
+}
+
+/* Pay Off Balance — teal instead of green */
+
+:is(#root, body)
+.app-shell.theme-crisco.theme-customized.theme-crisco
+[aria-label$=" debt details"]
+button[style*="110, 154, 114"] {
+  background: #285B56 !important;
+  color: #FFFFFF !important;
+  border-color: #D6A36C !important;
+}
+
+/* Subtle transaction shading */
+
+:is(#root, body)
+.app-shell.theme-crisco.theme-customized
+.account-transaction-row-cleared {
+  background: #F3C5BF !important;
+}
+
+:is(#root, body)
+.app-shell.theme-crisco.theme-customized
+.account-transaction-row-uncleared {
+  background: #EDBBB5 !important;
+}
+
+/* Green checkmark for cleared transactions */
+
+:is(#root, body)
+.app-shell.theme-crisco.theme-customized
+.account-transaction-row-cleared
+button[aria-pressed="true"] {
+  color: #246647 !important;
+  border-color: #246647 !important;
+}
+
+/* End targeted Crisco corrections */
