@@ -6413,10 +6413,3 @@ div[style*="155, 121, 85"],
   border-color: #B48ACE !important;
 }
 
-/* Lavender Lemonade - remove Home quick menu label highlight */
-#root .app-shell.theme-lavender-garden
-#home-add-actions .debt-fab-label {
-  background: transparent !important;
-  box-shadow: none !important;
-  color: #FFFFFF !important;
-}
