@@ -464,6 +464,56 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
             background-position: center;
             background-repeat: no-repeat;
           }
+          /* Custom cards and controls use the user-selected palette, not legacy defaults. */
+          :is(#root, body) .app-shell.theme-manual.theme-customized :is(
+            .debt-active-list > button,
+            .settings-menu-list > button,
+            .theme-picker-page .theme-manual-card,
+            .account-overview-card
+          ) {
+            background: var(--theme-card-surface, var(--theme-card)) !important;
+            background-image: none !important;
+            border-color: var(--theme-card-border) !important;
+            color: var(--theme-text) !important;
+          }
+          :is(#root, body) .app-shell.theme-manual.theme-customized :is(
+            .settings-menu-list > button, .theme-picker-page .theme-manual-card
+          ) :is(strong, span):not(.settings-menu-icon, .settings-menu-chevron, .theme-manual-icon) {
+            color: var(--theme-text) !important;
+          }
+          :is(#root, body) .app-shell.theme-manual.theme-customized :is(
+            .settings-menu-icon, .settings-appearance-icon, .theme-manual-icon
+          ) {
+            background: var(--theme-accent) !important;
+            color: var(--theme-button-text) !important;
+          }
+          :is(#root, body) .app-shell.theme-manual.theme-customized .settings-menu-chevron {
+            color: var(--theme-accent) !important;
+          }
+          :is(#root, body) .app-shell.theme-manual.theme-customized :is(
+            .settings-appearance-options button[aria-pressed='true'],
+            .bills-segmented-control button[aria-pressed='true']
+          ) {
+            background: var(--theme-accent) !important;
+            border-color: var(--theme-accent) !important;
+            color: var(--theme-button-text) !important;
+          }
+          :is(#root, body) .app-shell.theme-manual.theme-customized :is(
+            .settings-appearance-options button[aria-pressed='false'],
+            .bills-segmented-control button[aria-pressed='false'],
+            .manual-wallpaper-upload > button,
+            .manual-theme-actions > button:not(.theme-primary-action),
+            .saved-theme-actions > button
+          ) {
+            background: var(--theme-card) !important;
+            border-color: var(--theme-card-border) !important;
+            color: var(--theme-text) !important;
+          }
+          :is(#root, body) .app-shell.theme-manual.theme-customized .manual-theme-actions > .theme-primary-action {
+            background: var(--theme-accent) !important;
+            border-color: var(--theme-accent) !important;
+            color: var(--theme-button-text) !important;
+          }
           :is(#root, body) .app-shell.theme-manual main:has(.home-projected-card) > section:not(.debt-active-list):not(.debt-payment-history):not(.page-header):not(.bills-page-header) {
             background: var(--theme-card) !important;
           }

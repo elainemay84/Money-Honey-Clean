@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   FONT_STYLES,
+  getDefaultThemeSettings,
   getThemeStyle,
   loadCustomThemes,
   previewTextColor,
@@ -240,7 +241,7 @@ function WallpaperOpacity({ label, value, onChange }) {
       </span>
       <input type="range" min="0" max="100" step="5" value={value}
         aria-label={label} onChange={event => onChange(Number(event.target.value))}
-        style={{ width: '100%', accentColor: 'var(--accent)' }} />
+        style={{ width: '100%', accentColor: 'var(--theme-accent)' }} />
       <span style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10 }}>
         <span>Transparent</span><span>Fully visible</span>
       </span>
@@ -319,17 +320,36 @@ export default function Themes({
     ? [storage.getItem(THEME_STORAGE_KEY), storage.getItem(CUSTOM_THEME_STORAGE_KEY)]
     : null)
   const saving = useRef(false)
-  const activeCustomTheme = customThemes.find(theme => theme.id === settings.themeId)
-  const [customName, setCustomName] = useState(() => activeCustomTheme?.name ?? '')
-  const [editingCustomId, setEditingCustomId] = useState(() => activeCustomTheme?.id ?? null)
+  const [customName, setCustomName] = useState('')
+  const [editingCustomId, setEditingCustomId] = useState(null)
+  // A blank editor is independent of the theme that is saved and applied.
+  const createDraft = () => ({ ...getDefaultThemeSettings(), backgroundStyle: undefined })
+  const [freshDraft, setFreshDraft] = useState(() =>
+    settings.themeId.startsWith('custom-') ? createDraft() : null
+  )
+  const [previewRevision, setPreviewRevision] = useState(0)
+  const editorSettings = manualMode && freshDraft ? freshDraft : settings
   const [statusMessage, setStatusMessage] = useState('')
   const [saveError, setSaveError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [gradientExpanded, setGradientExpanded] = useState(false)
   const [isUploading, setIsUploading] = useState(false)
   const uploading = useRef(false)
-  const editorColors = colorsFor(settings)
-  const editorBackground = backgroundStyleFor(settings)
+  const editorColors = colorsFor(editorSettings)
+  const editorBackground = backgroundStyleFor(editorSettings)
+
+  function resetEditor() {
+    setCustomName('')
+    setEditingCustomId(null)
+    setFreshDraft(createDraft())
+    setGradientExpanded(false)
+    setPreviewRevision(previous => previous + 1)
+  }
+
+  function previewDraft(nextSettings) {
+    setFreshDraft(null)
+    onPreview(nextSettings)
+  }
 
   useEffect(() => {
     if (!statusMessage) return undefined
@@ -404,6 +424,7 @@ export default function Themes({
       backgroundStyle: undefined,
       colors: colorsFor({ colors: theme.colors })
     }
+    setFreshDraft(null)
     onPreview(nextSettings)
     commitTheme(nextSettings, null, () => {
       setEditingCustomId(theme.id.startsWith('custom-') ? theme.id : null)
@@ -412,7 +433,7 @@ export default function Themes({
   }
 
   function updateColor(key, value) {
-    onPreview({ ...settings, colors: { ...editorColors, [key]: value } })
+    previewDraft({ ...editorSettings, colors: { ...editorColors, [key]: value } })
   }
 
   async function uploadWallpaper(key, file) {
@@ -432,8 +453,8 @@ export default function Themes({
   }
 
   function updateBackground(nextBackground) {
-    onPreview({
-      ...settings,
+    previewDraft({
+      ...editorSettings,
       backgroundStyle: nextBackground,
       colors: { ...editorColors, background: nextBackground.color1 }
     })
@@ -452,15 +473,15 @@ export default function Themes({
       id: `custom-${Date.now()}`,
       name,
       description: 'Custom theme',
-      headingFont: settings.headingFont ?? settings.appFont ?? settings.bodyFont,
-      bodyFont: settings.bodyFont ?? settings.appFont,
-      appFont: settings.appFont ?? settings.bodyFont,
+      headingFont: editorSettings.headingFont ?? editorSettings.appFont ?? editorSettings.bodyFont,
+      bodyFont: editorSettings.bodyFont ?? editorSettings.appFont,
+      appFont: editorSettings.appFont ?? editorSettings.bodyFont,
       lineSpacing: 'normal',
       backgroundStyle: editorBackground,
       colors: editorColors
     }
     const nextThemes = [...customThemes, customTheme]
-    commitTheme({ ...customTheme, themeId: customTheme.id }, nextThemes, () => setEditingCustomId(customTheme.id))
+    commitTheme({ ...customTheme, themeId: customTheme.id }, nextThemes, resetEditor)
   }
 
   function updateSelected() {
@@ -472,21 +493,24 @@ export default function Themes({
     const updated = {
       ...existing,
       name: customName.trim() || existing.name,
-      headingFont: settings.headingFont ?? settings.appFont ?? settings.bodyFont,
-      bodyFont: settings.bodyFont ?? settings.appFont,
-      appFont: settings.appFont ?? settings.bodyFont,
+      headingFont: editorSettings.headingFont ?? editorSettings.appFont ?? editorSettings.bodyFont,
+      bodyFont: editorSettings.bodyFont ?? editorSettings.appFont,
+      appFont: editorSettings.appFont ?? editorSettings.bodyFont,
       lineSpacing: 'normal',
       backgroundStyle: editorBackground,
       colors: editorColors
     }
     const nextThemes = customThemes.map(theme => theme.id === editingCustomId ? updated : theme)
-    commitTheme({ ...updated, themeId: updated.id }, nextThemes)
+    commitTheme({ ...updated, themeId: updated.id }, nextThemes, resetEditor)
   }
 
   function editCustomTheme(theme) {
     setEditingCustomId(theme.id)
     setCustomName(theme.name)
-    onPreview({
+    setStatusMessage('')
+    setSaveError('')
+    setPreviewRevision(previous => previous + 1)
+    previewDraft({
       ...settings,
       ...theme,
       themeId: theme.id,
@@ -511,7 +535,7 @@ export default function Themes({
       colors: colorsFor(theme)
     }
     onPreview(appliedTheme)
-    commitTheme(appliedTheme, null, undefined, appliedTheme)
+    commitTheme(appliedTheme, null, resetEditor, appliedTheme)
   }
 
   function deleteCustomTheme(theme) {
@@ -525,15 +549,9 @@ export default function Themes({
         backgroundStyle: undefined,
         colors: colorsFor(THEME_PRESETS[0])
       }
-      commitTheme(fallback, nextThemes, () => {
-        setEditingCustomId(null)
-        setCustomName('')
-      })
+      commitTheme(fallback, nextThemes, resetEditor)
     } else if (editingCustomId === theme.id) {
-      commitTheme(null, nextThemes, () => {
-        setEditingCustomId(null)
-        setCustomName('')
-      })
+      commitTheme(null, nextThemes, resetEditor)
     } else commitTheme(null, nextThemes)
   }
 
@@ -652,13 +670,13 @@ const previewText = theme.id === 'sage-stone' ? '#fffaf2' : theme.id === 'glam' 
           <div className="manual-theme-font-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             <FontPicker
               label="Heading Font"
-              value={settings.headingFont}
-              onChange={value => onPreview({ ...settings, headingFont: value })}
+              value={editorSettings.headingFont}
+              onChange={value => previewDraft({ ...editorSettings, headingFont: value })}
             />
             <FontPicker
               label="Body Font"
-              value={settings.bodyFont}
-              onChange={value => onPreview({ ...settings, bodyFont: value, appFont: value })}
+              value={editorSettings.bodyFont}
+              onChange={value => previewDraft({ ...editorSettings, bodyFont: value, appFont: value })}
             />
           </div>
           <div style={{ display: 'grid', gap: 5, textAlign: 'center' }}>
@@ -767,7 +785,7 @@ const previewText = theme.id === 'sage-stone' ? '#fffaf2' : theme.id === 'glam' 
           )}
         </div>
         <div style={{ marginTop: 12 }}>
-          <ManualThemePreview settings={settings} background={editorBackground} colors={editorColors} />
+          <ManualThemePreview key={previewRevision} settings={editorSettings} background={editorBackground} colors={editorColors} />
         </div>
         <div className="manual-theme-swatches" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 5, marginTop: 10 }}>
           {colorNames
@@ -791,14 +809,14 @@ const previewText = theme.id === 'sage-stone' ? '#fffaf2' : theme.id === 'glam' 
           ))}
         </div>
         <div className="manual-theme-actions" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 10 }}>
-          <button type="button" className="theme-primary-action" onClick={saveAsNew} disabled={isUploading || isSaving} style={{ ...field, background: '#B87522', color: '#FFFFFF', fontWeight: 'bold', cursor: 'pointer' }}>
+          <button type="button" className="theme-primary-action" data-manual-preview-color onClick={saveAsNew} disabled={isUploading || isSaving} style={{ ...field, background: 'var(--theme-accent)', '--manual-preview-color': previewTextColor(settings.colors.accent), fontWeight: 'bold', cursor: 'pointer' }}>
             Save as New
           </button>
           <button
             type="button"
             onClick={updateSelected}
             disabled={!editingCustomId || isUploading}
-            style={{ ...field, background: '#FFF8ED', color: '#79502A', fontWeight: 'bold', cursor: editingCustomId ? 'pointer' : 'not-allowed', opacity: editingCustomId ? 1 : 0.6 }}
+            style={{ ...field, background: 'var(--theme-card)', color: 'var(--theme-text)', fontWeight: 'bold', cursor: editingCustomId ? 'pointer' : 'not-allowed', opacity: editingCustomId ? 1 : 0.6 }}
           >
             Update Selected
           </button>
