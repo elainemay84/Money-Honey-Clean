@@ -173,8 +173,39 @@ const THEME_SETTING_FIELDS = {
 
 function sanitizeBackground(style, label) {
   if (style == null) return undefined
-  if (!isPlainObject(style) || !['solid', 'gradient'].includes(style.type)) fail(`${label} contain an invalid background.`)
-  return cleanJson(style, label)
+  if (!isPlainObject(style) || !['solid', 'gradient', 'image'].includes(style.type)) {
+    fail(`${label} contain an invalid background.`)
+  }
+
+  const clean = cleanJson(style, label)
+  if (clean.type !== 'image') return clean
+
+  for (const key of ['homeImage', 'interiorImage']) {
+    const image = clean[key]
+    if (image == null || image === '') continue
+    if (
+      typeof image !== 'string'
+      || image.length > 220000
+      || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/i.test(image)
+      || image.split(',')[1].length % 4 !== 0
+    ) {
+      fail(`${label} contain an invalid wallpaper image.`)
+    }
+  }
+
+  for (const key of ['homeOpacity', 'interiorOpacity']) {
+    const opacity = clean[key]
+    if (opacity == null) continue
+    if (!is.num(opacity) || opacity < 0 || opacity > 100) {
+      fail(`${label} contain an invalid wallpaper opacity.`)
+    }
+  }
+
+  if (clean.useSameImage != null && !is.bool(clean.useSameImage)) {
+    fail(`${label} contain an invalid shared wallpaper setting.`)
+  }
+
+  return clean
 }
 
 function sanitizeColors(colors, label) {
