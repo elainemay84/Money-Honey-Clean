@@ -6321,32 +6321,40 @@ div[style*="155, 121, 85"],
    LAVENDER LEMONADE - COMPONENT STYLING
    ========================================= */
 
-/* Page title bars */
+/* Page headers - no background cards */
 #root .app-shell.theme-lavender-garden :is(
   .page-header,
   .bills-page-header,
   .page-title-row
 ) {
-  background: linear-gradient(180deg, #794597, #51265F) !important;
-  border-radius: var(--theme-radius) !important;
-  color: #FFF4FC !important;
-  box-shadow: inset 0 1px 0 #FFFFFF33,
-              0 4px 12px #51265F44;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #FFFFFF !important;
 }
 
 /* Readable page titles */
 #root .app-shell.theme-lavender-garden :is(
-  .page-header,
-  .bills-page-header,
-  .page-title-row,
+  .page-header h1,
+  .page-header h2,
+  .bills-page-header h1,
+  .bills-page-header h2,
+  .page-title-row h1,
+  .page-title-row h2,
   .responsive-page-title
-) :is(h1, h2) {
-  color: #FFF4FC !important;
+) {
+  color: #FFFFFF !important;
+  text-shadow: 0 2px 4px #301439,
+               0 0 8px #51265F !important;
 }
 
-#root .app-shell.theme-lavender-garden .responsive-page-title {
-  color: #FFF4FC !important;
-  text-shadow: 0 2px 5px #301439;
+/* Header action icons */
+#root .app-shell.theme-lavender-garden :is(
+  .page-header,
+  .bills-page-header,
+  .page-title-row
+) button {
+  color: #FFFFFF !important;
 }
 
 /* Fully opaque Home cards */
