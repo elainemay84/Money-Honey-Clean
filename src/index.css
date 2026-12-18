@@ -6920,3 +6920,21 @@ button[aria-pressed="true"] {
   opacity: 1 !important;
   backdrop-filter: none !important;
 }
+
+/* Lavender Lemonade — Restore individual theme previews */
+
+:is(#root, body) .app-shell.theme-lavender-garden
+.theme-picker-page .theme-preview {
+  background-color: var(--preview-background) !important;
+  background-image: var(--preview-pattern, none) !important;
+  background-size: var(--preview-pattern-size, cover) !important;
+  color: var(--preview-text) !important;
+}
+
+:is(#root, body) .app-shell.theme-lavender-garden
+.theme-picker-page .theme-preview > strong,
+
+:is(#root, body) .app-shell.theme-lavender-garden
+.theme-picker-page .theme-preview > span:not(:first-child) {
+  color: var(--preview-text) !important;
+}
