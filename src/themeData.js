@@ -943,9 +943,7 @@ export function loadThemeSettings(storage = localStorage) {
         ? preset.bodyFont
         : FONT_STYLES[saved?.appFont] ? saved.appFont : (preset.bodyFont ?? defaultTheme.bodyFont),
       lineSpacing: LINE_SPACING[saved?.lineSpacing] ? saved.lineSpacing : 'normal',
-      backgroundStyle: saved?.backgroundStyle?.type === 'gradient'
-        ? { ...saved.backgroundStyle }
-        : saved?.backgroundStyle?.type === 'solid'
+         backgroundStyle: ['gradient', 'solid', 'image'].includes(saved?.backgroundStyle?.type)
         ? { ...saved.backgroundStyle }
         : undefined,
       colors: { ...preset.colors, ...(!removedPresetSelected ? savedColors : {}) }
@@ -976,7 +974,7 @@ export function saveThemeSettings(settings, storage = localStorage) {
     bodyFont: FONT_STYLES[settings.bodyFont] ? settings.bodyFont : preset.bodyFont,
     appFont: FONT_STYLES[settings.appFont] ? settings.appFont : (settings.bodyFont ?? preset.bodyFont),
     lineSpacing: LINE_SPACING[settings.lineSpacing] ? settings.lineSpacing : 'normal',
-    backgroundStyle: settings.backgroundStyle?.type === 'gradient' || settings.backgroundStyle?.type === 'solid'
+    backgroundStyle: ['gradient', 'solid', 'image'].includes(settings.backgroundStyle?.type)
       ? { ...settings.backgroundStyle }
       : undefined,
     colors: { ...preset.colors, ...(settings.colors ?? {}) }
