@@ -7154,14 +7154,22 @@ body:has(.app-shell.theme-modern-minimal)::before {
   text-shadow: 0 1px 3px rgba(0,0,0,0.65);
 }
 
-/* Side B — dark theme text and button contrast */
+/* Side B and The Gatsby — dark theme contrast */
+
+#root .app-shell.theme-sunflower-farmhouse {
+  --dark-button-bg: #294B3E;
+  --dark-chip-bg: #245447;
+  --dark-button-border: #A88650;
+  --dark-label-text: #F8EBD6;
+  --dark-separator-bg: #101C18;
+}
 
 /* Pay and Receive buttons */
 #root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
 .theme-status-action:not(.theme-status-action-recorded) {
-  background: #466259 !important;
-  border-color: #9C713F !important;
-  color: #F2E1C8 !important;
+  background: var(--dark-button-bg, #466259) !important;
+  border-color: var(--dark-button-border, #9C713F) !important;
+  color: var(--dark-label-text, #F2E1C8) !important;
 }
 
 #root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
@@ -7179,20 +7187,20 @@ body:has(.app-shell.theme-modern-minimal)::before {
 #root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
 .categories-payees-page > section
 button:not(.theme-primary-action) {
-  background: #354F45 !important;
-  border-color: #9C713F !important;
-  color: #F2E1C8 !important;
+  background: var(--dark-chip-bg, #354F45) !important;
+  border-color: var(--dark-button-border, #9C713F) !important;
+  color: var(--dark-label-text, #F2E1C8) !important;
 }
 
 /* Daily Spending and Home card text */
-#root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
+#root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse) :is(
   .home-daily-spending-row,
   .home-daily-spending-row span,
   .home-daily-spending-row strong,
   .home-bills-card summary,
   .home-debt-card p
 ) {
-  color: #F2E1C8 !important;
+  color: var(--dark-label-text, #F2E1C8) !important;
 }
 
 #root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
@@ -7205,31 +7213,31 @@ button:not(.theme-primary-action) {
 
 #root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
 main:has(.home-projected-card) > p {
-  color: #F2E1C8 !important;
+  color: var(--dark-label-text, #F2E1C8) !important;
 }
 
 /* Bills section headings */
-#root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
+#root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse) :is(
   .bill-list-month-heading,
   .theme-month-separator
 ) {
-  background: #38251C !important;
-  color: #F2E1C8 !important;
+  background: var(--dark-separator-bg, #38251C) !important;
+  color: var(--dark-label-text, #F2E1C8) !important;
 }
 
-#root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
+#root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse) :is(
   .bill-list-month-heading,
   .theme-month-separator
 ) :is(h2, h3, span, strong, p) {
-  color: #F2E1C8 !important;
+  color: var(--dark-label-text, #F2E1C8) !important;
 }
 
 /* Reset and Delete Profile readability */
-#root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
+#root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse) :is(
   .profile-action-code,
   .profile-action-secondary
 ) {
-  color: #F2E1C8 !important;
+  color: var(--dark-label-text, #F2E1C8) !important;
 }
 
 #root .app-shell:is(.theme-modern-minimal, .theme-sunflower-farmhouse)
@@ -7242,4 +7250,4 @@ main:has(.home-projected-card) > p {
   color: #B9D8A6 !important;
 }
 
-/* End Side B contrast corrections */
+/* End Side B and The Gatsby contrast corrections */
