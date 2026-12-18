@@ -6416,3 +6416,55 @@ div[style*="155, 121, 85"],
   border-color: #B48ACE !important;
 }
 
+/* ========================================
+   CRISCO THEME — DIAMONDS & DISCO
+   ======================================== */
+
+.app-shell.theme-crisco {
+  --theme-text: #FFF0DF;
+  --theme-modal-text: #FFF0DF;
+  --theme-button-text: #FFF0DF;
+  --theme-border: #CBB4BD;
+  --theme-separator-text: #FFD0E7;
+}
+
+/* Transparent page headers */
+
+.app-shell.theme-crisco :is(
+  .page-header,
+  .bills-page-header,
+  .page-title-row
+) {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #FFFFFF !important;
+  text-shadow: 0 2px 5px #432B35,
+               0 1px 8px #432B35;
+}
+
+/* Opaque homepage cards */
+
+.app-shell.theme-crisco :is(
+  .home-projected-card,
+  .home-bills-card,
+  .home-debt-card
+) {
+  background: linear-gradient(
+    145deg, #593644, #432B35
+  ) !important;
+  border-color: #CBB4BD !important;
+  color: #FFF0DF !important;
+  box-shadow: 0 4px 14px #432B3555;
+}
+
+/* Readable page titles */
+
+.app-shell.theme-crisco :is(
+  .page-header,
+  .bills-page-header,
+  .page-title-row
+) :is(h1, h2, button) {
+  color: #FFFFFF !important;
+  text-shadow: 0 2px 5px #432B35;
+}
