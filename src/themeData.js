@@ -599,26 +599,26 @@ patternSize: 'cover',
   buttonText: '#FFDFB5'
   },
   'crisco': {
-    shadow: '0 10px 24px rgba(43, 20, 35, 0.35)',
-    cardBackground: 'linear-gradient(145deg, #593644 0%, #432B35 100%)',
+    shadow: '0 10px 24px rgba(87, 53, 46, 0.25)',
+    cardBackground: '#F3C5BF',
     pattern: 'url("/themes/crisco/secondary.png")',
     homePattern: 'url("/themes/crisco/home.png")',
     interiorPattern: 'url("/themes/crisco/secondary.png")',
     previewHomePattern: 'url("/themes/crisco/home.png")',
     patternSize: 'cover',
-    cardBorder: 'rgba(224, 207, 203, 0.75)',
-    dividerColor: 'rgba(224, 207, 203, 0.35)',
-    clearedTransactionBackground: '#432B35',
-    unclearedTransactionBackground: '#754C61',
-    transactionIncomeText: '#A7D9BE',
-    transactionPendingText: '#FFD0E7',
-    secondaryText: '#E4C6D3',
-    warningText: '#FFABC8',
+    cardBorder: '#D6A36C',
+    dividerColor: '#C98F85',
+    clearedTransactionBackground: '#F9DED8',
+    unclearedTransactionBackground: '#E8AFA8',
+    transactionIncomeText: '#246647',
+    transactionPendingText: '#87304F',
+    secondaryText: '#754C43',
+    warningText: '#962D43',
     nav: 'linear-gradient(145deg, #285B56 0%, #193E3C 100%)',
     navActive: '#FFD0E7',
     navInactive: '#FFF0DF',
-    statusBar: '#432B35',
-    buttonText: '#FFF0DF'
+    statusBar: '#285B56',
+    buttonText: '#FFFFFF'
   }
 }
 
@@ -726,7 +726,7 @@ const extraPresets = [
   ['sunflower-farmhouse', 'Sunflower Farmhouse', 'Sunflower, cream, and denim', '#FFF5D9', '#FFFDF5', '#C79524', '#4B4028', 'amaticSc', 'nunito'],
   ['lavender-garden', 'Lavender Lemonade', 'A playful lilac patio with fresh lemonade, blooming purple flowers and warm summer string lights.', '#B48ACE', '#F3E5F5', '#794597', '#301439', 'cormorantGaramond', 'quicksand'],
   ['cherry-cola', 'Cherry Cola', 'Vintage soda-fountain glamour with glossy cherry reds, rich cola browns and warm vanilla cream.', '#411509', '#54050B', '#A50B12', '#FFDFB5', 'dancingScript', 'dmSans'],
-  ['crisco', 'Crisco', 'Vintage Southern kitchens, country glamour, diamonds and disco.', '#432B35', '#593644', '#D94F91', '#FFF0DF', 'playfairDisplay', 'dmSans']
+['crisco', 'Crisco', 'Vintage Southern kitchens, country glamour, diamonds and disco.', '#E8AFA8', '#F3C5BF', '#A92D68', '#57352E', 'playfairDisplay', 'dmSans']
 ].map(([id, name, description, background, card, accent, text, headingFont, bodyFont]) => ({
   id,
   name,
