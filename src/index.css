@@ -6930,41 +6930,35 @@ button[aria-pressed="true"] {
   backdrop-filter: none !important;
 }
 
-/* Saltwater Soul — coastal theme */
+/* Shared master styling — Saltwater Soul, Side B, The Gatsby */
 
-body:has(.app-shell.theme-coastal-clean)::before {
-  background-position: center;
-  background-repeat: no-repeat;
-}
-
-/* Opaque cards */
-#root .app-shell.theme-coastal-clean :is(
+#root .app-shell:is(.theme-coastal-clean, .theme-modern-minimal, .theme-sunflower-farmhouse).theme-customized :is(
   main > section:not(.debt-active-list):not(.debt-payment-history):not(.page-header):not(.bills-page-header),
   .debt-active-list > button,
   .settings-menu-list > button,
   .account-overview-card,
-  .theme-manual-card
+  .theme-manual-card,
+  .profile-action-card
 ) {
-  background: #F0E5D5 !important;
-  border-color: #C9B8A2 !important;
-  color: #493C30 !important;
+  background: var(--theme-card) !important;
+  border-color: var(--theme-card-border) !important;
+  color: var(--theme-text) !important;
 }
 
-/* Master Home card translucency */
-#root .app-shell.theme-coastal-clean main :is(
-  .home-projected-card,
-  .home-bills-card,
-  .home-debt-card
-) {
-  background: rgba(240, 229, 213, 0.65) !important;
+/* Master Home translucency — takes priority over opaque cards */
+
+#root .app-shell:is(.theme-coastal-clean, .theme-modern-minimal, .theme-sunflower-farmhouse).theme-customized
+main:has(.home-projected-card) > section:is(.home-projected-card, .home-bills-card, .home-debt-card):not(.debt-active-list):not(.debt-payment-history):not(.page-header):not(.bills-page-header) {
+  background: color-mix(in srgb, var(--theme-card) 65%, transparent) !important;
   background-image: none !important;
   opacity: 1 !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
-/* Page headings */
-#root .app-shell.theme-coastal-clean :is(
+/* Transparent page headers */
+
+#root .app-shell:is(.theme-coastal-clean, .theme-modern-minimal, .theme-sunflower-farmhouse) :is(
   .page-header,
   .bills-page-header,
   .page-title-row
@@ -6974,12 +6968,98 @@ body:has(.app-shell.theme-coastal-clean)::before {
   border: none !important;
 }
 
-#root .app-shell.theme-coastal-clean :is(
-  .responsive-page-title,
-  .page-header h1
+/* Primary buttons, including backup and nested Settings pages */
+
+#root .app-shell:is(.theme-coastal-clean, .theme-modern-minimal, .theme-sunflower-farmhouse).theme-customized :is(
+  .theme-primary-action,
+  .theme-floating-add,
+  .debt-fab-action,
+  .backup-page section > button,
+  .settings-secure-storage button,
+  .settings-appearance-options button[aria-pressed="true"],
+  .bills-segmented-control button[aria-pressed="true"],
+  .profile-action-button:not(.profile-action-button-secondary):not(.profile-action-button-danger),
+  [aria-label$=" debt details"] > button:last-child
+):not(.theme-danger-action):not(:disabled) {
+  background: var(--theme-accent) !important;
+  border-color: var(--theme-accent) !important;
+  color: var(--theme-button-text) !important;
+}
+
+/* Secondary buttons, including Reset and Delete screens */
+
+#root .app-shell:is(.theme-coastal-clean, .theme-modern-minimal, .theme-sunflower-farmhouse).theme-customized :is(
+  .theme-secondary-action,
+  .profile-action-button-secondary,
+  .settings-menu-icon,
+  .settings-appearance-icon,
+  .theme-manual-icon,
+  .settings-appearance-options button[aria-pressed="false"],
+  .bills-segmented-control button[aria-pressed="false"],
+  button[aria-label="Close debt details"]
 ) {
+  background: color-mix(in srgb, var(--theme-card) 85%, var(--theme-accent)) !important;
+  border-color: var(--theme-card-border) !important;
+  color: var(--theme-text) !important;
+}
+
+/* Import file button */
+
+#root .app-shell:is(.theme-coastal-clean, .theme-modern-minimal, .theme-sunflower-farmhouse)
+input[type="file"]::file-selector-button {
+  background: var(--theme-accent) !important;
+  color: var(--theme-button-text) !important;
+  border: 1px solid var(--theme-card-border);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+/* Settings card text */
+
+#root .app-shell:is(.theme-coastal-clean, .theme-modern-minimal, .theme-sunflower-farmhouse)
+.settings-menu-list > button :is(strong, span) {
+  color: var(--theme-text) !important;
+}
+
+/* Debt Details */
+
+#root .app-shell:is(.theme-coastal-clean, .theme-modern-minimal, .theme-sunflower-farmhouse)
+[aria-label$=" debt details"] > div:nth-child(2) {
+  background: color-mix(in srgb, var(--theme-card) 80%, var(--theme-accent)) !important;
+}
+
+#root .app-shell:is(.theme-coastal-clean, .theme-modern-minimal, .theme-sunflower-farmhouse)
+[aria-label$=" debt details"] > div:nth-child(2) * {
+  color: var(--theme-text) !important;
+}
+
+#root .app-shell:is(.theme-coastal-clean, .theme-modern-minimal, .theme-sunflower-farmhouse)
+[aria-label$=" debt details"] button[style*="110, 154, 114"] {
+  background: var(--theme-accent) !important;
+  color: var(--theme-button-text) !important;
+}
+
+/* Transaction backgrounds */
+
+#root .app-shell:is(.theme-coastal-clean, .theme-modern-minimal, .theme-sunflower-farmhouse)
+.account-transaction-row-cleared {
+  background: var(--theme-transaction-cleared-bg) !important;
+}
+
+#root .app-shell:is(.theme-coastal-clean, .theme-modern-minimal, .theme-sunflower-farmhouse)
+.account-transaction-row-uncleared {
+  background: var(--theme-transaction-uncleared-bg) !important;
+}
+
+/* Saltwater Soul — individual artwork adjustments */
+
+body:has(.app-shell.theme-coastal-clean)::before {
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+#root .app-shell.theme-coastal-clean .responsive-page-title {
   color: #405E68 !important;
-  text-shadow: 0 1px 3px rgba(255,255,255,0.5);
 }
 
 #root .app-shell.theme-coastal-clean
@@ -6988,89 +7068,14 @@ main:has(.home-projected-card) > .responsive-page-title {
   text-shadow: 0 2px 5px rgba(0,0,0,0.45);
 }
 
-/* Primary buttons */
-#root .app-shell.theme-coastal-clean :is(
-  .theme-primary-action,
-  .theme-floating-add,
-  .debt-fab-action,
-  .settings-appearance-options button[aria-pressed="true"],
-  .bills-segmented-control button[aria-pressed="true"],
-  [aria-label$=" debt details"] > button:last-child
-) {
-  background: #405E68 !important;
-  border-color: #76969B !important;
-  color: #FFFFFF !important;
+/* Show the window and ocean in the theme preview */
+
+#root .theme-preview[style*="/themes/saltwater-soul/home.png"] {
+  background-image: linear-gradient(rgba(0,0,0,0.28), rgba(0,0,0,0.28)), var(--preview-pattern) !important;
+  background-position: center, center 38% !important;
+  background-size: cover, cover !important;
+  --preview-text: #FFFFFF !important;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.65);
 }
 
-/* Secondary controls and settings icons */
-#root .app-shell.theme-coastal-clean :is(
-  .theme-secondary-action,
-  .settings-menu-icon,
-  .settings-appearance-icon,
-  .theme-manual-icon,
-  .settings-appearance-options button[aria-pressed="false"],
-  .bills-segmented-control button[aria-pressed="false"],
-  button[aria-label="Close debt details"]
-) {
-  background: #DFE8E3 !important;
-  border-color: #B6A28A !important;
-  color: #405E68 !important;
-}
-
-/* Settings text */
-#root .app-shell.theme-coastal-clean
-.settings-menu-list > button :is(strong, span):not(.settings-menu-icon) {
-  color: #493C30 !important;
-}
-
-/* Debt Details */
-#root .app-shell.theme-coastal-clean
-[aria-label$=" debt details"] > div:nth-child(2) {
-  background: #DFE8E3 !important;
-  color: #405E68 !important;
-}
-
-#root .app-shell.theme-coastal-clean
-[aria-label$=" debt details"] > div:nth-child(2) * {
-  color: #405E68 !important;
-}
-
-#root .app-shell.theme-coastal-clean
-[aria-label$=" debt details"] button[style*="110, 154, 114"] {
-  background: #405E68 !important;
-  color: #FFFFFF !important;
-}
-
-#root .app-shell.theme-coastal-clean
-.debt-payment-history h3 {
-  color: #493C30 !important;
-}
-
-/* Transaction states */
-#root .app-shell.theme-coastal-clean
-.account-transaction-row-cleared {
-  background: #DFE8E3 !important;
-}
-
-#root .app-shell.theme-coastal-clean
-.account-transaction-row-uncleared {
-  background: #F0E5D5 !important;
-}
-
-/* Bottom navigation */
-#root .app-shell.theme-coastal-clean nav {
-  background: #405E68 !important;
-  border-color: #76969B !important;
-}
-
-#root .app-shell.theme-coastal-clean
-nav .theme-nav-item-active {
-  color: #FFFFFF !important;
-}
-
-#root .app-shell.theme-coastal-clean
-nav .theme-nav-item {
-  color: #DFE8E3 !important;
-}
-
-/* End Saltwater Soul */
+/* End shared master styling */
