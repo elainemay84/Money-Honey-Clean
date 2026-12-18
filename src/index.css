@@ -7079,3 +7079,27 @@ main:has(.home-projected-card) > .responsive-page-title {
 }
 
 /* End shared master styling */
+
+/* Shared master Debt Journey translucency */
+
+#root .app-shell:is(
+  .theme-coastal-clean,
+  .theme-modern-minimal,
+  .theme-sunflower-farmhouse
+).theme-customized main button.home-debt-card {
+  background: color-mix(in srgb, var(--theme-card) 65%, transparent) !important;
+  background-image: none !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Match the progress bar to the theme */
+
+#root .app-shell:is(
+  .theme-coastal-clean,
+  .theme-modern-minimal,
+  .theme-sunflower-farmhouse
+) .home-debt-card progress {
+  accent-color: var(--theme-accent);
+}
