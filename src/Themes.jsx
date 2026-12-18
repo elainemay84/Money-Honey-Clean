@@ -323,7 +323,11 @@ export default function Themes({
   const [customName, setCustomName] = useState('')
   const [editingCustomId, setEditingCustomId] = useState(null)
   // A blank editor is independent of the theme that is saved and applied.
-  const createDraft = () => ({ ...getDefaultThemeSettings(), backgroundStyle: undefined })
+  const createDraft = (paletteSource = settings) => ({
+    ...getDefaultThemeSettings(),
+    colors: colorsFor(paletteSource),
+    backgroundStyle: undefined
+  })
   const [freshDraft, setFreshDraft] = useState(() =>
     settings.themeId.startsWith('custom-') ? createDraft() : null
   )
@@ -338,10 +342,10 @@ export default function Themes({
   const editorColors = colorsFor(editorSettings)
   const editorBackground = backgroundStyleFor(editorSettings)
 
-  function resetEditor() {
+  function resetEditor(paletteSource = settings) {
     setCustomName('')
     setEditingCustomId(null)
-    setFreshDraft(createDraft())
+    setFreshDraft(createDraft(paletteSource))
     setGradientExpanded(false)
     setPreviewRevision(previous => previous + 1)
   }
@@ -481,7 +485,7 @@ export default function Themes({
       colors: editorColors
     }
     const nextThemes = [...customThemes, customTheme]
-    commitTheme({ ...customTheme, themeId: customTheme.id }, nextThemes, resetEditor)
+    commitTheme({ ...customTheme, themeId: customTheme.id }, nextThemes, () => resetEditor(customTheme))
   }
 
   function updateSelected() {
@@ -501,7 +505,7 @@ export default function Themes({
       colors: editorColors
     }
     const nextThemes = customThemes.map(theme => theme.id === editingCustomId ? updated : theme)
-    commitTheme({ ...updated, themeId: updated.id }, nextThemes, resetEditor)
+    commitTheme({ ...updated, themeId: updated.id }, nextThemes, () => resetEditor(updated))
   }
 
   function editCustomTheme(theme) {
@@ -535,7 +539,7 @@ export default function Themes({
       colors: colorsFor(theme)
     }
     onPreview(appliedTheme)
-    commitTheme(appliedTheme, null, resetEditor, appliedTheme)
+    commitTheme(appliedTheme, null, () => resetEditor(appliedTheme), appliedTheme)
   }
 
   function deleteCustomTheme(theme) {
@@ -549,7 +553,7 @@ export default function Themes({
         backgroundStyle: undefined,
         colors: colorsFor(THEME_PRESETS[0])
       }
-      commitTheme(fallback, nextThemes, resetEditor)
+      commitTheme(fallback, nextThemes, () => resetEditor(fallback))
     } else if (editingCustomId === theme.id) {
       commitTheme(null, nextThemes, resetEditor)
     } else commitTheme(null, nextThemes)

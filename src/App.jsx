@@ -450,7 +450,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
       '--theme-nav-active': navigationColors.active,
       '--theme-button-text': themeStyle.buttonForeground ?? previewTextColor(activeTheme.colors.accent, '#000000', '#FFFFFF'),
       '--theme-modal-text': activeTheme.colors.text,
-      '--theme-separator-text': themeStyle.separatorText ?? previewTextColor('#F5D6A5'),
+      '--theme-separator-text': usesManualStyle ? activeTheme.colors.text : themeStyle.separatorText ?? previewTextColor('#F5D6A5'),
       '--theme-status-text': themeStyle.statusText ?? '#304035',
       '--theme-status-success-text': themeStyle.transactionIncomeText ?? '#1D6339',
       '--theme-danger-text': themeStyle.warningText ?? '#8F302D',
@@ -513,6 +513,36 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
             background: var(--theme-accent) !important;
             border-color: var(--theme-accent) !important;
             color: var(--theme-button-text) !important;
+          }
+          /* Debt detail surfaces and actions use the same custom palette. */
+          :is(#root, body) .app-shell.theme-manual.theme-customized [aria-label$=" debt details"] > div:nth-child(2) {
+            background: color-mix(in srgb, var(--theme-card) 72%, var(--theme-accent)) !important;
+            background-image: none !important;
+            color: var(--theme-text) !important;
+          }
+          :is(#root, body) .app-shell.theme-manual.theme-customized [aria-label$=" debt details"] > div:nth-child(2) * {
+            color: var(--theme-text) !important;
+          }
+          :is(#root, body) .app-shell.theme-manual.theme-customized [aria-label$=" debt details"] div:is(
+            [style*="155, 121, 85"], [style*="121, 80, 42"]
+          ),
+          :is(#root, body) .app-shell.theme-manual.theme-customized .debt-payment-history h3 {
+            color: var(--theme-text) !important;
+          }
+          :is(#root, body) .app-shell.theme-manual.theme-customized button[aria-label="Close debt details"] {
+            background: var(--theme-card) !important;
+            border-color: var(--theme-card-border) !important;
+            color: var(--theme-text) !important;
+          }
+          :is(#root, body) .app-shell.theme-manual.theme-customized [aria-label$=" debt details"] > button:last-child {
+            background: var(--theme-accent) !important;
+            border-color: var(--theme-accent) !important;
+            color: var(--theme-button-text) !important;
+          }
+          :is(#root, body) .app-shell.theme-manual.theme-customized [aria-label$=" debt details"] button[style*="110, 154, 114"] {
+            background: var(--theme-nav) !important;
+            border-color: var(--theme-card-border) !important;
+            color: var(--theme-nav-text) !important;
           }
           :is(#root, body) .app-shell.theme-manual main:has(.home-projected-card) > section:not(.debt-active-list):not(.debt-payment-history):not(.page-header):not(.bills-page-header) {
             background: var(--theme-card) !important;
