@@ -6914,7 +6914,6 @@ button[aria-pressed="true"] {
 
 /* Lavender Lemonade — Debt Journey transparency */
 
-:is(#root, body) .app-shell.theme-lavender-garden main:has(.home-projected-card) > section:last-of-type:not(.debt-active-list):not(.debt-payment-history):not(.page-header):not(.bills-page-header),
 :is(#root, body) .app-shell.theme-lavender-garden main .home-debt-card {
   background: rgba(243, 229, 245, 0.65) !important;
   background-image: none !important;
