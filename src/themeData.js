@@ -597,7 +597,6 @@ patternSize: 'cover',
   navInactive: '#FFDFB5',
   statusBar: '#54050B',
   buttonText: '#FFDFB5'
-}
   },
   'crisco': {
     shadow: '0 10px 24px rgba(43, 20, 35, 0.35)',
@@ -621,7 +620,7 @@ patternSize: 'cover',
     statusBar: '#432B35',
     buttonText: '#FFF0DF'
   }
-}}
+}
 
 export function getThemeStyle(themeId) {
   return THEME_STYLES[themeId] ?? THEME_STYLES['honey-classic']
