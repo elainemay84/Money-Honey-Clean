@@ -6417,20 +6417,99 @@ div[style*="155, 121, 85"],
 }
 
 /* ========================================
-   CRISCO THEME — DIAMONDS & DISCO
+   CRISCO — VINTAGE BLUSH & DISCO
    ======================================== */
 
 .app-shell.theme-crisco {
-  --theme-text: #FFF0DF;
-  --theme-modal-text: #FFF0DF;
-  --theme-button-text: #FFF0DF;
-  --theme-border: #CBB4BD;
-  --theme-separator-text: #FFD0E7;
+  --theme-card: #F3C5BF !important;
+  --theme-card-surface: #F3C5BF !important;
+  --theme-text: #57352E !important;
+  --theme-secondary-text: #754C43 !important;
+  --theme-muted-text: #754C43 !important;
+  --theme-modal-text: #57352E !important;
+  --theme-button-text: #FFFFFF !important;
+  --theme-border: #D6A36C !important;
+  --theme-card-border: #D6A36C !important;
+  --theme-divider: #C98F85 !important;
+  --theme-separator-text: #FFF0DF !important;
+  --theme-accent: #A92D68 !important;
+  --theme-income-text: #246647 !important;
+  --theme-income-pending-text: #87304F !important;
+  --theme-danger-text: #962D43 !important;
 }
 
-/* Transparent page headers */
+/* Solid pink cards throughout the app */
 
-.app-shell.theme-crisco :is(
+:is(#root, body) .app-shell.theme-crisco :is(
+  main > section:not(.debt-active-list):not(.debt-payment-history):not(.page-header):not(.bills-page-header),
+  .home-projected-card,
+  .home-bills-card,
+  .home-debt-card,
+  .account-overview-card,
+  .account-summary-card,
+  .account-transactions,
+  .debt-active-list > button,
+  .debt-paid-off,
+  .settings-menu-list > button,
+  .theme-manual-card,
+  .profile-action-card,
+  .payment-plan-row,
+  main > button:not(.theme-primary-action),
+  [role='dialog']
+) {
+  background: #F3C5BF !important;
+  color: #57352E !important;
+  border-color: #D6A36C !important;
+}
+
+/* Fully opaque homepage cards */
+
+:is(#root, body) .app-shell.theme-crisco
+main:has(.home-projected-card) > section {
+  background: #F3C5BF !important;
+  background-image: none !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Dark, readable card text */
+
+:is(#root, body) .app-shell.theme-crisco :is(
+  main section,
+  .account-overview-card,
+  .debt-active-list > button,
+  .settings-menu-list > button,
+  .theme-manual-card,
+  .profile-action-card,
+  [role='dialog']
+) :is(
+  h1, h2, h3, h4, p, span, strong, small,
+  label, summary, li, div[style*="color:"]
+):not(:where(
+  .theme-preview *,
+  button *,
+  .settings-menu-icon *,
+  .settings-appearance-icon *,
+  .theme-manual-icon *
+)) {
+  color: #57352E !important;
+}
+
+/* Account, debt and settings card labels */
+
+:is(#root, body) .app-shell.theme-crisco :is(
+  .account-overview-card,
+  .debt-active-list > button,
+  .settings-menu-list > button,
+  .theme-manual-card
+) :is(h2, h3, p, span, strong, small) {
+  color: #57352E !important;
+}
+
+/* Transparent page titles */
+
+:is(#root, body) .app-shell.theme-crisco :is(
   .page-header,
   .bills-page-header,
   .page-title-row
@@ -6438,317 +6517,291 @@ div[style*="155, 121, 85"],
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
-  color: #FFFFFF !important;
-  text-shadow: 0 2px 5px #432B35,
-               0 1px 8px #432B35;
 }
 
-/* Opaque homepage cards */
-
-.app-shell.theme-crisco :is(
-  .home-projected-card,
-  .home-bills-card,
-  .home-debt-card
-) {
-  background: linear-gradient(
-    145deg, #593644, #432B35
-  ) !important;
-  border-color: #CBB4BD !important;
-  color: #FFF0DF !important;
-  box-shadow: 0 4px 14px #432B3555;
-}
-
-/* Readable page titles */
-
-.app-shell.theme-crisco :is(
-  .page-header,
-  .bills-page-header,
-  .page-title-row
-) :is(h1, h2, button) {
-  color: #FFFFFF !important;
-  text-shadow: 0 2px 5px #432B35;
-}
-
-/* ========================================
-   CRISCO — FINAL COLOR CORRECTIONS
-   ======================================== */
-
-#root .app-shell.theme-crisco {
-  --theme-text: #FFF0DF !important;
-  --theme-secondary-text: #E4C6D3 !important;
-  --theme-muted-text: #E4C6D3 !important;
-  --theme-modal-text: #FFF0DF !important;
-  --theme-button-text: #FFF0DF !important;
-  --theme-separator-text: #FFF0DF !important;
-}
-
-/* Page titles */
-
-#root .app-shell.theme-crisco :is(
+:is(#root, body) .app-shell.theme-crisco :is(
   .responsive-page-title,
   .page-header h1,
-  .page-header-title-group h1,
   .page-header-subtitle,
   .page-title-row > h1,
-  main > h1
+  main > h1,
+  .page-back
 ) {
   color: #FFFFFF !important;
-  text-shadow: 0 2px 4px #432B35,
-               0 0 12px #432B35 !important;
+  text-shadow: 0 2px 4px #57352E,
+               0 0 10px #57352E !important;
 }
 
-/* Home readability */
+/* Home spending and activity text */
 
-#root .app-shell.theme-crisco .app-scroll main section summary,
-#root .app-shell.theme-crisco .home-daily-spending-row,
-#root .app-shell.theme-crisco .home-daily-spending-row span {
-  color: #FFF0DF !important;
+:is(#root, body) .app-shell.theme-crisco
+.home-daily-spending-row,
+:is(#root, body) .app-shell.theme-crisco
+.home-daily-spending-row :is(span, strong),
+:is(#root, body) .app-shell.theme-crisco
+.home-bills-card summary {
+  color: #57352E !important;
 }
 
-#root .app-shell.theme-crisco
-.home-daily-spending-row strong {
-  color: #FFD0E7 !important;
-}
+/* Teal navigation */
 
-#root .app-shell.theme-crisco .app-scroll main section
-div[style*="121, 80, 42"],
-#root .app-shell.theme-crisco .app-scroll main section
-div[style*="155, 121, 85"] {
-  color: #E4C6D3 !important;
-}
-
-/* Debt and Settings cards */
-
-#root .app-shell.theme-crisco :is(
-  .debt-active-list > button,
-  .debt-paid-off,
-  .settings-menu-list > button,
-  .theme-manual-card,
-  .account-overview-card
-) {
+:is(#root, body) .app-shell.theme-crisco nav {
   background: linear-gradient(
-    145deg, #593644, #432B35
+    145deg, #285B56, #193E3C
   ) !important;
-  border-color: #CBB4BD !important;
   color: #FFF0DF !important;
 }
 
-#root .app-shell.theme-crisco :is(
-  .debt-active-list > button,
-  .debt-paid-off,
-  .settings-menu-list > button,
-  .theme-manual-card
-) :is(h2, h3, strong, p, span, small) {
+:is(#root, body) .app-shell.theme-crisco nav :is(
+  div, span, button, small, strong
+) {
   color: #FFF0DF !important;
 }
 
-/* Bills section headings */
+/* Teal section headings */
 
-#root .app-shell.theme-crisco :is(
+:is(#root, body) .app-shell.theme-crisco :is(
   .bill-list-month-heading,
   .theme-month-separator
 ) {
   background: #285B56 !important;
-  border-color: #CBB4BD !important;
-  color: #FFF0DF !important;
+  color: #FFFFFF !important;
+  border-color: #D6A36C !important;
 }
 
-#root .app-shell.theme-crisco :is(
+:is(#root, body) .app-shell.theme-crisco :is(
   .bill-list-month-heading,
   .theme-month-separator
-) :is(h2, h3, strong, span, p) {
-  color: #FFF0DF !important;
+) :is(h2, h3, span, strong, p) {
+  color: #FFFFFF !important;
 }
 
-/* Bills and appearance controls */
+/* Disco pink primary buttons */
 
-#root .app-shell.theme-crisco .bills-segmented-control {
-  background: #432B35 !important;
-  border-color: #CBB4BD !important;
+:is(#root, body) .app-shell.theme-crisco :is(
+  .theme-primary-action,
+  .theme-floating-add,
+  .debt-fab-action,
+  .settings-secure-storage button,
+  .profile-action-button:not(.profile-action-button-secondary):not(.profile-action-button-danger),
+  .backup-page section > button,
+  [aria-label$=" debt details"] > button:last-child
+):not(:disabled) {
+  background: #A92D68 !important;
+  color: #FFFFFF !important;
+  border-color: #D6A36C !important;
 }
 
-#root .app-shell.theme-crisco :is(
+/* Teal secondary buttons */
+
+:is(#root, body) .app-shell.theme-crisco :is(
+  .theme-secondary-action,
+  .profile-action-button-secondary,
+  button[aria-label="Close debt details"],
+  button[aria-label*="month" i],
+  button[title*="month" i]
+) {
+  background: #285B56 !important;
+  color: #FFFFFF !important;
+  border-color: #D6A36C !important;
+}
+
+/* Bills and appearance tabs */
+
+:is(#root, body) .app-shell.theme-crisco
+.bills-segmented-control {
+  background: #285B56 !important;
+  border-color: #D6A36C !important;
+}
+
+:is(#root, body) .app-shell.theme-crisco :is(
   .bills-segmented-control button[aria-pressed='true'],
   .settings-appearance-options button[aria-pressed='true'],
   [role='tab'][aria-selected='true']
 ) {
   background: #A92D68 !important;
   color: #FFFFFF !important;
-  border-color: #CBB4BD !important;
-  text-shadow: none !important;
 }
 
-#root .app-shell.theme-crisco :is(
+:is(#root, body) .app-shell.theme-crisco :is(
   .bills-segmented-control button[aria-pressed='false'],
   .settings-appearance-options button[aria-pressed='false'],
   [role='tab'][aria-selected='false']
 ) {
   background: #285B56 !important;
-  color: #FFF0DF !important;
-  border-color: #CBB4BD !important;
-  text-shadow: none !important;
+  color: #FFFFFF !important;
 }
 
 /* Pay and Receive buttons */
 
-#root .app-shell.theme-crisco
+:is(#root, body) .app-shell.theme-crisco
 .theme-status-action:not(.theme-status-action-recorded) {
-  background: #E4C6D3 !important;
-  color: #432B35 !important;
-  border-color: #CBB4BD !important;
+  background: #FFF0DF !important;
+  color: #57352E !important;
 }
 
-#root .app-shell.theme-crisco
+:is(#root, body) .app-shell.theme-crisco
 .theme-status-action-recorded {
   background: #315E39 !important;
   color: #FFFFFF !important;
 }
 
-#root .app-shell.theme-crisco
-.theme-status-action :is(span, strong, svg) {
-  color: inherit !important;
-}
+/* Keep button labels readable */
 
-/* Primary buttons */
-
-#root .app-shell.theme-crisco :is(
+:is(#root, body) .app-shell.theme-crisco :is(
   .theme-primary-action,
+  .theme-secondary-action,
+  .theme-floating-add,
+  .theme-status-action,
   .debt-fab-action,
-  .settings-secure-storage button,
-  .profile-action-button:not(.profile-action-button-secondary):not(.profile-action-button-danger)
-):not(:disabled):not(.theme-danger-action) {
-  background: linear-gradient(
-    180deg, #A92D68, #84234F
-  ) !important;
-  color: #FFFFFF !important;
-  border-color: #CBB4BD !important;
-}
-
-#root .app-shell.theme-crisco :is(
-  .theme-primary-action,
-  .debt-fab-action
+  .bills-segmented-control button,
+  .settings-appearance-options button,
+  .profile-action-button
 ) :is(span, strong, svg) {
   color: inherit !important;
 }
 
-/* Secondary buttons */
+/* Transaction shading */
 
-#root .app-shell.theme-crisco :is(
-  .theme-secondary-action,
-  .profile-action-button-secondary
-) {
-  background: #285B56 !important;
-  color: #FFF0DF !important;
-  border-color: #CBB4BD !important;
-}
-
-/* Transactions */
-
-#root .app-shell.theme-crisco
+:is(#root, body) .app-shell.theme-crisco
 .account-transaction-row-cleared {
-  background: #432B35 !important;
+  background: #F9DED8 !important;
 }
 
-#root .app-shell.theme-crisco
+:is(#root, body) .app-shell.theme-crisco
 .account-transaction-row-uncleared {
-  background: #754C61 !important;
+  background: #E8AFA8 !important;
 }
 
-#root .app-shell.theme-crisco
+:is(#root, body) .app-shell.theme-crisco
 .account-transaction-row .account-transaction-income {
-  color: #A7D9BE !important;
+  color: #246647 !important;
 }
 
-#root .app-shell.theme-crisco
+:is(#root, body) .app-shell.theme-crisco
 .account-transaction-row-uncleared .account-transaction-income {
-  color: #FFD0E7 !important;
+  color: #87304F !important;
 }
 
 /* Settings icons */
 
-#root .app-shell.theme-crisco :is(
+:is(#root, body) .app-shell.theme-crisco :is(
   .settings-menu-icon,
   .settings-appearance-icon,
   .theme-manual-icon
 ) {
   background: #285B56 !important;
-  color: #FFF0DF !important;
+  color: #FFFFFF !important;
 }
 
-#root .app-shell.theme-crisco .settings-menu-chevron {
-  color: #FFD0E7 !important;
+:is(#root, body) .app-shell.theme-crisco
+.settings-menu-chevron {
+  color: #A92D68 !important;
+}
+
+/* Categories and Payees */
+
+:is(#root, body) .app-shell.theme-crisco
+.categories-payees-page > section
+button:not(.theme-primary-action) {
+  background: #FFF0DF !important;
+  color: #57352E !important;
+  border-color: #D6A36C !important;
 }
 
 /* Debt details */
 
-#root .app-shell.theme-crisco
+:is(#root, body) .app-shell.theme-crisco
 [aria-label$=" debt details"] > div:nth-child(2) {
   background: #285B56 !important;
-  color: #FFF0DF !important;
-}
-
-#root .app-shell.theme-crisco
-[aria-label$=" debt details"] > div:nth-child(2) * {
-  color: #FFF0DF !important;
-}
-
-#root .app-shell.theme-crisco
-[aria-label$=" debt details"] div[style*="155, 121, 85"],
-#root .app-shell.theme-crisco
-[aria-label$=" debt details"] div[style*="121, 80, 42"] {
-  color: #E4C6D3 !important;
-}
-
-#root .app-shell.theme-crisco .debt-payment-history h3 {
-  color: #FFD0E7 !important;
-}
-
-#root .app-shell.theme-crisco
-.debt-payment-history-status[data-status='Completed'] {
-  color: #A7D9BE !important;
-}
-
-#root .app-shell.theme-crisco
-.debt-payment-history-status[data-status='Pending'] {
-  color: #FFD0E7 !important;
-}
-
-#root .app-shell.theme-crisco
-button[aria-label="Close debt details"] {
-  background: #285B56 !important;
-  color: #FFF0DF !important;
-}
-
-/* Backup and Edit Debt buttons */
-
-#root .app-shell.theme-crisco .backup-page section > button,
-#root .app-shell.theme-crisco .backup-page button[style*="184, 117, 34"],
-#root .app-shell.theme-crisco
-[aria-label$=" debt details"] > button:last-child {
-  background: #A92D68 !important;
   color: #FFFFFF !important;
-  border-color: #CBB4BD !important;
 }
 
-/* Forms and dialogs */
+:is(#root, body) .app-shell.theme-crisco
+[aria-label$=" debt details"] > div:nth-child(2) * {
+  color: #FFFFFF !important;
+}
 
-#root .app-shell.theme-crisco :is(
+:is(#root, body) .app-shell.theme-crisco
+.debt-payment-history h3 {
+  color: #57352E !important;
+}
+
+:is(#root, body) .app-shell.theme-crisco
+[aria-label$=" debt details"] button[style*="110, 154, 114"] {
+  background: #315E39 !important;
+  color: #FFFFFF !important;
+}
+
+/* Forms and search fields */
+
+:is(#root, body) .app-shell.theme-crisco :is(
   input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
   select,
   textarea,
+  option,
   .font-picker-menu,
   .font-picker-trigger,
-  .font-picker-option
+  .font-picker-option,
+  .payee-autocomplete-menu
 ) {
-  background: #432B35 !important;
-  color: #FFF0DF !important;
-  border-color: #CBB4BD !important;
+  background: #FFF0DF !important;
+  color: #57352E !important;
+  border-color: #D6A36C !important;
 }
 
-#root .app-shell.theme-crisco [role='dialog'] {
-  background: #432B35 !important;
-  color: #FFF0DF !important;
-  border-color: #CBB4BD !important;
+:is(#root, body) .app-shell.theme-crisco
+:is(input, textarea)::placeholder {
+  color: #754C43 !important;
 }
 
-/* End Crisco color corrections */
+:is(#root, body) .app-shell.theme-crisco
+input[type='file']::file-selector-button {
+  background: #285B56 !important;
+  color: #FFFFFF !important;
+  border-color: #D6A36C !important;
+}
+
+/* Reset and Delete Profile readability */
+
+:is(#root, body) .app-shell.theme-crisco :is(
+  .profile-action-code,
+  .profile-action-secondary
+) {
+  color: #57352E !important;
+}
+
+:is(#root, body) .app-shell.theme-crisco :is(
+  .profile-action-warning,
+  .theme-danger-action,
+  [style*="color: rgb(161, 40, 40)"]
+) {
+  color: #962D43 !important;
+}
+
+:is(#root, body) .app-shell.theme-crisco :is(
+  .profile-action-success,
+  .debt-payment-history-status[data-status='Completed']
+) {
+  color: #246647 !important;
+}
+
+:is(#root, body) .app-shell.theme-crisco
+.debt-payment-history-status[data-status='Pending'] {
+  color: #87304F !important;
+}
+
+/* Secure storage */
+
+.financial-storage-upgrade.theme-crisco {
+  background: #F3C5BF !important;
+  color: #57352E !important;
+  border-color: #D6A36C !important;
+}
+
+.financial-storage-upgrade.theme-crisco
+:is(h1, p, li, label) {
+  color: #57352E !important;
+}
+
+/* END CRISCO */
