@@ -602,8 +602,39 @@ export default function Themes({
         <p style={{ margin: '0 0 10px', color: '#79502A', fontSize: 12 }}>
           Choose a look for Money Honey.
         </p>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-   {[...THEME_PRESETS].sort((a, b) => a.name.localeCompare(b.name)).map(theme => {
+{[
+  {
+    label: 'Everyday Themes',
+    themes: THEME_PRESETS.filter(theme => theme.category !== 'holiday')
+  },
+  {
+    label: 'Holiday & Seasonal',
+    themes: THEME_PRESETS.filter(theme => theme.category === 'holiday')
+  }
+].map(({ label, themes }) => (
+  <details
+    key={label}
+    open={label === 'Everyday Themes' || themes.some(theme => theme.id === settings.themeId)}
+    style={{ marginBottom: 12 }}
+  >
+    <summary style={{
+      cursor: 'pointer',
+      background: 'var(--theme-card)',
+      color: 'var(--theme-text)',
+      border: '1px solid var(--theme-card-border)',
+      borderRadius: 12,
+      padding: 12,
+      fontWeight: 600
+    }}>
+      {label} ({themes.length})
+    </summary>
+    <div style={{
+      display: 'grid',
+      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+      gap: 8,
+      marginTop: 8
+    }}>
+      {[...themes].sort((a, b) => a.name.localeCompare(b.name)).map(theme => {
             const style = getThemeStyle(theme.id)
             const homeArtwork = style.previewHomePattern ?? style.homePattern
             const fallbackPattern = theme.id !== 'funky-pop' && theme.id !== 'pink-sugar'
@@ -881,9 +912,11 @@ const previewText = theme.id === 'sage-stone' ? '#fffaf2' : theme.id === 'glam' 
                   <button type="button" onClick={() => deleteCustomTheme(theme)} style={{ ...field, padding: '6px 8px', color: '#9B463E', fontSize: 11, cursor: 'pointer' }}>Delete</button>
                 </div>
               </div>
-            ))}
-          </div>
-        </section>
+          )})}
+        </div>
+      </details>
+      ))}
+      </section>
       )}
 
       </>
