@@ -7251,3 +7251,220 @@ main:has(.home-projected-card) > p {
 }
 
 /* End Side B and The Gatsby contrast corrections */
+
+
+/* HOME FOR CHRISTMAS — MASTER THEME STYLING */
+
+#root .app-shell.theme-home-for-christmas.theme-customized :is(
+  main > section:not(.debt-active-list):not(.debt-payment-history):not(.page-header):not(.bills-page-header),
+  .debt-active-list > button,
+  .settings-menu-list > button,
+  .account-overview-card,
+  .theme-manual-card,
+  .profile-action-card
+) {
+  background: #192D25 !important;
+  border-color: #8C754D !important;
+  color: #EFE6D7 !important;
+}
+
+/* Independent debt cards */
+
+#root .app-shell.theme-home-for-christmas
+.debt-active-list {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+#root .app-shell.theme-home-for-christmas
+.debt-active-list > button :is(h2, h3, p, span, strong, small) {
+  color: #EFE6D7 !important;
+}
+
+/* Translucent Home cards and Debt Journey */
+
+#root .app-shell.theme-home-for-christmas.theme-customized
+main:has(.home-projected-card) :is(
+  .home-projected-card,
+  .home-bills-card,
+  .home-debt-card
+) {
+  background: rgba(25, 45, 37, 0.65) !important;
+  background-image: none !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Page headers */
+
+#root .app-shell.theme-home-for-christmas :is(
+  .page-header,
+  .bills-page-header,
+  .page-title-row
+) {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+#root .app-shell.theme-home-for-christmas :is(
+  .responsive-page-title,
+  .page-header h1,
+  .page-title-row h1
+) {
+  color: #EFE6D7 !important;
+  font-family: var(--theme-heading-font) !important;
+  text-shadow: 0 2px 4px rgba(0,0,0,.75);
+}
+
+/* Primary buttons */
+
+#root .app-shell.theme-home-for-christmas.theme-customized :is(
+  .theme-primary-action,
+  .theme-floating-add,
+  .debt-fab-action,
+  .backup-page section > button,
+  .settings-secure-storage button,
+  .settings-appearance-options button[aria-pressed="true"],
+  .bills-segmented-control button[aria-pressed="true"],
+  .profile-action-button:not(.profile-action-button-secondary):not(.profile-action-button-danger),
+  [aria-label$=" debt details"] > button:last-child
+):not(.theme-danger-action):not(:disabled) {
+  background: #B99A5D !important;
+  border-color: #B99A5D !important;
+  color: #192D25 !important;
+}
+
+/* Secondary buttons */
+
+#root .app-shell.theme-home-for-christmas.theme-customized :is(
+  .theme-secondary-action,
+  .profile-action-button-secondary,
+  .settings-menu-icon,
+  .settings-appearance-icon,
+  .theme-manual-icon,
+  .settings-appearance-options button[aria-pressed="false"],
+  .bills-segmented-control button[aria-pressed="false"],
+  button[aria-label="Close debt details"]
+) {
+  background: #35483B !important;
+  border-color: #8C754D !important;
+  color: #EFE6D7 !important;
+}
+
+/* Pay and Receive buttons */
+
+#root .app-shell.theme-home-for-christmas
+.theme-status-action:not(.theme-status-action-recorded) {
+  background: #35483B !important;
+  border-color: #B99A5D !important;
+  color: #EFE6D7 !important;
+}
+
+#root .app-shell.theme-home-for-christmas
+.theme-status-action-recorded {
+  background: #315E39 !important;
+  color: #FFFFFF !important;
+}
+
+#root .app-shell.theme-home-for-christmas
+.theme-status-action :is(span, strong) {
+  color: inherit !important;
+}
+
+/* Debt details and Pay Off Balance */
+
+#root .app-shell.theme-home-for-christmas
+[aria-label$=" debt details"] > div:nth-child(2) {
+  background: #35483B !important;
+}
+
+#root .app-shell.theme-home-for-christmas
+[aria-label$=" debt details"] > div:nth-child(2) * {
+  color: #EFE6D7 !important;
+}
+
+#root .app-shell.theme-home-for-christmas
+[aria-label$=" debt details"]
+button[style*="110, 154, 114"] {
+  background: #B99A5D !important;
+  color: #192D25 !important;
+  border-color: #B99A5D !important;
+}
+
+/* Month dividers and headings */
+
+#root .app-shell.theme-home-for-christmas :is(
+  .bill-list-month-heading,
+  .theme-month-separator
+) {
+  background: #252624 !important;
+  color: #EFE6D7 !important;
+}
+
+#root .app-shell.theme-home-for-christmas :is(
+  .bill-list-month-heading,
+  .theme-month-separator
+) :is(h2, h3, span, strong, p) {
+  color: #EFE6D7 !important;
+}
+
+/* Transaction backgrounds */
+
+#root .app-shell.theme-home-for-christmas
+.account-transaction-row-cleared {
+  background: #294539 !important;
+}
+
+#root .app-shell.theme-home-for-christmas
+.account-transaction-row-uncleared {
+  background: #252624 !important;
+}
+
+/* Settings and Home text readability */
+
+#root .app-shell.theme-home-for-christmas :is(
+  .settings-menu-list > button span,
+  .settings-menu-list > button strong,
+  .home-daily-spending-row,
+  .home-daily-spending-row span,
+  .home-daily-spending-row strong,
+  .home-bills-card summary,
+  .home-debt-card p
+) {
+  color: #EFE6D7 !important;
+}
+
+/* Categories and Payees */
+
+#root .app-shell.theme-home-for-christmas
+.categories-payees-page > section
+button:not(.theme-primary-action) {
+  background: #35483B !important;
+  border-color: #8C754D !important;
+  color: #EFE6D7 !important;
+}
+
+/* Import file button */
+
+#root .app-shell.theme-home-for-christmas
+input[type="file"]::file-selector-button {
+  background: #B99A5D !important;
+  color: #192D25 !important;
+  border: 1px solid #8C754D;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+/* Theme preview readability */
+
+#root .theme-preview[style*="/themes/home-for-christmas/home.webp"] {
+  background-position: center 45% !important;
+  --preview-text: #EFE6D7 !important;
+  text-shadow: 0 1px 3px #000,
+               0 0 5px #000;
+}
+
+/* END HOME FOR CHRISTMAS */
