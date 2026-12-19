@@ -7468,3 +7468,52 @@ input[type="file"]::file-selector-button {
 }
 
 /* END HOME FOR CHRISTMAS */
+
+/* Home for Christmas — Final Transparency and Transactions */
+
+/* Subtle transaction shading */
+
+#root .app-shell.theme-home-for-christmas
+.account-transaction-row-cleared {
+  background: #243B30 !important;
+}
+
+#root .app-shell.theme-home-for-christmas
+.account-transaction-row-uncleared {
+  background: #192D25 !important;
+}
+
+/* Green cleared checkmark */
+
+#root .app-shell.theme-home-for-christmas
+.account-transaction-row-cleared
+button[aria-pressed="true"] {
+  color: #B8D6AC !important;
+}
+
+/* Highest-priority Home card transparency */
+
+#root .app-shell.theme-home-for-christmas.theme-customized.theme-home-for-christmas
+main:has(.home-projected-card) > section:is(
+  .home-projected-card,
+  .home-bills-card,
+  .home-debt-card,
+  :last-of-type
+):not(.page-header):not(.bills-page-header) {
+  background: rgba(25, 45, 37, 0.65) !important;
+  background-color: rgba(25, 45, 37, 0.65) !important;
+  background-image: none !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Debt Journey button transparency */
+
+#root .app-shell.theme-home-for-christmas.theme-customized.theme-home-for-christmas
+main button.home-debt-card {
+  background: rgba(25, 45, 37, 0.65) !important;
+  background-image: none !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+}
