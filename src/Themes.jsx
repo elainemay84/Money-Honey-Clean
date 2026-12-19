@@ -304,6 +304,31 @@ function ManualThemePreview({ settings, background, colors }) {
   )
 }
 
+function CollectionIcon({ name, filled = false, size = 19 }) {
+  const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' }
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{ flexShrink: 0 }} {...common}>
+      {name === 'heart' && <path fill={filled ? 'currentColor' : 'none'} d="M20.8 8.6c0 4.1-8.8 9.6-8.8 9.6S3.2 12.7 3.2 8.6a4.7 4.7 0 0 1 8.8-2.3 4.7 4.7 0 0 1 8.8 2.3Z" />}
+      {name === 'palette' && <><path d="M12 3a9 9 0 1 0 0 18h1.3a2.2 2.2 0 0 0 1.5-3.8 1.4 1.4 0 0 1 1-2.4H18A3 3 0 0 0 21 12a9 9 0 0 0-9-9Z" /><circle cx="7.5" cy="10" r=".8" /><circle cx="10.5" cy="6.8" r=".8" /><circle cx="15" cy="7.5" r=".8" /><circle cx="6.9" cy="14.8" r=".8" /></>}
+      {name === 'gift' && <><rect x="3" y="8" width="18" height="5" rx="1" /><path d="M5 13v8h14v-8M12 8v13M12 8H8a3 3 0 1 1 3-3l1 3Zm0 0h4a3 3 0 1 0-3-3l-1 3Z" /></>}
+      {name === 'brush' && <><path d="m13 11 6-8a1.5 1.5 0 0 1 2 2l-6 8M10 10l5 5M11 13c-4-2-6 0-6 3 0 2-1 3-2 4 4 1 8 0 9-3 0-1 0-3-1-4Z" /></>}
+      {name === 'chevron-down' && <path d="m6 9 6 6 6-6" />}
+      {name === 'chevron-up' && <path d="m6 15 6-6 6 6" />}
+    </svg>
+  )
+}
+
+const FAVORITE_THEME_KEY = 'money-honey-favorite-theme-ids'
+
+function loadFavoriteThemeIds() {
+  try {
+    const value = JSON.parse(localStorage.getItem(FAVORITE_THEME_KEY) ?? '[]')
+    return Array.isArray(value) ? [...new Set(value.filter(id => typeof id === 'string'))] : []
+  } catch {
+    return []
+  }
+}
+
 export default function Themes({
   settings,
   onPreview,
@@ -316,6 +341,23 @@ export default function Themes({
 }) {
   const storage = indexedSession?.storage ?? localStorage
   const [customThemes, setCustomThemes] = useState(() => loadCustomThemes(storage))
+  const [favoriteIds, setFavoriteIds] = useState(loadFavoriteThemeIds)
+  const [openCollections, setOpenCollections] = useState({})
+  function toggleFavorite(id) {
+    const next = favoriteIds.includes(id)
+      ? favoriteIds.filter(value => value !== id)
+      : [...favoriteIds, id]
+    setFavoriteIds(next)
+    try {
+      localStorage.setItem(FAVORITE_THEME_KEY, JSON.stringify(next))
+    } catch {
+      // Keep favorites available for this session even if browser storage is unavailable.
+    }
+  }
+  function toggleCollection(id) {
+    setOpenCollections(previous => ({ ...previous, [id]: !previous[id] }))
+  }
+
   const initialSnapshot = useRef(indexedSession
     ? [storage.getItem(THEME_STORAGE_KEY), storage.getItem(CUSTOM_THEME_STORAGE_KEY)]
     : null)
@@ -572,7 +614,75 @@ export default function Themes({
 
       {!manualMode && (
       <section className="theme-picker-page" style={{ background: '#FFFFFF', padding: 14, borderRadius: 16, marginBottom: 12 }}>
-        <button
+        <style>{`
+          #root .app-shell .theme-picker-page .theme-collection {
+            border-bottom: 1px solid var(--theme-divider, #E9D6B7);
+          }
+          #root .app-shell .theme-picker-page .theme-collection-toggle {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-align: left;
+            padding: 16px 4px;
+            background: transparent !important;
+            border: 0 !important;
+            box-shadow: none !important;
+            color: var(--theme-text, #493320) !important;
+            font-weight: 600;
+            font-size: 15px;
+            cursor: pointer;
+          }
+          #root .app-shell .theme-picker-page .theme-collection-toggle > span {
+            flex: 1;
+            color: inherit !important;
+          }
+          #root .app-shell .theme-picker-page .theme-collection-card {
+            min-width: 0;
+            position: relative;
+          }
+          #root .app-shell .theme-picker-page .theme-favorite-toggle.theme-favorite-toggle {
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            z-index: 2;
+            display: grid;
+            place-items: center;
+            width: 28px;
+            height: 28px;
+            padding: 0 !important;
+            border: 1px solid var(--theme-card-border, #E9D6B7) !important;
+            border-radius: 50% !important;
+            background: var(--theme-card, #FFFFFF) !important;
+            color: var(--theme-text, #493320) !important;
+            cursor: pointer;
+          }
+          #root .app-shell .theme-picker-page .theme-collection-toggle:focus-visible,
+          #root .app-shell .theme-picker-page .theme-favorite-toggle:focus-visible {
+            outline: 2px solid var(--theme-accent, #B99A5D);
+            outline-offset: 2px;
+          }
+        `}</style>
+        <h2 style={{ margin: '0 0 4px', fontSize: 20, textAlign: 'left' }}>Themes</h2>
+        {[
+          { id: 'favorites', label: 'Favorites', icon: 'heart', themes: [...THEME_PRESETS, ...customThemes].filter(theme => favoriteIds.includes(theme.id)) },
+          { id: 'everyday', label: 'Everyday Themes', icon: 'palette', themes: THEME_PRESETS.filter(theme => theme.category !== 'holiday') },
+          { id: 'holiday', label: 'Holiday & Seasonal', icon: 'gift', themes: THEME_PRESETS.filter(theme => theme.category === 'holiday') },
+          { id: 'custom', label: 'Custom Themes', icon: 'brush', themes: customThemes }
+        ].map(({ id, label, icon, themes }) => (
+          <div className="theme-collection" key={id}>
+            <button type="button" className="theme-collection-toggle"
+              aria-expanded={Boolean(openCollections[id])}
+              aria-controls={'theme-collection-' + id}
+              onClick={() => toggleCollection(id)}>
+              <CollectionIcon name={icon} />
+              <span>{label}</span>
+              <CollectionIcon name={openCollections[id] ? 'chevron-up' : 'chevron-down'} size={17} />
+            </button>
+            <div id={'theme-collection-' + id} hidden={!openCollections[id]}>
+              {openCollections[id] && <>
+                {id === 'custom' && (
+                  <button
           type="button"
           className="theme-manual-card"
           onClick={onManualTheme}
@@ -598,61 +708,38 @@ export default function Themes({
           </span>
           <span aria-hidden="true" style={{ fontSize: 22, color: '#9B7955' }}>›</span>
         </button>
-        <h2 style={{ margin: '0 0 4px', fontSize: 18 }}>Themes</h2>
-        <p style={{ margin: '0 0 10px', color: '#79502A', fontSize: 12 }}>
-          Choose a look for Money Honey.
-        </p>
-{[
-  {
-    label: 'Everyday Themes',
-    themes: THEME_PRESETS.filter(theme => theme.category !== 'holiday')
-  },
-  {
-    label: 'Holiday & Seasonal',
-    themes: THEME_PRESETS.filter(theme => theme.category === 'holiday')
-  }
-].map(({ label, themes }) => (
-  <details
-    key={label}
-    open={label === 'Everyday Themes' || themes.some(theme => theme.id === settings.themeId)}
-    style={{ marginBottom: 12 }}
-  >
-    <summary style={{
-      cursor: 'pointer',
-      background: 'var(--theme-card)',
-      color: 'var(--theme-text)',
-      border: '1px solid var(--theme-card-border)',
-      borderRadius: 12,
-      padding: 12,
-      fontWeight: 600
-    }}>
-      {label} ({themes.length})
-    </summary>
-    <div style={{
-      display: 'grid',
-      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-      gap: 8,
-      marginTop: 8
-    }}>
+                )}
+                {id === 'favorites' && !themes.length && <p style={{ margin: '0 0 12px', fontSize: 12, color: 'var(--theme-text)' }}>Tap the heart on a theme to add it to Favorites.</p>}
+                {themes.length > 0 && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, paddingBottom: 12 }}>
       {[...themes].sort((a, b) => a.name.localeCompare(b.name)).map(theme => {
-            const style = getThemeStyle(theme.id)
+            const isCustom = theme.id.startsWith('custom-')
+            const style = isCustom ? {} : getThemeStyle(theme.id)
+            const customBackground = isCustom ? backgroundStyleFor(theme) : null
             const homeArtwork = style.previewHomePattern ?? style.homePattern
             const fallbackPattern = theme.id !== 'funky-pop' && theme.id !== 'pink-sugar'
               ? style.pattern
               : 'none'
-            const previewPattern = homeArtwork ?? fallbackPattern
-            const previewPatternSize = homeArtwork
+            const customPattern = customBackground?.type === 'image' && customBackground.homeImage
+              ? 'url(' + JSON.stringify(customBackground.homeImage) + ')'
+              : customBackground?.type === 'gradient'
+                ? 'linear-gradient(' + ({ 'left-to-right': 'to right', 'top-to-bottom': 'to bottom', diagonal: '135deg' }[customBackground.direction] ?? '135deg') + ', ' + customBackground.color1 + ', ' + customBackground.color2 + ')'
+                : 'none'
+            const previewPattern = isCustom ? customPattern : homeArtwork ?? fallbackPattern
+            const previewPatternSize = isCustom ? 'cover' : homeArtwork
               ? theme.id === 'desert-cactus' || theme.id === 'bookstore' ? style.patternSize : 'cover'
               : theme.id !== 'funky-pop' && theme.id !== 'pink-sugar' ? style.patternSize : 'auto'
-const previewText = theme.id === 'sage-stone' ? '#fffaf2' : theme.id === 'glam' ? '#2C201C' : theme.id === 'monstera' ? '#38382C' : theme.id === 'retro-groovy' ? '#582B18' : theme.id === 'preppy-navy' ? '#F7F4EC' : previewTextColor(theme.colors.background)
+const previewText = isCustom ? previewTextColor(theme.colors.background) : theme.id === 'sage-stone' ? '#fffaf2' : theme.id === 'glam' ? '#2C201C' : theme.id === 'monstera' ? '#38382C' : theme.id === 'retro-groovy' ? '#582B18' : theme.id === 'preppy-navy' ? '#F7F4EC' : previewTextColor(theme.colors.background)
             return (
+            <div key={theme.id} className="theme-collection-card"> 
             <button
-              key={theme.id}
               type="button"
               aria-pressed={settings.themeId === theme.id}
-              onClick={() => chooseTheme(theme)}
+              onClick={() => isCustom ? applyCustomTheme(theme) : chooseTheme(theme)}
               className="theme-preview"
               style={{
+                width: '100%',
+                height: '100%',
                 padding: 10,
                 border: `2px solid ${settings.themeId === theme.id ? theme.colors.accent : '#E9D6B7'}`,
                 borderRadius: 12,
@@ -673,7 +760,7 @@ const previewText = theme.id === 'sage-stone' ? '#fffaf2' : theme.id === 'glam' 
                 cursor: 'pointer'
               }}
             >
-              <span style={{ display: 'flex', gap: 4, marginBottom: 7 }}>
+              <span style={{ display: 'flex', gap: 4, marginBottom: 7, paddingRight: 25 }}>
                 {[theme.colors.accent, theme.colors.card, theme.colors.text].map(color => (
                   <span key={color} className="theme-preview-swatch" aria-hidden="true" style={{ width: 14, height: 14, borderRadius: '50%', background: color, border: '1px solid #FFFFFF66' }} />
                 ))}
@@ -686,10 +773,23 @@ const previewText = theme.id === 'sage-stone' ? '#fffaf2' : theme.id === 'glam' 
                 {FONT_STYLES[theme.headingFont]?.label ?? theme.headingFont} · {FONT_STYLES[theme.bodyFont]?.label ?? theme.bodyFont}
               </span>
             </button>
+            <button
+              type="button"
+              className="theme-favorite-toggle"
+              aria-label={favoriteIds.includes(theme.id) ? 'Remove ' + theme.name + ' from favorites' : 'Add ' + theme.name + ' to favorites'}
+              aria-pressed={favoriteIds.includes(theme.id)}
+              onClick={() => toggleFavorite(theme.id)}
+            >
+              <CollectionIcon name="heart" size={15} filled={favoriteIds.includes(theme.id)} />
+            </button>
+            </div>
           )})}
+                  </div>
+                )}
+              </>}
+            </div>
           </div>
-      </details>
-      ))}
+        ))}
       </section>
       )}
       {manualMode && (
