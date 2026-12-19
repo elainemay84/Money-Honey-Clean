@@ -913,11 +913,9 @@ const previewText = theme.id === 'sage-stone' ? '#fffaf2' : theme.id === 'glam' 
                   <button type="button" onClick={() => deleteCustomTheme(theme)} style={{ ...field, padding: '6px 8px', color: '#9B463E', fontSize: 11, cursor: 'pointer' }}>Delete</button>
                 </div>
               </div>
-))}
-        </div>
-      </details>
-      ))}
-      </section>
+            ))}
+          </div>
+        </section>
       )}
 
       </>
@@ -925,4 +923,3 @@ const previewText = theme.id === 'sage-stone' ? '#fffaf2' : theme.id === 'glam' 
     </main>
   )
 }
-
