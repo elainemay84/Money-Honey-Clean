@@ -687,10 +687,11 @@ const previewText = theme.id === 'sage-stone' ? '#fffaf2' : theme.id === 'glam' 
               </span>
             </button>
           )})}
-        </div>
+          </div>
+      </details>
+      ))}
       </section>
       )}
-
       {manualMode && (
       <>
       <section className="manual-theme-editor" style={{ background: '#FFFFFF', padding: 14, borderRadius: 16, marginBottom: 12 }}>
