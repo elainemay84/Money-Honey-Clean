@@ -7497,8 +7497,7 @@ button[aria-pressed="true"] {
 main:has(.home-projected-card) > section:is(
   .home-projected-card,
   .home-bills-card,
-  .home-debt-card,
-  :last-of-type
+  .home-debt-card
 ):not(.page-header):not(.bills-page-header) {
   background: rgba(25, 45, 37, 0.65) !important;
   background-color: rgba(25, 45, 37, 0.65) !important;
