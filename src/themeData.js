@@ -199,6 +199,33 @@ export const THEME_STYLES = {
     navInactive: '#646970',
     statusBar: '#F3F4F6'
   },
+    'home-for-christmas': {
+    shadow: '0 8px 22px rgba(0, 0, 0, 0.35)',
+    cardBackground: '#192D25',
+    pattern: 'url("/themes/home-for-christmas/secondary.webp")',
+    homePattern: 'url("/themes/home-for-christmas/home.webp")',
+    interiorPattern: 'url("/themes/home-for-christmas/secondary.webp")',
+    previewHomePattern: 'url("/themes/home-for-christmas/home.webp")',
+    patternSize: 'cover',
+    border: '#B99A5D',
+    cardBorder: '#8C754D',
+    dividerColor: '#766344',
+    clearedTransactionBackground: '#294539',
+    unclearedTransactionBackground: '#252624',
+    transactionIncomeText: '#B8D6AC',
+    transactionExpenseText: '#F2ADAD',
+    transactionPendingText: '#DCC18C',
+    secondaryText: '#D5C7B3',
+    warningText: '#F2ADAD',
+    nav: '#192D25',
+    navActive: '#DCC18C',
+    navInactive: '#EFE6D7',
+    statusBar: '#252624',
+    statusText: '#EFE6D7',
+    separatorText: '#EFE6D7',
+    buttonText: '#192D25',
+    buttonForeground: '#192D25'
+  },
   'honey-classic': {
     shadow: '0 8px 20px rgba(184, 115, 18, 0.12)',
     cardBackground: 'linear-gradient(145deg, #FFF5E3 0%, #F9E1B7 100%)',
@@ -867,6 +894,20 @@ export const THEME_PRESETS = [
     colors: { background: '#B4BDA5', card: '#F3ECDD', accent: '#526747', text: '#303C34' },
     headingFont: 'playfairDisplay',
     bodyFont: 'workSans'
+  },
+  {
+    id: 'home-for-christmas',
+    name: 'Home for Christmas',
+    category: 'holiday',
+    description: 'Cozy Christmas nights, glowing evergreens, rustic timber and antique gold.',
+    colors: {
+      background: '#252624',
+      card: '#192D25',
+      accent: '#B99A5D',
+      text: '#EFE6D7'
+    },
+    headingFont: 'crimsonText',
+    bodyFont: 'dmSans'
   },
   ...extraPresets
 ]
