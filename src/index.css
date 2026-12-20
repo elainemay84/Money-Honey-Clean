@@ -7507,21 +7507,16 @@ main:has(.home-projected-card) > section:is(
   -webkit-backdrop-filter: none !important;
 }
 
-/* Debt Journey button transparency */
-
-#root .app-shell.theme-home-for-christmas.theme-customized.theme-home-for-christmas
-main button.home-debt-card {
-  background: rgba(25, 45, 37, 0.65) !important;
-  background-image: none !important;
-  opacity: 1 !important;
-  backdrop-filter: none !important;
-}
-
-/* Universal Accounts Add button — icon only */
-#root .app-shell main button.theme-primary-action.theme-add-button[aria-label="Add account"] {
+/* Universal Accounts Add icon — all themes */
+#root#root button[aria-label="Add account" i] {
+  appearance: none !important;
+  -webkit-appearance: none !important;
   background: transparent !important;
+  background-image: none !important;
   border: none !important;
+  border-radius: 0 !important;
   box-shadow: none !important;
-  color: var(--theme-text) !important;
-  font-size: 30px !important;
+  color: var(--page-title-color, var(--theme-text)) !important;
+  font-size: 24px !important;
+  font-weight: 700 !important;
 }
