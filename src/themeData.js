@@ -226,6 +226,33 @@ export const THEME_STYLES = {
     buttonText: '#192D25',
     buttonForeground: '#192D25'
   },
+  'sweet-nothings': {
+    shadow: '0 8px 22px rgba(33, 8, 15, 0.35)',
+    cardBackground: '#4B2030',
+    pattern: 'url("/themes/sweet-nothings/secondary.webp")',
+    homePattern: 'url("/themes/sweet-nothings/home.webp")',
+    interiorPattern: 'url("/themes/sweet-nothings/secondary.webp")',
+    previewHomePattern: 'url("/themes/sweet-nothings/home.webp")',
+    patternSize: 'cover',
+    border: '#DA929F',
+    cardBorder: '#AD6C7D',
+    dividerColor: '#865160',
+    clearedTransactionBackground: '#592939',
+    unclearedTransactionBackground: '#4B2030',
+    transactionIncomeText: '#C4E3B6',
+    transactionExpenseText: '#FFB7C0',
+    transactionPendingText: '#F3BE9F',
+    secondaryText: '#E6BAC4',
+    warningText: '#FFB7C0',
+    nav: '#4B2030',
+    navActive: '#F3AAB8',
+    navInactive: '#FFF0D9',
+    statusBar: '#2D1019',
+    statusText: '#FFF0D9',
+    separatorText: '#FFF0D9',
+    buttonText: '#2D1019',
+    buttonForeground: '#2D1019'
+  },
   'honey-classic': {
     shadow: '0 8px 20px rgba(184, 115, 18, 0.12)',
     cardBackground: 'linear-gradient(145deg, #FFF5E3 0%, #F9E1B7 100%)',
@@ -907,6 +934,20 @@ export const THEME_PRESETS = [
       text: '#EFE6D7'
     },
     headingFont: 'crimsonText',
+    bodyFont: 'dmSans'
+  },
+  {
+    id: 'sweet-nothings',
+    name: 'Sweet Nothings',
+    category: 'holiday',
+    description: 'A nostalgic Valentine diner with cherry red booths, strawberry milkshakes, chrome and glowing pink neon.',
+    colors: {
+      background: '#2D1019',
+      card: '#4B2030',
+      accent: '#F3AAB8',
+      text: '#FFF0D9'
+    },
+    headingFont: 'pacifico',
     bodyFont: 'dmSans'
   },
   ...extraPresets
