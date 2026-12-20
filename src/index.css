@@ -7516,3 +7516,12 @@ main button.home-debt-card {
   opacity: 1 !important;
   backdrop-filter: none !important;
 }
+
+/* Universal Accounts Add button — icon only */
+#root .app-shell main button.theme-primary-action.theme-add-button[aria-label="Add account"] {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: var(--theme-text) !important;
+  font-size: 30px !important;
+}
