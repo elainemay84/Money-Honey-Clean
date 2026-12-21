@@ -280,33 +280,6 @@ export const THEME_STYLES = {
     buttonText: '#F4E5CB',
     buttonForeground: '#F4E5CB'
   },
-  'sweater-weather': {
-    shadow: '0 8px 22px rgba(44, 28, 19, 0.35)',
-    cardBackground: '#49362C',
-    pattern: 'url("/themes/sweater-weather/secondary.webp")',
-    homePattern: 'url("/themes/sweater-weather/home.webp")',
-    interiorPattern: 'url("/themes/sweater-weather/secondary.webp")',
-    previewHomePattern: 'url("/themes/sweater-weather/home.webp")',
-    patternSize: 'cover',
-    border: '#D3AB77',
-    cardBorder: '#C39B67',
-    dividerColor: '#A28269',
-    clearedTransactionBackground: '#755440',
-    unclearedTransactionBackground: '#49362C',
-    transactionIncomeText: '#D4E8B9',
-    transactionExpenseText: '#FFD0B8',
-    transactionPendingText: '#FFD5A6',
-    secondaryText: '#EED4B6',
-    warningText: '#FFD0B8',
-    nav: '#35271F',
-    navActive: '#FFC28B',
-    navInactive: '#FFF0D9',
-    statusBar: '#35271F',
-    statusText: '#FFF0D9',
-    separatorText: '#FFF0D9',
-    buttonText: '#FFF0D9',
-    buttonForeground: '#FFF0D9'
-  },
   'honey-classic': {
     shadow: '0 8px 20px rgba(184, 115, 18, 0.12)',
     cardBackground: 'linear-gradient(145deg, #FFF5E3 0%, #F9E1B7 100%)',
@@ -1016,20 +989,6 @@ export const THEME_PRESETS = [
       text: '#F4E5CB'
     },
     headingFont: 'breeSerif',
-    bodyFont: 'dmSans'
-  },
-  {
-    id: 'sweater-weather',
-    name: 'Sweater Weather',
-    category: 'holiday',
-    description: 'Cozy farmhouse porches, plaid blankets, glowing lanterns, pumpkins and golden autumn leaves.',
-    colors: {
-      background: '#35271F',
-      card: '#49362C',
-      accent: '#9D4927',
-      text: '#FFF0D9'
-    },
-    headingFont: 'fraunces',
     bodyFont: 'dmSans'
   },
   ...extraPresets
