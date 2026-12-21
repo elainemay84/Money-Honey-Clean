@@ -8386,3 +8386,313 @@ main:has(.home-projected-card) > section:not(.home-projected-card):not(.home-bil
   color: #FFF0D9 !important;
   text-shadow: 0 1px 3px #291A13, 0 0 7px #291A13 !important;
 }
+
+/* WITCHING HOUR — MASTER THEME STYLING */
+
+#root .app-shell.theme-witching-hour.theme-customized :is(
+  main > section:not(.debt-active-list):not(.debt-payment-history):not(.page-header):not(.bills-page-header),
+  .debt-active-list > button,
+  .settings-menu-list > button,
+  .account-overview-card,
+  .theme-manual-card,
+  .profile-action-card
+) {
+  background: #382A3C !important;
+  border-color: #BA9863 !important;
+  color: #F7E8D4 !important;
+}
+
+/* Independent debt cards */
+
+#root .app-shell.theme-witching-hour
+.debt-active-list {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+#root .app-shell.theme-witching-hour
+.debt-active-list > button :is(h2, h3, p, span, strong, small) {
+  color: #F7E8D4 !important;
+}
+
+/* Translucent Home cards and Debt Journey */
+
+#root .app-shell.theme-witching-hour.theme-customized
+main:has(.home-projected-card) :is(
+  .home-projected-card,
+  .home-bills-card,
+  .home-debt-card
+) {
+  background: rgba(45, 33, 50, 0.72) !important;
+  background-image: none !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Page headers */
+
+#root .app-shell.theme-witching-hour :is(
+  .page-header,
+  .bills-page-header,
+  .page-title-row
+) {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+#root .app-shell.theme-witching-hour :is(
+  .responsive-page-title,
+  .page-header h1,
+  .page-title-row h1
+) {
+  color: #F7E8D4 !important;
+  font-family: var(--theme-heading-font) !important;
+  text-shadow: 0 2px 4px rgba(0,0,0,.75);
+}
+
+/* Primary buttons */
+
+#root .app-shell.theme-witching-hour.theme-customized :is(
+  .theme-primary-action,
+  .theme-floating-add,
+  .debt-fab-action,
+  .backup-page section > button,
+  .settings-secure-storage button,
+  .settings-appearance-options button[aria-pressed="true"],
+  .bills-segmented-control button[aria-pressed="true"],
+  .profile-action-button:not(.profile-action-button-secondary):not(.profile-action-button-danger),
+  [aria-label$=" debt details"] > button:last-child
+):not(.theme-danger-action):not(:disabled) {
+  background: #9B4B23 !important;
+  border-color: #9B4B23 !important;
+  color: #F7E8D4 !important;
+}
+
+/* Secondary buttons */
+
+#root .app-shell.theme-witching-hour.theme-customized :is(
+  .theme-secondary-action,
+  .profile-action-button-secondary,
+  .settings-menu-icon,
+  .settings-appearance-icon,
+  .theme-manual-icon,
+  .settings-appearance-options button[aria-pressed="false"],
+  .bills-segmented-control button[aria-pressed="false"],
+  button[aria-label="Close debt details"]
+) {
+  background: #4C394F !important;
+  border-color: #BA9863 !important;
+  color: #F7E8D4 !important;
+}
+
+/* Pay and Receive buttons */
+
+#root .app-shell.theme-witching-hour
+.theme-status-action:not(.theme-status-action-recorded) {
+  background: #4C394F !important;
+  border-color: #BA9863 !important;
+  color: #F7E8D4 !important;
+}
+
+#root .app-shell.theme-witching-hour
+.theme-status-action-recorded {
+  background: #315E39 !important;
+  color: #FFFFFF !important;
+}
+
+#root .app-shell.theme-witching-hour
+.theme-status-action :is(span, strong) {
+  color: inherit !important;
+}
+
+/* Debt details and Pay Off Balance */
+
+#root .app-shell.theme-witching-hour
+[aria-label$=" debt details"] > div:nth-child(2) {
+  background: #4C394F !important;
+}
+
+#root .app-shell.theme-witching-hour
+[aria-label$=" debt details"] > div:nth-child(2) * {
+  color: #F7E8D4 !important;
+}
+
+#root .app-shell.theme-witching-hour
+[aria-label$=" debt details"]
+button[style*="110, 154, 114"] {
+  background: #9B4B23 !important;
+  color: #F7E8D4 !important;
+  border-color: #9B4B23 !important;
+}
+
+/* Month dividers and headings */
+
+#root .app-shell.theme-witching-hour :is(
+  .bill-list-month-heading,
+  .theme-month-separator
+) {
+  background: #211B24 !important;
+  color: #F7E8D4 !important;
+}
+
+#root .app-shell.theme-witching-hour :is(
+  .bill-list-month-heading,
+  .theme-month-separator
+) :is(h2, h3, span, strong, p) {
+  color: #F7E8D4 !important;
+}
+
+/* Transaction backgrounds */
+
+#root .app-shell.theme-witching-hour
+.account-transaction-row-cleared {
+  background: #59465B !important;
+}
+
+#root .app-shell.theme-witching-hour
+.account-transaction-row-uncleared {
+  background: #382A3C !important;
+}
+
+/* Settings and Home text readability */
+
+#root .app-shell.theme-witching-hour :is(
+  .settings-menu-list > button span,
+  .settings-menu-list > button strong,
+  .home-daily-spending-row,
+  .home-daily-spending-row span,
+  .home-daily-spending-row strong,
+  .home-bills-card summary,
+  .home-debt-card p
+) {
+  color: #F7E8D4 !important;
+}
+
+/* Categories and Payees */
+
+#root .app-shell.theme-witching-hour
+.categories-payees-page > section
+button:not(.theme-primary-action) {
+  background: #4C394F !important;
+  border-color: #BA9863 !important;
+  color: #F7E8D4 !important;
+}
+
+/* Import file button */
+
+#root .app-shell.theme-witching-hour
+input[type="file"]::file-selector-button {
+  background: #9B4B23 !important;
+  color: #F7E8D4 !important;
+  border: 1px solid #BA9863;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+/* Theme preview readability */
+
+#root .theme-preview[style*="/themes/witching-hour/home.webp"] {
+  background-position: center 45% !important;
+  --preview-text: #F7E8D4 !important;
+  text-shadow: 0 1px 3px #000,
+               0 0 5px #000;
+}
+
+/* END WITCHING HOUR */
+
+/* Witching Hour — Final Transparency and Transactions */
+
+/* Distinct cleared and uncleared transactions */
+
+#root .app-shell.theme-witching-hour
+.account-transaction-row-cleared {
+  background: #59465B !important;
+}
+
+#root .app-shell.theme-witching-hour
+.account-transaction-row-uncleared {
+  background: #382A3C !important;
+}
+
+/* Green cleared checkmark */
+
+#root .app-shell.theme-witching-hour
+.account-transaction-row-cleared
+button[aria-pressed="true"] {
+  color: #D4E8B9 !important;
+}
+
+/* Highest-priority Home card transparency */
+
+#root .app-shell.theme-witching-hour.theme-customized.theme-witching-hour
+main:has(.home-projected-card) > section:is(
+  .home-projected-card,
+  .home-bills-card,
+  .home-debt-card
+):not(.page-header):not(.bills-page-header) {
+  background: rgba(45, 33, 50, 0.72) !important;
+  background-color: rgba(45, 33, 50, 0.72) !important;
+  background-image: none !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+
+/* Witching Hour — explicit Debt Journey and Home footer */
+#root .app-shell.theme-witching-hour.theme-customized.theme-witching-hour
+main button.home-debt-card {
+  background: rgba(45, 33, 50, 0.72) !important;
+  background-image: none !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+#root .app-shell.theme-witching-hour
+main:has(.home-projected-card) > p {
+  color: #F7E8D4 !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+#root .app-shell.theme-witching-hour .home-daily-spending-row strong:is(
+  [style*="155, 70, 62"],
+  [style*="#9b463e" i]
+) {
+  color: #FFBDB6 !important;
+}
+
+
+/* Witching Hour — solid Home cards, accessible text and warm progress fill */
+#root .app-shell.theme-witching-hour.theme-customized
+main:has(.home-projected-card) > section:not(.home-projected-card):not(.home-bills-card):not(.home-debt-card):not(.page-header):not(.bills-page-header) {
+  background: #382A3C !important;
+  background-image: none !important;
+  border-color: #BA9863 !important;
+}
+
+#root .app-shell.theme-witching-hour
+.account-transaction-row .account-transaction-income {
+  color: #D4E8B9 !important;
+}
+
+#root .app-shell.theme-witching-hour
+.account-transaction-row .account-transaction-amount:not(.account-transaction-income) {
+  color: #F7E8D4 !important;
+}
+
+#root .app-shell.theme-witching-hour.theme-customized .home-debt-card progress::-webkit-progress-value {
+  background: #E3A968 !important;
+}
+
+#root .app-shell.theme-witching-hour.theme-customized .home-debt-card progress::-moz-progress-bar {
+  background: #E3A968 !important;
+}
+
+#root .app-shell.theme-witching-hour :is(.responsive-page-title, .page-header h1, .page-title-row h1, .page-header-subtitle, .page-back) {
+  color: #F7E8D4 !important;
+  text-shadow: 0 1px 3px #211B24, 0 0 7px #211B24 !important;
+}

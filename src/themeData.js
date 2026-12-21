@@ -307,6 +307,33 @@ export const THEME_STYLES = {
     buttonText: '#FFF0D9',
     buttonForeground: '#FFF0D9'
   },
+  'witching-hour': {
+    shadow: '0 8px 22px rgba(21, 14, 26, 0.35)',
+    cardBackground: '#382A3C',
+    pattern: 'url("/themes/witching-hour/secondary.webp")',
+    homePattern: 'url("/themes/witching-hour/home.webp")',
+    interiorPattern: 'url("/themes/witching-hour/secondary.webp")',
+    previewHomePattern: 'url("/themes/witching-hour/home.webp")',
+    patternSize: 'cover',
+    border: '#C7A66E',
+    cardBorder: '#BA9863',
+    dividerColor: '#8E7682',
+    clearedTransactionBackground: '#59465B',
+    unclearedTransactionBackground: '#382A3C',
+    transactionIncomeText: '#D4E8B9',
+    transactionExpenseText: '#FFBDB6',
+    transactionPendingText: '#FFD5A6',
+    secondaryText: '#E5CBD5',
+    warningText: '#FFBDB6',
+    nav: '#211B24',
+    navActive: '#FFBC81',
+    navInactive: '#F7E8D4',
+    statusBar: '#211B24',
+    statusText: '#F7E8D4',
+    separatorText: '#F7E8D4',
+    buttonText: '#F7E8D4',
+    buttonForeground: '#F7E8D4'
+  },
   'honey-classic': {
     shadow: '0 8px 20px rgba(184, 115, 18, 0.12)',
     cardBackground: 'linear-gradient(145deg, #FFF5E3 0%, #F9E1B7 100%)',
@@ -1030,6 +1057,20 @@ export const THEME_PRESETS = [
       text: '#FFF0D9'
     },
     headingFont: 'fraunces',
+    bodyFont: 'dmSans'
+  },
+  {
+    id: 'witching-hour',
+    name: 'Witching Hour',
+    category: 'holiday',
+    description: 'A mysterious Victorian Halloween night with moonlit gardens, flickering candles, black cats and antique brass.',
+    colors: {
+      background: '#211B24',
+      card: '#382A3C',
+      accent: '#9B4B23',
+      text: '#F7E8D4'
+    },
+    headingFont: 'imFellEnglish',
     bodyFont: 'dmSans'
   },
   ...extraPresets
