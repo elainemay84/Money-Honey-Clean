@@ -9025,7 +9025,7 @@ main:has(.home-projected-card) > section:not(.home-projected-card):not(.home-bil
 }
 #root .app-shell.theme-april-showers.theme-customized
 main:has(.home-projected-card) > section:is(.home-daily-spending-card, .home-budget-snapshot-card) {
-  background: #655577 !important;
+  background: #4D6041 !important;
   background-image: none !important;
   color: #F8F3E8 !important;
 }
@@ -9038,7 +9038,7 @@ main:has(.home-projected-card) > section:is(.home-daily-spending-card, .home-bud
   --appearance-card-color: #283922;
 }
 .app-shell.theme-april-showers :is(.home-daily-spending-card, .home-budget-snapshot-card) {
-  --appearance-card-color: #655577;
+  --appearance-card-color: #4D6041;
 }
 
 /* Appearance — optional card transparency overrides, independent of theme defaults. */
