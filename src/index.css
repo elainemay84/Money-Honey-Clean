@@ -7798,3 +7798,281 @@ main:has(.home-projected-card) > p {
 ) {
   color: #FFB7C0 !important;
 }
+
+/* AMERICAN SUMMER — MASTER THEME STYLING */
+
+#root .app-shell.theme-american-summer.theme-customized :is(
+  main > section:not(.debt-active-list):not(.debt-payment-history):not(.page-header):not(.bills-page-header),
+  .debt-active-list > button,
+  .settings-menu-list > button,
+  .account-overview-card,
+  .theme-manual-card,
+  .profile-action-card
+) {
+  background: #233A52 !important;
+  border-color: #B5A48D !important;
+  color: #F4E5CB !important;
+}
+
+/* Independent debt cards */
+
+#root .app-shell.theme-american-summer
+.debt-active-list {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+#root .app-shell.theme-american-summer
+.debt-active-list > button :is(h2, h3, p, span, strong, small) {
+  color: #F4E5CB !important;
+}
+
+/* Translucent Home cards and Debt Journey */
+
+#root .app-shell.theme-american-summer.theme-customized
+main:has(.home-projected-card) :is(
+  .home-projected-card,
+  .home-bills-card,
+  .home-debt-card
+) {
+  background: rgba(35, 58, 82, 0.65) !important;
+  background-image: none !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Page headers */
+
+#root .app-shell.theme-american-summer :is(
+  .page-header,
+  .bills-page-header,
+  .page-title-row
+) {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+#root .app-shell.theme-american-summer :is(
+  .responsive-page-title,
+  .page-header h1,
+  .page-title-row h1
+) {
+  color: #F4E5CB !important;
+  font-family: var(--theme-heading-font) !important;
+  text-shadow: 0 2px 4px rgba(0,0,0,.75);
+}
+
+/* Primary buttons */
+
+#root .app-shell.theme-american-summer.theme-customized :is(
+  .theme-primary-action,
+  .theme-floating-add,
+  .debt-fab-action,
+  .backup-page section > button,
+  .settings-secure-storage button,
+  .settings-appearance-options button[aria-pressed="true"],
+  .bills-segmented-control button[aria-pressed="true"],
+  .profile-action-button:not(.profile-action-button-secondary):not(.profile-action-button-danger),
+  [aria-label$=" debt details"] > button:last-child
+):not(.theme-danger-action):not(:disabled) {
+  background: #A82F32 !important;
+  border-color: #A82F32 !important;
+  color: #F4E5CB !important;
+}
+
+/* Secondary buttons */
+
+#root .app-shell.theme-american-summer.theme-customized :is(
+  .theme-secondary-action,
+  .profile-action-button-secondary,
+  .settings-menu-icon,
+  .settings-appearance-icon,
+  .theme-manual-icon,
+  .settings-appearance-options button[aria-pressed="false"],
+  .bills-segmented-control button[aria-pressed="false"],
+  button[aria-label="Close debt details"]
+) {
+  background: #3A536E !important;
+  border-color: #B5A48D !important;
+  color: #F4E5CB !important;
+}
+
+/* Pay and Receive buttons */
+
+#root .app-shell.theme-american-summer
+.theme-status-action:not(.theme-status-action-recorded) {
+  background: #3A536E !important;
+  border-color: #B5A48D !important;
+  color: #F4E5CB !important;
+}
+
+#root .app-shell.theme-american-summer
+.theme-status-action-recorded {
+  background: #315E39 !important;
+  color: #FFFFFF !important;
+}
+
+#root .app-shell.theme-american-summer
+.theme-status-action :is(span, strong) {
+  color: inherit !important;
+}
+
+/* Debt details and Pay Off Balance */
+
+#root .app-shell.theme-american-summer
+[aria-label$=" debt details"] > div:nth-child(2) {
+  background: #3A536E !important;
+}
+
+#root .app-shell.theme-american-summer
+[aria-label$=" debt details"] > div:nth-child(2) * {
+  color: #F4E5CB !important;
+}
+
+#root .app-shell.theme-american-summer
+[aria-label$=" debt details"]
+button[style*="110, 154, 114"] {
+  background: #A82F32 !important;
+  color: #F4E5CB !important;
+  border-color: #A82F32 !important;
+}
+
+/* Month dividers and headings */
+
+#root .app-shell.theme-american-summer :is(
+  .bill-list-month-heading,
+  .theme-month-separator
+) {
+  background: #18283F !important;
+  color: #F4E5CB !important;
+}
+
+#root .app-shell.theme-american-summer :is(
+  .bill-list-month-heading,
+  .theme-month-separator
+) :is(h2, h3, span, strong, p) {
+  color: #F4E5CB !important;
+}
+
+/* Transaction backgrounds */
+
+#root .app-shell.theme-american-summer
+.account-transaction-row-cleared {
+  background: #2C455D !important;
+}
+
+#root .app-shell.theme-american-summer
+.account-transaction-row-uncleared {
+  background: #233A52 !important;
+}
+
+/* Settings and Home text readability */
+
+#root .app-shell.theme-american-summer :is(
+  .settings-menu-list > button span,
+  .settings-menu-list > button strong,
+  .home-daily-spending-row,
+  .home-daily-spending-row span,
+  .home-daily-spending-row strong,
+  .home-bills-card summary,
+  .home-debt-card p
+) {
+  color: #F4E5CB !important;
+}
+
+/* Categories and Payees */
+
+#root .app-shell.theme-american-summer
+.categories-payees-page > section
+button:not(.theme-primary-action) {
+  background: #3A536E !important;
+  border-color: #B5A48D !important;
+  color: #F4E5CB !important;
+}
+
+/* Import file button */
+
+#root .app-shell.theme-american-summer
+input[type="file"]::file-selector-button {
+  background: #A82F32 !important;
+  color: #F4E5CB !important;
+  border: 1px solid #B5A48D;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+/* Theme preview readability */
+
+#root .theme-preview[style*="/themes/american-summer/home.webp"] {
+  background-position: center 45% !important;
+  --preview-text: #F4E5CB !important;
+  text-shadow: 0 1px 3px #000,
+               0 0 5px #000;
+}
+
+/* END AMERICAN SUMMER */
+
+/* American Summer — Final Transparency and Transactions */
+
+/* Subtle transaction shading */
+
+#root .app-shell.theme-american-summer
+.account-transaction-row-cleared {
+  background: #2C455D !important;
+}
+
+#root .app-shell.theme-american-summer
+.account-transaction-row-uncleared {
+  background: #233A52 !important;
+}
+
+/* Green cleared checkmark */
+
+#root .app-shell.theme-american-summer
+.account-transaction-row-cleared
+button[aria-pressed="true"] {
+  color: #C4E3B6 !important;
+}
+
+/* Highest-priority Home card transparency */
+
+#root .app-shell.theme-american-summer.theme-customized.theme-american-summer
+main:has(.home-projected-card) > section:is(
+  .home-projected-card,
+  .home-bills-card,
+  .home-debt-card
+):not(.page-header):not(.bills-page-header) {
+  background: rgba(35, 58, 82, 0.65) !important;
+  background-color: rgba(35, 58, 82, 0.65) !important;
+  background-image: none !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+
+/* American Summer — explicit Debt Journey and Home footer */
+#root .app-shell.theme-american-summer.theme-customized.theme-american-summer
+main button.home-debt-card {
+  background: rgba(35, 58, 82, 0.65) !important;
+  background-image: none !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+#root .app-shell.theme-american-summer
+main:has(.home-projected-card) > p {
+  color: #F4E5CB !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+#root .app-shell.theme-american-summer .home-daily-spending-row strong:is(
+  [style*="155, 70, 62"],
+  [style*="#9b463e" i]
+) {
+  color: #FFB4AB !important;
+}

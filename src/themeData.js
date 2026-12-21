@@ -253,6 +253,33 @@ export const THEME_STYLES = {
     buttonText: '#2D1019',
     buttonForeground: '#2D1019'
   },
+  'american-summer': {
+    shadow: '0 8px 22px rgba(16, 28, 42, 0.35)',
+    cardBackground: '#233A52',
+    pattern: 'url("/themes/american-summer/secondary.webp")',
+    homePattern: 'url("/themes/american-summer/home.webp")',
+    interiorPattern: 'url("/themes/american-summer/secondary.webp")',
+    previewHomePattern: 'url("/themes/american-summer/home.webp")',
+    patternSize: 'cover',
+    border: '#C19A65',
+    cardBorder: '#B5A48D',
+    dividerColor: '#70859B',
+    clearedTransactionBackground: '#2C455D',
+    unclearedTransactionBackground: '#233A52',
+    transactionIncomeText: '#C4E3B6',
+    transactionExpenseText: '#FFB4AB',
+    transactionPendingText: '#F5CE9F',
+    secondaryText: '#CCD9E4',
+    warningText: '#FFB4AB',
+    nav: '#18283F',
+    navActive: '#FFB4AB',
+    navInactive: '#F4E5CB',
+    statusBar: '#18283F',
+    statusText: '#F4E5CB',
+    separatorText: '#F4E5CB',
+    buttonText: '#F4E5CB',
+    buttonForeground: '#F4E5CB'
+  },
   'honey-classic': {
     shadow: '0 8px 20px rgba(184, 115, 18, 0.12)',
     cardBackground: 'linear-gradient(145deg, #FFF5E3 0%, #F9E1B7 100%)',
@@ -948,6 +975,20 @@ export const THEME_PRESETS = [
       text: '#FFF0D9'
     },
     headingFont: 'pacifico',
+    bodyFont: 'dmSans'
+  },
+  {
+    id: 'american-summer',
+    name: 'American Summer',
+    category: 'holiday',
+    description: 'Nostalgic lakeside Americana with proud American flags, vintage navy, patriotic bunting and golden summer sunsets.',
+    colors: {
+      background: '#18283F',
+      card: '#233A52',
+      accent: '#A82F32',
+      text: '#F4E5CB'
+    },
+    headingFont: 'breeSerif',
     bodyFont: 'dmSans'
   },
   ...extraPresets
