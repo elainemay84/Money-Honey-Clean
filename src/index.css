@@ -9171,3 +9171,61 @@ main:has(.home-projected-card) > section:is(.home-daily-spending-card, .home-bud
     transparent
   ) !important;
 }
+
+/* Global — Budget Settings theme consistency */
+
+/* Unselected budget mode */
+#root#root .app-shell.theme-customized
+label:has(input[name="budget-mode"]) {
+  background: var(--theme-card) !important;
+  border: 1px solid var(--theme-border) !important;
+  color: var(--theme-text) !important;
+}
+
+/* Unselected option text */
+#root#root .app-shell.theme-customized
+label:has(input[name="budget-mode"]) :is(span, strong) {
+  color: var(--theme-text) !important;
+}
+
+/* Selected budget mode */
+#root#root .app-shell.theme-customized
+label:has(input[name="budget-mode"]:checked) {
+  background: var(--theme-accent) !important;
+  border-color: var(--theme-accent) !important;
+  color: var(--theme-button-text) !important;
+}
+
+/* Selected option text */
+#root#root .app-shell.theme-customized
+label:has(input[name="budget-mode"]:checked) :is(span, strong) {
+  color: var(--theme-button-text) !important;
+}
+
+/* Budget settings dropdowns */
+#root#root .app-shell.theme-customized
+main:has(input[name="budget-mode"]) select {
+  background: var(--theme-card) !important;
+  border-color: var(--theme-border) !important;
+  color: var(--theme-text) !important;
+}
+
+/* Radio buttons and checkboxes */
+#root#root .app-shell.theme-customized
+main:has(input[name="budget-mode"])
+:is(input[type="radio"], input[type="checkbox"]) {
+  accent-color: var(--theme-accent) !important;
+}
+
+#root#root .app-shell.theme-customized
+input[name="budget-mode"]:checked {
+  accent-color: var(--theme-button-text) !important;
+}
+
+/* Save Settings button */
+#root#root .app-shell.theme-customized
+main:has(input[name="budget-mode"]) .theme-primary-action {
+  background: var(--theme-accent) !important;
+  border-color: var(--theme-accent) !important;
+  color: var(--theme-button-text) !important;
+}
