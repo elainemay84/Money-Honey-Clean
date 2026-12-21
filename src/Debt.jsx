@@ -313,6 +313,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
   const [bills, setBills] = useState(() => readStorage.getItem(BILL_STORAGE_KEY) === null ? [] : loadBillData([], readStorage).bills)
   const [showArchived, setShowArchived] = useState(false)
   const [showPaidOff, setShowPaidOff] = useState(false)
+  const [sortMenuOpen, setSortMenuOpen] = useState(false)
   const [debtSort, setDebtSort] = useState(() => {
     try {
       const saved = readStorage.getItem(DEBT_SORT_KEY)
@@ -1121,13 +1122,45 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
 
   return (
     <main style={{ maxWidth: 460, margin: 'auto', paddingBottom: ['menu', 'plan-choice'].includes(addMode) ? 196 : 84 }}>
-      <ResponsiveText style={{
-        margin: '0 0 14px',
-        color: '#B87522',
-        fontFamily: 'Georgia, serif',
-        fontStyle: 'italic',
-        textAlign: 'center'
-      }}>Debt</ResponsiveText>
+      <div style={{ position: 'relative', marginBottom: 14, minHeight: 38, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <ResponsiveText style={{
+          margin: 0,
+          color: '#B87522',
+          fontFamily: 'Georgia, serif',
+          fontStyle: 'italic',
+          textAlign: 'center'
+        }}>Debt</ResponsiveText>
+        <div style={{ position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)', zIndex: 20 }}>
+          <button type="button" aria-label="Sort Debts" aria-haspopup="true" aria-expanded={sortMenuOpen}
+            onClick={() => setSortMenuOpen(open => !open)}
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5,
+              minWidth: 38, height: 34, padding: '0 9px', borderRadius: 9,
+              border: '1px solid var(--theme-border, #E9D6B7)',
+              background: 'var(--theme-card, #FFFDF8)', color: 'var(--theme-text, #493320)',
+              fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+            <span aria-hidden="true" style={{ fontSize: 17, lineHeight: 1 }}>≡</span>
+            <span>Sort</span>
+          </button>
+          {sortMenuOpen && (
+            <div role="menu" aria-label="Sort Debts options" style={{ position: 'absolute', right: 0, top: 'calc(100% + 5px)',
+              width: 210, maxWidth: 'calc(100vw - 24px)', padding: 5, borderRadius: 10,
+              background: 'var(--theme-card, #FFFDF8)', color: 'var(--theme-text, #493320)',
+              border: '1px solid var(--theme-border, #E9D6B7)', boxShadow: '0 8px 22px rgba(0,0,0,0.16)' }}>
+              {DEBT_SORT_OPTIONS.map(([value, label]) => (
+                <button key={value} type="button" role="menuitemradio" aria-checked={debtSort === value}
+                  onClick={() => { setDebtSort(value); setSortMenuOpen(false) }}
+                  style={{ display: 'block', width: '100%', textAlign: 'left', padding: '9px 11px',
+                    border: 0, borderRadius: 7, cursor: 'pointer', fontSize: 12,
+                    fontWeight: debtSort === value ? 700 : 400,
+                    color: 'var(--theme-text, #493320)',
+                    background: debtSort === value ? 'var(--theme-border, #E9D6B7)' : 'transparent' }}>
+                  {debtSort === value ? '✓ ' : ''}{label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
 
       <button type="button" className="theme-primary-action" onClick={() => setShowPayoffPlanner(true)} style={{
         ...control,
@@ -1180,14 +1213,6 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
           }} />
         </div>
       </section>
-
-      <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, color: 'var(--theme-text, #493320)', fontSize: 12 }}>
-        <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>Sort Debts</span>
-        <select aria-label="Sort Debts" value={debtSort} onChange={event => setDebtSort(event.target.value)}
-          style={{ ...inputStyle, minHeight: 36, flex: 1, minWidth: 0, width: 'auto', background: 'var(--theme-card, #FFFFFF)', color: 'var(--theme-text, #493320)', borderColor: 'var(--theme-border, #E9D6B7)' }}>
-          {DEBT_SORT_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-      </label>
 
       <section className="debt-active-list" style={{ display: 'grid', gap: 7 }}>
         {sortDebtCards(activeDebts).map(renderDebtCard)}
