@@ -307,6 +307,33 @@ export const THEME_STYLES = {
     buttonText: '#FFF0D9',
     buttonForeground: '#FFF0D9'
   },
+  'april-showers': {
+    shadow: '0 8px 22px rgba(36, 45, 30, 0.24)',
+    cardBackground: '#4D6041',
+    pattern: 'url("/themes/april-showers/secondary.webp")',
+    homePattern: 'url("/themes/april-showers/home.webp")',
+    interiorPattern: 'url("/themes/april-showers/secondary.webp")',
+    previewHomePattern: 'url("/themes/april-showers/home.webp")',
+    patternSize: 'cover',
+    border: '#E6CA70',
+    cardBorder: '#E6CA70',
+    dividerColor: '#A69A6B',
+    clearedTransactionBackground: '#655577',
+    unclearedTransactionBackground: '#4D6041',
+    transactionIncomeText: '#DCEFC0',
+    transactionExpenseText: '#F8F3E8',
+    transactionPendingText: '#F0DDA6',
+    secondaryText: '#F0EADB',
+    warningText: '#FFD0D7',
+    nav: '#9281AD',
+    navActive: '#20221C',
+    navInactive: '#231C30',
+    statusBar: '#9281AD',
+    statusText: '#231C30',
+    separatorText: '#F8F3E8',
+    buttonText: '#30202C',
+    buttonForeground: '#30202C'
+  },
   'witching-hour': {
     shadow: '0 8px 22px rgba(21, 14, 26, 0.35)',
     cardBackground: '#382A3C',
@@ -1057,6 +1084,20 @@ export const THEME_PRESETS = [
       text: '#FFF0D9'
     },
     headingFont: 'fraunces',
+    bodyFont: 'dmSans'
+  },
+  {
+    id: 'april-showers',
+    name: 'April Showers',
+    category: 'holiday',
+    description: 'A spring garden of colorful tulips, daffodils, lavender blossoms and birds at a stone birdbath.',
+    colors: {
+      background: '#655577',
+      card: '#4D6041',
+      accent: '#C68C9D',
+      text: '#F8F3E8'
+    },
+    headingFont: 'cormorantGaramond',
     bodyFont: 'dmSans'
   },
   {

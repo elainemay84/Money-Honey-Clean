@@ -8698,6 +8698,349 @@ main:has(.home-projected-card) > section:not(.home-projected-card):not(.home-bil
 }
 
 
+/* APRIL SHOWERS — MASTER THEME STYLING */
+
+#root .app-shell.theme-april-showers.theme-customized :is(
+  main > section:not(.debt-active-list):not(.debt-payment-history):not(.page-header):not(.bills-page-header),
+  .debt-active-list > button,
+  .settings-menu-list > button,
+  .account-overview-card,
+  .theme-manual-card,
+  .profile-action-card
+) {
+  background: #4D6041 !important;
+  border-color: #E6CA70 !important;
+  color: #F8F3E8 !important;
+}
+
+/* Independent debt cards */
+
+#root .app-shell.theme-april-showers
+.debt-active-list {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+#root .app-shell.theme-april-showers
+.debt-active-list > button :is(h2, h3, p, span, strong, small) {
+  color: #F8F3E8 !important;
+}
+
+/* Translucent Home cards and Debt Journey */
+
+#root .app-shell.theme-april-showers.theme-customized
+main:has(.home-projected-card) :is(
+  .home-projected-card,
+  .home-bills-card,
+  .home-debt-card
+) {
+  background: rgba(40, 57, 34, 0.65) !important;
+  background-image: none !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Page headers */
+
+#root .app-shell.theme-april-showers :is(
+  .page-header,
+  .bills-page-header,
+  .page-title-row
+) {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+#root .app-shell.theme-april-showers :is(
+  .responsive-page-title,
+  .page-header h1,
+  .page-title-row h1
+) {
+  color: #F8F3E8 !important;
+  font-family: var(--theme-heading-font) !important;
+  text-shadow: 0 2px 4px rgba(0,0,0,.75);
+}
+
+/* Primary buttons */
+
+#root .app-shell.theme-april-showers.theme-customized :is(
+  .theme-primary-action,
+  .theme-floating-add,
+  .debt-fab-action,
+  .backup-page section > button,
+  .settings-secure-storage button,
+  .settings-appearance-options button[aria-pressed="true"],
+  .bills-segmented-control button[aria-pressed="true"],
+  .profile-action-button:not(.profile-action-button-secondary):not(.profile-action-button-danger),
+  [aria-label$=" debt details"] > button:last-child
+):not(.theme-danger-action):not(:disabled) {
+  background: #C68C9D !important;
+  border-color: #C68C9D !important;
+  color: #30202C !important;
+}
+
+/* Secondary buttons */
+
+#root .app-shell.theme-april-showers.theme-customized :is(
+  .theme-secondary-action,
+  .profile-action-button-secondary,
+  .settings-menu-icon,
+  .settings-appearance-icon,
+  .theme-manual-icon,
+  .settings-appearance-options button[aria-pressed="false"],
+  .bills-segmented-control button[aria-pressed="false"],
+  button[aria-label="Close debt details"]
+) {
+  background: #655577 !important;
+  border-color: #E6CA70 !important;
+  color: #F8F3E8 !important;
+}
+
+/* Pay and Receive buttons */
+
+#root .app-shell.theme-april-showers
+.theme-status-action:not(.theme-status-action-recorded) {
+  background: #655577 !important;
+  border-color: #E6CA70 !important;
+  color: #F8F3E8 !important;
+}
+
+#root .app-shell.theme-april-showers
+.theme-status-action-recorded {
+  background: #315E39 !important;
+  color: #FFFFFF !important;
+}
+
+#root .app-shell.theme-april-showers
+.theme-status-action :is(span, strong) {
+  color: inherit !important;
+}
+
+/* Debt details and Pay Off Balance */
+
+#root .app-shell.theme-april-showers
+[aria-label$=" debt details"] > div:nth-child(2) {
+  background: #655577 !important;
+}
+
+#root .app-shell.theme-april-showers
+[aria-label$=" debt details"] > div:nth-child(2) * {
+  color: #F8F3E8 !important;
+}
+
+#root .app-shell.theme-april-showers
+[aria-label$=" debt details"]
+button[style*="110, 154, 114"] {
+  background: #C68C9D !important;
+  color: #30202C !important;
+  border-color: #C68C9D !important;
+}
+
+/* Month dividers and headings */
+
+#root .app-shell.theme-april-showers :is(
+  .bill-list-month-heading,
+  .theme-month-separator
+) {
+  background: #655577 !important;
+  color: #F8F3E8 !important;
+}
+
+#root .app-shell.theme-april-showers :is(
+  .bill-list-month-heading,
+  .theme-month-separator
+) :is(h2, h3, span, strong, p) {
+  color: #F8F3E8 !important;
+}
+
+/* Transaction backgrounds */
+
+#root .app-shell.theme-april-showers
+.account-transaction-row-cleared {
+  background: #655577 !important;
+}
+
+#root .app-shell.theme-april-showers
+.account-transaction-row-uncleared {
+  background: #4D6041 !important;
+}
+
+/* Settings and Home text readability */
+
+#root .app-shell.theme-april-showers :is(
+  .settings-menu-list > button span,
+  .settings-menu-list > button strong,
+  .home-daily-spending-row,
+  .home-daily-spending-row span,
+  .home-daily-spending-row strong,
+  .home-bills-card summary,
+  .home-debt-card p
+) {
+  color: #F8F3E8 !important;
+}
+
+/* Categories and Payees */
+
+#root .app-shell.theme-april-showers
+.categories-payees-page > section
+button:not(.theme-primary-action) {
+  background: #655577 !important;
+  border-color: #E6CA70 !important;
+  color: #F8F3E8 !important;
+}
+
+/* Import file button */
+
+#root .app-shell.theme-april-showers
+input[type="file"]::file-selector-button {
+  background: #C68C9D !important;
+  color: #30202C !important;
+  border: 1px solid #E6CA70;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+/* Theme preview readability */
+
+#root .theme-preview[style*="/themes/april-showers/home.webp"] {
+  background-position: center 45% !important;
+  --preview-text: #F8F3E8 !important;
+  text-shadow: 0 1px 3px #000,
+               0 0 5px #000;
+}
+
+/* END APRIL SHOWERS */
+
+/* April Showers — Final Transparency and Transactions */
+
+/* Distinct cleared and uncleared transactions */
+
+#root .app-shell.theme-april-showers
+.account-transaction-row-cleared {
+  background: #655577 !important;
+}
+
+#root .app-shell.theme-april-showers
+.account-transaction-row-uncleared {
+  background: #4D6041 !important;
+}
+
+/* Green cleared checkmark */
+
+#root .app-shell.theme-april-showers
+.account-transaction-row-cleared
+button[aria-pressed="true"] {
+  color: #DCEFC0 !important;
+}
+
+/* Highest-priority Home card transparency */
+
+#root .app-shell.theme-april-showers.theme-customized.theme-april-showers
+main:has(.home-projected-card) > section:is(
+  .home-projected-card,
+  .home-bills-card,
+  .home-debt-card
+):not(.page-header):not(.bills-page-header) {
+  background: rgba(40, 57, 34, 0.65) !important;
+  background-color: rgba(40, 57, 34, 0.65) !important;
+  background-image: none !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+
+/* April Showers — explicit Debt Journey and Home footer */
+#root .app-shell.theme-april-showers.theme-customized.theme-april-showers
+main button.home-debt-card {
+  background: rgba(40, 57, 34, 0.65) !important;
+  background-image: none !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+#root .app-shell.theme-april-showers
+main:has(.home-projected-card) > p {
+  color: #F8F3E8 !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+#root .app-shell.theme-april-showers .home-daily-spending-row strong:is(
+  [style*="155, 70, 62"],
+  [style*="#9b463e" i]
+) {
+  color: #FFD0D7 !important;
+}
+
+
+/* April Showers — solid Home cards, accessible text and warm progress fill */
+#root .app-shell.theme-april-showers.theme-customized
+main:has(.home-projected-card) > section:not(.home-projected-card):not(.home-bills-card):not(.home-debt-card):not(.page-header):not(.bills-page-header) {
+  background: #4D6041 !important;
+  background-image: none !important;
+  border-color: #E6CA70 !important;
+}
+
+#root .app-shell.theme-april-showers
+.account-transaction-row .account-transaction-income {
+  color: #DCEFC0 !important;
+}
+
+#root .app-shell.theme-april-showers
+.account-transaction-row .account-transaction-amount:not(.account-transaction-income) {
+  color: #F8F3E8 !important;
+}
+
+#root .app-shell.theme-april-showers.theme-customized .home-debt-card progress::-webkit-progress-value {
+  background: #E6CA70 !important;
+}
+
+#root .app-shell.theme-april-showers.theme-customized .home-debt-card progress::-moz-progress-bar {
+  background: #E6CA70 !important;
+}
+
+#root .app-shell.theme-april-showers :is(.responsive-page-title, .page-header h1, .page-title-row h1, .page-header-subtitle, .page-back) {
+  color: #F8F3E8 !important;
+  text-shadow: 0 1px 3px #655577, 0 0 7px #655577 !important;
+}
+
+
+
+/* April Showers — lavender navigation and solid secondary surfaces. */
+#root .app-shell.theme-april-showers nav {
+  background: #9281AD !important;
+  border-color: #E6CA70 !important;
+}
+#root .app-shell.theme-april-showers nav > div {
+  color: #231C30 !important;
+}
+#root .app-shell.theme-april-showers nav > .theme-nav-item-active {
+  color: #20221C !important;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#root .app-shell.theme-april-showers.theme-customized
+main:has(.home-projected-card) > section:is(.home-daily-spending-card, .home-budget-snapshot-card) {
+  background: #655577 !important;
+  background-image: none !important;
+  color: #F8F3E8 !important;
+}
+#root .app-shell.theme-april-showers .home-bills-card,
+#root .app-shell.theme-april-showers .home-projected-card,
+#root .app-shell.theme-april-showers .home-debt-card {
+  text-shadow: 0 1px 3px #283922;
+}
+.app-shell.theme-april-showers :is(.home-projected-card, .home-bills-card, .home-debt-card) {
+  --appearance-card-color: #283922;
+}
+.app-shell.theme-april-showers :is(.home-daily-spending-card, .home-budget-snapshot-card) {
+  --appearance-card-color: #655577;
+}
+
 /* Appearance — optional card transparency overrides, independent of theme defaults. */
 #root#root .app-shell.theme-customized[data-home-transparency] main :is(
   .home-projected-card, .home-bills-card, .home-debt-card
