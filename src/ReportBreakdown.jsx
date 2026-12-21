@@ -25,7 +25,7 @@ export function BreakdownChevron({ expanded }) {
   return <span aria-hidden="true" style={{ display: 'inline-flex', flex: '0 0 16px', justifyContent: 'center', fontSize: 12, opacity: 0.7 }}>{expanded ? '▴' : '▾'}</span>
 }
 
-export default function ReportBreakdown({ entries, subtotal, unmatchedRefundTotal = 0, onEditTransaction }) {
+export default function ReportBreakdown({ entries, subtotal, unmatchedRefundTotal = 0, showSubtotal = true, onEditTransaction }) {
   const sorted = [...entries].sort((a, b) => String(b.transaction.date).localeCompare(String(a.transaction.date)))
 
   return (
@@ -63,7 +63,7 @@ export default function ReportBreakdown({ entries, subtotal, unmatchedRefundTota
           <span>+{money(unmatchedRefundTotal)}</span>
         </div>
       )}
-      <div style={{
+      {showSubtotal && <div style={{
         display: 'flex',
         justifyContent: 'space-between',
         gap: 8,
@@ -74,7 +74,7 @@ export default function ReportBreakdown({ entries, subtotal, unmatchedRefundTota
       }}>
         <span>Subtotal</span>
         <strong>{money(subtotal)}</strong>
-      </div>
+      </div>}
     </div>
   )
 }

@@ -706,7 +706,7 @@ test('category breakdowns are exclusive, sorted, monthly, and reconcile purchase
   assert.deepEqual([...category('Groceries').querySelectorAll('[data-breakdown-transaction]')].map(button => button.dataset.breakdownTransaction), ['502', '503', '501'])
   assert.match(category('Groceries').textContent, /Market refund.*-\$10\.00/)
   assert.match(category('Groceries').textContent, /Market.*Uncleared/)
-  assert.match(category('Groceries').textContent, /Subtotal\$60\.00/)
+  assert.doesNotMatch(category('Groceries').textContent, /Subtotal/)
   assert.doesNotMatch(category('Groceries').textContent, /Last month/)
 
   await click(category('Pets').querySelector('button'))
@@ -720,7 +720,7 @@ test('category breakdowns are exclusive, sorted, monthly, and reconcile purchase
   assert.equal(category('Groceries').querySelector('button').getAttribute('aria-expanded'), 'false')
   await click(category('Groceries').querySelector('button'))
   assert.deepEqual([...category('Groceries').querySelectorAll('[data-breakdown-transaction]')].map(button => button.dataset.breakdownTransaction), ['504'])
-  assert.match(category('Groceries').textContent, /Subtotal\$999\.00/)
+  assert.doesNotMatch(category('Groceries').textContent, /Subtotal/)
   assert.equal(browser.localStorage.getItem('money-honey-account-data'), before)
 })
 
@@ -762,7 +762,7 @@ test('income, expenses and debt breakdowns use the same classifications and reco
   assert.equal(debtButton.getAttribute('aria-expanded'), 'false')
 })
 
-test('remaining categories expand to the transactions included in their grouped total', async () => {
+test('every spending category has its own expandable row without duplicate subtotals', async () => {
   const categories = Array.from({ length: 14 }, (_, index) => `Custom ${index}`)
   seed(categories.map((category, index) => txn(category, -(100 - index), day(currentMonth, 2), { id: 600 + index })))
   browser.localStorage.setItem('money-honey-categories', JSON.stringify({
@@ -770,12 +770,16 @@ test('remaining categories expand to the transactions included in their grouped 
   }))
   const container = await renderApp()
   await openReports(container)
-
-  const group = spendingCard(container).querySelector('[data-report-row="Remaining categories"]')
-  await click(group.querySelector('button'))
-  assert.deepEqual([...group.querySelectorAll('[data-breakdown-transaction]')].map(button => button.dataset.breakdownTransaction), ['611', '612', '613'])
-  assert.match(group.textContent, /Subtotal\$264\.00/)
-  assert.match(group.textContent, /Custom 11/)
+  const card = spendingCard(container)
+  assert.equal(card.querySelector('[data-report-row="Remaining categories"]'), null)
+  assert.equal(card.querySelectorAll('[data-report-row]').length, 14)
+  for (const index of [11, 12, 13]) {
+    const row = card.querySelector(`[data-report-row="Custom ${index}"]`)
+    assert.ok(row)
+    await click(row.querySelector('button'))
+    assert.deepEqual([...row.querySelectorAll('[data-breakdown-transaction]')].map(button => button.dataset.breakdownTransaction), [String(600 + index)])
+    assert.doesNotMatch(row.textContent, /Subtotal/)
+  }
 })
 
 test('editing a breakdown transaction returns to the selected month with updated totals', async () => {

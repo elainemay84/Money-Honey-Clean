@@ -913,44 +913,18 @@ export default function Bills({ statementExtractor, indexedSession = null } = {}
       return true
     }
 
-    if (!indexedSession && flow === 'out' && editingScope === 'schedule' && editingBillId !== null) {
-      const currentSchedule = savedBills.find(item => item.id === editingBillId)
-      const linkedTransactions = (loadSavedAccountData(storage)?.transactions ?? []).filter(transaction =>
-        transaction.linkedOccurrenceId?.startsWith(`bill:${editingBillId}:`)
-      )
-      const linkedChanges = {}
-      if (currentSchedule?.name !== name.trim()) linkedChanges.name = name.trim()
-      if (currentSchedule?.amount !== numericAmount) linkedChanges.amount = -numericAmount
-      if (currentSchedule?.accountId !== (accountId === '' ? null : Number(accountId))) {
-        linkedChanges.accountId = accountId === '' ? null : Number(accountId)
-      }
-      const linkedFieldsChanged = linkedTransactions.length > 0 && Object.keys(linkedChanges).length > 0
-      if (linkedFieldsChanged) {
-        if (accountId === '') {
-          setFormError('Choose an associated account to keep linked transactions valid.')
-          return
-        }
-        if (!window.confirm(
-          `This schedule has ${linkedTransactions.length} linked transaction(s). Confirm the schedule change and update the changed transaction fields to match. Actual transaction dates and clearing statuses will be preserved.`
-        )) {
-          setFormError('The schedule was not changed because its linked transactions were not updated.')
-          return
-        }
-        updateOccurrenceTransactions(linkedTransactions.map(transaction => transaction.id), linkedChanges, storage)
-        if ('amount' in linkedChanges) {
-          for (const transaction of linkedTransactions) reconcileDebtPaymentForTransaction(transaction.id, storage)
-        }
-      }
-    }
+    // A recurring schedule edit is forward-looking. Historical recorded occurrences
+    // (cleared or pending) keep their original account transaction values.
+    // Their original bill details are frozen as occurrence overrides below.
 
     if (flow === 'out' && editingBillId !== null) {
       persistDebtBillLink(editingBillId, linkedDebtId === '' ? null : Number(linkedDebtId), storage)
       updateBills(savedBills.map(bill => bill.id === editingBillId
         ? withCategory({
-          ...(indexedSession ? preserveRecordedBillOccurrences(bill, storage, {
+          ...preserveRecordedBillOccurrences(bill, storage, {
             name: name.trim(), amount: numericAmount,
             accountId: accountId === '' ? null : Number(accountId), category
-          }) : bill),
+          }),
           name: name.trim(),
           amount: numericAmount,
           dueDate,

@@ -49,6 +49,14 @@ import {
 } from './debtData.js'
 
 const money = amount => amount.toLocaleString('en-US', { style: 'currency', currency: 'USD' })
+const DEBT_SORT_KEY = 'money-honey-debt-sort'
+const DEBT_SORT_OPTIONS = [
+  ['due', 'Next Due Date'], ['balance-asc', 'Balance: Low to High'],
+  ['balance-desc', 'Balance: High to Low'], ['name-asc', 'Name: A to Z'],
+  ['name-desc', 'Name: Z to A'], ['progress', 'Closest to Paid Off'],
+  ['apr', 'Highest APR First']
+]
+
 function displayDate(date) {
   if (!date) return '—'
   const parsed = new Date(`${date}T00:00:00Z`)
@@ -302,6 +310,11 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
   const [bills, setBills] = useState(() => readStorage.getItem(BILL_STORAGE_KEY) === null ? [] : loadBillData([], readStorage).bills)
   const [showArchived, setShowArchived] = useState(false)
   const [showPaidOff, setShowPaidOff] = useState(false)
+  const [debtSort, setDebtSort] = useState(() => {
+    const saved = readStorage.getItem(DEBT_SORT_KEY)
+    return DEBT_SORT_OPTIONS.some(([value]) => value === saved) ? saved : 'due'
+  })
+  useEffect(() => { readStorage.setItem(DEBT_SORT_KEY, debtSort) }, [readStorage, debtSort])
   const [showPayoffPlanner, setShowPayoffPlanner] = useState(false)
   const [selectedDebtId, setSelectedDebtId] = useState(initialSelectedDebtId)
   const reviewRequest = useRef({ id: initialSelectedDebtId, onConsumed: onReviewConsumed })
@@ -343,6 +356,20 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
   ]))
   const activeDebts = visibleDebts.filter(debt => !isDebtPaidOff(debt, linkedTransactions, bills))
   const paidOffDebts = visibleDebts.filter(debt => isDebtPaidOff(debt, linkedTransactions, bills))
+  const sortDebtCards = rows => [...rows].sort((a, b) => {
+    const nameCompare = (a.name ?? '').localeCompare(b.name ?? '')
+    const dueA = getDebtScheduleStatus(a, bills, linkedTransactions).nextDueDate || '9999-12-31'
+    const dueB = getDebtScheduleStatus(b, bills, linkedTransactions).nextDueDate || '9999-12-31'
+    let difference = 0
+    if (debtSort === 'due') difference = dueA.localeCompare(dueB)
+    if (debtSort === 'balance-asc') difference = (a.currentBalance ?? 0) - (b.currentBalance ?? 0)
+    if (debtSort === 'balance-desc') difference = (b.currentBalance ?? 0) - (a.currentBalance ?? 0)
+    if (debtSort === 'name-asc') difference = nameCompare
+    if (debtSort === 'name-desc') difference = -nameCompare
+    if (debtSort === 'progress') difference = getDebtRemainingPercent(a) - getDebtRemainingPercent(b)
+    if (debtSort === 'apr') difference = (b.interestRate ?? -1) - (a.interestRate ?? -1)
+    return difference || nameCompare || String(a.id).localeCompare(String(b.id))
+  })
   const debtSummary = calculateOverallDebtSummary(visibleDebts)
   const editingDebt = debts.find(debt => debt.id === editingDebtId) ?? null
   const editingDebtBill = editingDebt
@@ -1138,8 +1165,16 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
         </div>
       </section>
 
+      <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, color: 'var(--theme-text, #493320)', fontSize: 12 }}>
+        <span style={{ fontWeight: 700 }}>Sort Debts</span>
+        <select aria-label="Sort Debts" value={debtSort} onChange={event => setDebtSort(event.target.value)}
+          style={{ ...inputStyle, minHeight: 36, flex: 1, width: 'auto', background: 'var(--theme-card, #FFFFFF)', color: 'var(--theme-text, #493320)', borderColor: 'var(--theme-border, #E9D6B7)' }}>
+          {DEBT_SORT_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>
+
       <section className="debt-active-list" style={{ display: 'grid', gap: 7 }}>
-        {activeDebts.map(renderDebtCard)}
+        {sortDebtCards(activeDebts).map(renderDebtCard)}
         {!visibleDebts.length && (
           <p style={{ margin: 4, color: '#79502A', fontSize: 13 }}>
             {showArchived ? 'No debts to show.' : 'Add a debt to track its balance.'}
@@ -1164,7 +1199,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
             <span aria-hidden="true" className={showPaidOff ? 'debt-paid-off-chevron is-open' : 'debt-paid-off-chevron'}>›</span>
           </button>
           <div id="debt-paid-off-list" className="debt-paid-off-list">
-            {showPaidOff && paidOffDebts.map(renderDebtCard)}
+            {showPaidOff && sortDebtCards(paidOffDebts).map(renderDebtCard)}
           </div>
         </section>
       )}
