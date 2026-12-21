@@ -17,12 +17,13 @@ function formatPercent(item) {
 }
 
 export default function SpendingByCategoryReport({ transactions, categories, accounts, month, cardColor, breakdowns, expanded, onToggleBreakdown, onEditTransaction }) {
-  const report = getSpendingByCategory({ transactions, month, categories, accounts, maxSlices: Infinity })
+  const report = getSpendingByCategory({ transactions, month, categories, accounts })
   const label = formatMonthLabel(month)
   const colors = getChartColors(report.items, cardColor)
   const segments = getDoughnutSegments(report.items, RADIUS)
   const totalText = money(report.total)
-  
+  const allCategories = getSpendingByCategory({ transactions, month, categories, accounts, maxSlices: Infinity }).items
+
   return (
     <section className="report-card" aria-labelledby="spending-by-category-title" style={reportCardStyle}>
       <h2 id="spending-by-category-title" style={{ margin: '0 0 8px', fontSize: 16 }}>Spending by Category</h2>
@@ -74,7 +75,9 @@ export default function SpendingByCategoryReport({ transactions, categories, acc
             {report.items.map((item, index) => {
               const key = item.isGroup ? 'category-group' : `category:${item.category}`
               const isExpanded = expanded === key
-              const includedCategories = new Set([item.category])
+              const includedCategories = item.isGroup
+                ? new Set(allCategories.slice(-item.count).map(category => category.category))
+                : new Set([item.category])
               return (
                 <li
                   key={key}
@@ -106,7 +109,6 @@ export default function SpendingByCategoryReport({ transactions, categories, acc
                     <ReportBreakdown
                       entries={breakdowns.spending.filter(entry => includedCategories.has(entry.category))}
                       subtotal={item.amount}
-                      showSubtotal={false}
                       onEditTransaction={onEditTransaction}
                     />
                   )}
