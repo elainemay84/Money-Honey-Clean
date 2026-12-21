@@ -85,6 +85,24 @@ function manualWallpaper(theme, page) {
   return `linear-gradient(${overlay}, ${overlay}), url("${photo}")`
 }
 
+const CARD_TRANSPARENCY_STORAGE_KEY = 'money-honey-card-transparency'
+const DEFAULT_CARD_TRANSPARENCY = { home: null, other: null }
+
+function normalizeTransparency(value) {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.round(Math.min(60, Math.max(0, value)) / 5) * 5
+    : null
+}
+
+function loadCardTransparency() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CARD_TRANSPARENCY_STORAGE_KEY) ?? 'null')
+    return { home: normalizeTransparency(saved?.home), other: normalizeTransparency(saved?.other) }
+  } catch {
+    return { ...DEFAULT_CARD_TRANSPARENCY }
+  }
+}
+
 function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
   const shellRef = useRef(null)
   const navRef = useRef(null)
@@ -108,6 +126,9 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
   const [, setBudgetRevision] = useState(0)
   const [settingsView, setSettingsView] = useState(() => hasRestoreNotice() ? 'backup' : getProfileActionNotice() ?? 'menu')
   const [appearanceSize, setAppearanceSize] = useState(() => loadAppearanceSize(readStorage))
+  const [cardTransparency, setCardTransparency] = useState(loadCardTransparency)
+  const cardTransparencyRef = useRef(cardTransparency)
+  const [appearanceError, setAppearanceError] = useState('')
   const [themeSettings, setThemeSettings] = useState(() => loadThemeSettings(readStorage))
   const [themePreview, setThemePreview] = useState(null)
   const [integrationNotice, setIntegrationNotice] = useState('')
@@ -352,15 +373,43 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
     saveAccountData(accountData.accounts, nextTransactions)
   }
 
+  useEffect(() => {
+    const refreshCardTransparency = event => {
+      if (event.key !== CARD_TRANSPARENCY_STORAGE_KEY && event.key !== null) return
+      const next = loadCardTransparency()
+      cardTransparencyRef.current = next
+      setCardTransparency(next)
+    }
+    window.addEventListener('storage', refreshCardTransparency)
+    return () => window.removeEventListener('storage', refreshCardTransparency)
+  }, [])
+
+  function changeCardTransparency(patch) {
+    const current = cardTransparencyRef.current
+    const next = { ...current, ...patch }
+    next.home = normalizeTransparency(next.home)
+    next.other = normalizeTransparency(next.other)
+    if (next.home === current.home && next.other === current.other) return
+    try {
+      // These are device-local display preferences, not financial data.
+      localStorage.setItem(CARD_TRANSPARENCY_STORAGE_KEY, JSON.stringify(next))
+      setAppearanceError('')
+    } catch {
+      setAppearanceError('Transparency was applied for this session, but could not be saved.')
+    }
+    cardTransparencyRef.current = next
+    setCardTransparency(next)
+  }
+
   async function changeAppearanceSize(size) {
     try {
       const saved = indexedSession
         ? await indexedSession.transaction(draft => saveAppearanceSize(size, draft))
         : saveAppearanceSize(size)
       setAppearanceSize(saved)
-      setIntegrationNotice('')
+      setAppearanceError('')
     } catch (error) {
-      setIntegrationNotice(error.message)
+      setAppearanceError(error.message || 'Appearance size could not be saved.')
     }
   }
 
@@ -382,8 +431,8 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
     {
       key: 'themes',
       icon: '◉',
-      title: 'Themes & Fonts',
-      description: 'Change colors, background, accent, and font.'
+      title: 'Appearance',
+      description: 'Themes, fonts, size, and card transparency.'
     },
     {
       key: 'categories',
@@ -414,12 +463,16 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
   return (
     <div
       ref={shellRef}
+      data-home-transparency={cardTransparency.home === null ? undefined : cardTransparency.home}
+      data-other-transparency={cardTransparency.other === null ? undefined : cardTransparency.other}
       className={`app-shell appearance-${appearanceSize} theme-${isManualPreview && !isCustomTheme ? 'manual-preview' : activeTheme.themeId} theme-typography theme-customized${usesManualStyle ? ' theme-manual' : ''}`}
       style={{
       boxSizing: 'border-box',
       color: activeTheme.colors.text,
       fontFamily: 'Arial, sans-serif',
       '--theme-background': themeBackground,
+      '--appearance-home-opacity': cardTransparency.home === null ? undefined : `${100 - cardTransparency.home}%`,
+      '--appearance-other-opacity': cardTransparency.other === null ? undefined : `${100 - cardTransparency.other}%`,
       '--theme-card': activeTheme.colors.card,
       '--theme-card-surface': themeStyle.cardBackground ?? activeTheme.colors.card,
       '--theme-accent': activeTheme.colors.accent,
@@ -687,6 +740,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
 
         <button
           type="button"
+          className="home-daily-spending-card"
           aria-label="Open daily spending allowance explanation"
           onClick={() => setIsDailyAllowanceOpen(true)}
           style={{
@@ -828,7 +882,7 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
           </div>
         )}
 
-        <section style={{
+        <section className="home-budget-snapshot-card" style={{
           background: '#FFFFFF',
           padding: '14px 16px',
           borderRadius: 16,
@@ -979,6 +1033,11 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
       settings={themePreview ?? themeSettings}
       onPreview={setThemePreview}
       onManualTheme={() => setSettingsView('manual-theme')}
+      appearanceSize={appearanceSize}
+      onAppearanceSizeChange={changeAppearanceSize}
+      cardTransparency={cardTransparency}
+      onCardTransparencyChange={changeCardTransparency}
+      appearanceError={appearanceError}
       onSave={settings => {
         const saved = saveThemeSettings(settings)
         setThemeSettings(saved)
@@ -999,8 +1058,6 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
       settings={themePreview ?? themeSettings}
       onPreview={setThemePreview}
       manualMode
-      appearanceSize={appearanceSize}
-      onAppearanceSizeChange={size => setAppearanceSize(saveAppearanceSize(size))}
       onSave={settings => {
         const saved = saveThemeSettings(settings)
         setThemeSettings(saved)
@@ -1061,61 +1118,6 @@ function MainApp({ indexedSession = null, onStartStorageUpgrade = null }) {
     <main className="settings-page" style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
       <ResponsiveText style={{ color: '#B87522', fontFamily: 'Georgia, serif', fontStyle: 'italic' }}>Settings</ResponsiveText>
       {indexedSession && integrationNotice && <p role="alert">{integrationNotice}</p>}
-      <section style={{
-        marginBottom: 12,
-        padding: 14,
-        border: '1px solid #E9D6B7',
-        borderRadius: 14,
-        background: '#FFFFFF',
-        color: '#493320'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span className="settings-appearance-icon" aria-hidden="true" style={{
-            display: 'grid',
-            placeItems: 'center',
-            width: 34,
-            height: 34,
-            borderRadius: 10,
-            background: '#EEF1DF',
-            color: '#493320',
-            fontSize: 20,
-            fontWeight: 'bold'
-          }}>T</span>
-          <div>
-            <h2 style={{ margin: 0, fontSize: 17 }}>Appearance Size</h2>
-            <p style={{ margin: '2px 0 0', color: '#79502A', fontSize: 12 }}>
-              Make everything smaller or larger.
-            </p>
-          </div>
-        </div>
-        <div className="settings-appearance-options" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 12 }}>
-          {[
-            ['small', 'Small'],
-            ['medium', 'Medium'],
-            ['large', 'Large']
-          ].map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={appearanceSize === value}
-              onClick={() => changeAppearanceSize(value)}
-              style={{
-                minHeight: 44,
-                padding: '9px 8px',
-                border: `1px solid ${appearanceSize === value ? '#8FA06C' : '#E9D6B7'}`,
-                borderRadius: 999,
-                background: appearanceSize === value ? '#8FA06C' : '#FFFFFF',
-                color: appearanceSize === value ? '#1F291A' : '#79502A',
-                fontSize: 12,
-                fontWeight: 'bold',
-                cursor: 'pointer'
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </section>
       <div className="settings-menu-list" style={{ display: 'grid', gap: 10 }}>
         {settingsMenuItems.map(item => (
           <button
@@ -1376,4 +1378,3 @@ export default function App({ indexedSession = null, onStartStorageUpgrade = nul
     ? <DebtStorageReview report={report} storage={readStorage} onRetry={() => setReport(inspectFinancialStorage(readStorage))} />
     : <MainApp indexedSession={indexedSession} onStartStorageUpgrade={onStartStorageUpgrade} />
 }
-

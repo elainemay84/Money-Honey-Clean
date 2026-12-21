@@ -8696,3 +8696,101 @@ main:has(.home-projected-card) > section:not(.home-projected-card):not(.home-bil
   color: #F7E8D4 !important;
   text-shadow: 0 1px 3px #211B24, 0 0 7px #211B24 !important;
 }
+
+
+/* Appearance — optional card transparency overrides, independent of theme defaults. */
+#root#root .app-shell.theme-customized[data-home-transparency] main :is(
+  .home-projected-card, .home-bills-card, .home-debt-card
+) {
+  background: color-mix(in srgb, var(--appearance-card-color, var(--theme-card)) var(--appearance-home-opacity), transparent) !important;
+  background-image: none !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Some preset cards intentionally have a different surface from the main palette. */
+.app-shell.theme-bookstore .home-projected-card { --appearance-card-color: #702D3B; }
+.app-shell.theme-forest-cabin .home-projected-card { --appearance-card-color: #4D301B; }
+.app-shell.theme-desert-cactus .home-projected-card { --appearance-card-color: #3F5B4B; }
+.app-shell.theme-sage-stone .home-projected-card { --appearance-card-color: #34452E; }
+.app-shell.theme-glam .home-projected-card { --appearance-card-color: #39241B; }
+.app-shell.theme-cherry-cola :is(.debt-active-list > button, .debt-paid-off) { --appearance-card-color: #FFF0DA; }
+.app-shell.theme-sweater-weather :is(.home-projected-card, .home-bills-card, .home-debt-card) { --appearance-card-color: #31221A; }
+.app-shell.theme-witching-hour :is(.home-projected-card, .home-bills-card, .home-debt-card) { --appearance-card-color: #2D2132; }
+
+/* Remaining card surfaces only; no row, navigation, dialog, or button opacity. */
+#root#root .app-shell.theme-customized[data-other-transparency] main:not(.appearance-page) :is(
+  .home-daily-spending-card, .home-budget-snapshot-card,
+  .account-overview-card, .account-summary-card,
+  .debt-active-list > button, .debt-paid-off, .debt-audit-card,
+  .payment-plan-row, .report-card, .settings-menu-list > button, .profile-action-card
+):not([role="dialog"], [aria-modal="true"], [role="dialog"] *, [aria-modal="true"] *) ,
+#root#root .app-shell.theme-customized[data-other-transparency] main:not(.appearance-page) > section:not(
+  .home-projected-card, .home-bills-card, .home-debt-card,
+  .debt-active-list, .debt-payment-history, .account-transactions, .page-header, .bills-page-header,
+  .page-title-row, .manual-theme-editor, .manual-theme-saved, .theme-picker-page,
+  [role="dialog"], [aria-modal="true"]
+) {
+  background: color-mix(in srgb, var(--appearance-card-color, var(--theme-card)) var(--appearance-other-opacity), transparent) !important;
+  background-image: none !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Keep Appearance controls solid and readable, with existing themed fonts and palette. */
+#root#root .app-shell .appearance-page :is(.appearance-size-panel, .card-transparency-panel) {
+  background: var(--theme-card) !important;
+  color: var(--theme-text) !important;
+  border: 1px solid var(--theme-card-border) !important;
+}
+#root#root .app-shell .appearance-page .appearance-size-panel .settings-appearance-icon {
+  background: var(--theme-accent) !important;
+  color: var(--theme-button-text) !important;
+}
+#root#root .app-shell .appearance-page .appearance-size-panel p {
+  color: var(--theme-text) !important;
+}
+#root#root .app-shell .appearance-page .settings-appearance-options button[aria-pressed="true"] {
+  background: var(--theme-accent) !important;
+  border-color: var(--theme-accent) !important;
+  color: var(--theme-button-text) !important;
+}
+#root#root .app-shell .appearance-page .settings-appearance-options button[aria-pressed="false"],
+#root#root .app-shell .appearance-page .appearance-reset-transparency {
+  background: var(--theme-card) !important;
+  color: var(--theme-text) !important;
+  border: 1px solid var(--theme-card-border) !important;
+  border-radius: 9px !important;
+}
+.appearance-transparency-control {
+  display: grid;
+  gap: 5px;
+  margin-top: 12px;
+}
+.appearance-transparency-label, .appearance-transparency-endpoints {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--theme-text);
+}
+.appearance-transparency-label label { font-weight: 600; }
+.appearance-transparency-label output { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.appearance-transparency-endpoints { font-size: 10px; }
+#root#root .app-shell .card-transparency-panel input[type="range"] {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  accent-color: var(--theme-accent);
+}
+#root#root .app-shell .card-transparency-panel :is(input, button):focus-visible {
+  outline: 2px solid var(--theme-text) !important;
+  outline-offset: 3px;
+}

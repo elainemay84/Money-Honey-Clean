@@ -329,6 +329,64 @@ function loadFavoriteThemeIds() {
   }
 }
 
+function TransparencySlider({ id, label, value, fallback, onCommit }) {
+  const [draft, setDraft] = useState(value ?? fallback)
+  const pending = useRef(null)
+  const timer = useRef(null)
+  const commitRef = useRef(onCommit)
+  commitRef.current = onCommit
+
+  useEffect(() => {
+    if (pending.current === null) setDraft(value ?? fallback)
+  }, [value, fallback])
+
+  function commit() {
+    if (timer.current !== null) window.clearTimeout(timer.current)
+    timer.current = null
+    if (pending.current === null) return
+    const next = pending.current
+    pending.current = null
+    commitRef.current(next)
+  }
+
+  useEffect(() => () => {
+    if (timer.current !== null) window.clearTimeout(timer.current)
+  }, [])
+
+  return (
+    <div className="appearance-transparency-control">
+      <div className="appearance-transparency-label">
+        <label htmlFor={id}>{label}</label>
+        <output htmlFor={id}>{value === null && pending.current === null ? 'Theme default' : `${draft}%`}</output>
+      </div>
+      <input
+        id={id}
+        type="range"
+        min={0}
+        max={60}
+        step={5}
+        value={draft}
+        aria-valuetext={value === null && pending.current === null ? 'Theme default' : `${draft}% transparent`}
+        onChange={event => {
+          const next = Number(event.target.value)
+          pending.current = next
+          setDraft(next)
+          if (timer.current !== null) window.clearTimeout(timer.current)
+          // Also supports keyboard and assistive technology changes without pointer events.
+          timer.current = window.setTimeout(commit, 200)
+        }}
+        onPointerUp={commit}
+        onPointerCancel={commit}
+        onKeyUp={commit}
+        onBlur={commit}
+      />
+      <div className="appearance-transparency-endpoints" aria-hidden="true">
+        <span>Solid</span><span>More transparent</span>
+      </div>
+    </div>
+  )
+}
+
 export default function Themes({
   settings,
   onPreview,
@@ -337,7 +395,12 @@ export default function Themes({
   onManualTheme,
   manualMode = false,
   indexedSession = null,
-  onIndexedSave
+  onIndexedSave,
+  appearanceSize = 'medium',
+  onAppearanceSizeChange = () => {},
+  cardTransparency = { home: null, other: null },
+  onCardTransparencyChange = () => {},
+  appearanceError = ''
 }) {
   const storage = indexedSession?.storage ?? localStorage
   const [customThemes, setCustomThemes] = useState(() => loadCustomThemes(storage))
@@ -602,15 +665,102 @@ export default function Themes({
   }
 
   return (
-    <main inert={isSaving || isUploading || undefined} aria-busy={isSaving || isUploading || undefined} style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
+    <main className={manualMode ? undefined : 'appearance-page'} inert={isSaving || isUploading || undefined} aria-busy={isSaving || isUploading || undefined} style={{ maxWidth: 460, margin: 'auto', paddingBottom: 30 }}>
       {!manualMode && saveError && <p role="alert">{saveError}</p>}
       <PageHeader
         className={manualMode ? 'manual-theme-header' : 'themes-page-header'}
-        backLabel={manualMode ? 'Themes & Fonts' : 'Settings'}
+        backLabel={manualMode ? 'Appearance' : 'Settings'}
         onBack={onBack}
       >
-        {manualMode ? 'Manual Theme' : 'Themes & Fonts'}
+        {manualMode ? 'Manual Theme' : 'Appearance'}
       </PageHeader>
+
+      {!manualMode && (
+        <>
+          {appearanceError && <p role="alert">{appearanceError}</p>}
+      <section className="appearance-size-panel" aria-labelledby="appearance-size-heading" style={{
+        marginBottom: 12,
+        padding: 14,
+        border: '1px solid #E9D6B7',
+        borderRadius: 14,
+        background: '#FFFFFF',
+        color: '#493320'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span className="settings-appearance-icon" aria-hidden="true" style={{
+            display: 'grid',
+            placeItems: 'center',
+            width: 34,
+            height: 34,
+            borderRadius: 10,
+            background: '#EEF1DF',
+            color: '#493320',
+            fontSize: 20,
+            fontWeight: 'bold'
+          }}>T</span>
+          <div>
+            <h2 id="appearance-size-heading" style={{ margin: 0, fontSize: 17 }}>Appearance Size</h2>
+            <p style={{ margin: '2px 0 0', color: '#79502A', fontSize: 12 }}>
+              Make everything smaller or larger.
+            </p>
+          </div>
+        </div>
+        <div className="settings-appearance-options" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 12 }}>
+          {[
+            ['small', 'Small'],
+            ['medium', 'Medium'],
+            ['large', 'Large']
+          ].map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={appearanceSize === value}
+              onClick={() => onAppearanceSizeChange(value)}
+              style={{
+                minHeight: 44,
+                padding: '9px 8px',
+                border: `1px solid ${appearanceSize === value ? '#8FA06C' : '#E9D6B7'}`,
+                borderRadius: 9,
+                background: appearanceSize === value ? '#8FA06C' : '#FFFFFF',
+                color: appearanceSize === value ? '#1F291A' : '#79502A',
+                fontSize: 12,
+                fontWeight: 'bold',
+                cursor: 'pointer'
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+          <section className="card-transparency-panel" aria-labelledby="card-transparency-heading" style={{ padding: 14, borderRadius: 14, marginBottom: 12 }}>
+            <h2 id="card-transparency-heading" style={{ margin: '0 0 12px', fontSize: 17 }}>Card Transparency</h2>
+            <TransparencySlider
+              id="home-card-transparency"
+              label="Translucent Home Cards"
+              value={cardTransparency.home}
+              fallback={settings.themeId === 'plain-jane' ? 0 : settings.themeId === 'sweater-weather' ? 20 : settings.themeId === 'witching-hour' ? 30 : settings.themeId === 'cherry-cola' ? 45 : 35}
+              onCommit={home => onCardTransparencyChange({ home })}
+            />
+            <TransparencySlider
+              id="other-card-transparency"
+              label="Remaining Cards"
+              value={cardTransparency.other}
+              fallback={0}
+              onCommit={other => onCardTransparencyChange({ other })}
+            />
+            <button
+              type="button"
+              className="appearance-reset-transparency"
+              onClick={() => onCardTransparencyChange({ home: null, other: null })}
+              style={{ width: '100%', minHeight: 40, marginTop: 10 }}
+            >
+              Reset to Theme Defaults
+            </button>
+          </section>
+        </>
+      )}
 
       {!manualMode && (
       <section className="theme-picker-page" style={{ background: '#FFFFFF', padding: 14, borderRadius: 16, marginBottom: 12 }}>
