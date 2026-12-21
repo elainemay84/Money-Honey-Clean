@@ -9137,3 +9137,37 @@ main:has(.home-projected-card) > section:is(.home-daily-spending-card, .home-bud
   outline: 2px solid var(--theme-text) !important;
   outline-offset: 3px;
 }
+
+/* Global — Transaction transparency slider fix */
+
+#root#root .app-shell.theme-customized[data-other-transparency]
+.account-transactions {
+  background: color-mix(
+    in srgb,
+    var(--appearance-card-color, var(--theme-card))
+    var(--appearance-other-opacity),
+    transparent
+  ) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Remove solid transaction row backgrounds */
+
+#root#root .app-shell.theme-customized[data-other-transparency]
+.account-transactions .account-transaction-row {
+  background: transparent !important;
+}
+
+/* Retain subtle shading for cleared transactions */
+
+#root#root .app-shell.theme-customized[data-other-transparency]
+.account-transactions .account-transaction-row-cleared {
+  background: color-mix(
+    in srgb,
+    var(--theme-income-text, var(--theme-accent))
+    calc(var(--appearance-other-opacity) * 0.12),
+    transparent
+  ) !important;
+}
