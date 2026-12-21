@@ -264,7 +264,7 @@ export const THEME_STYLES = {
     border: '#C19A65',
     cardBorder: '#B5A48D',
     dividerColor: '#70859B',
-    clearedTransactionBackground: '#2C455D',
+    clearedTransactionBackground: '#3C5B76',
     unclearedTransactionBackground: '#233A52',
     transactionIncomeText: '#C4E3B6',
     transactionExpenseText: '#FFB4AB',
