@@ -1652,12 +1652,13 @@ export default function Bills({ statementExtractor, indexedSession = null } = {}
                 && editingOccurrence.status !== 'archived' && (
                 <button
                   type="button"
+                  className="theme-secondary-action"
                   onClick={() => handleSkipOccurrence(editingOccurrence)}
                   style={{
                     ...field,
-                    border: '1px solid #D9C29F',
-                    background: '#FFF8ED',
-                    color: '#79502A',
+                    border: '1px solid var(--theme-card-border, #D9C29F)',
+                    background: 'var(--theme-card, #FFF8ED)',
+                    color: 'var(--theme-text, #79502A)',
                     fontWeight: 'bold',
                     cursor: 'pointer'
                   }}

@@ -20,10 +20,10 @@ const card = {
 const arrowButton = {
   width: 38,
   height: 38,
-  border: '1px solid #E9D6B7',
+  border: '1px solid var(--theme-card-border, #E9D6B7)',
   borderRadius: 10,
-  background: '#FFFFFF',
-  color: '#79502A',
+  background: 'var(--theme-card, #FFFFFF)',
+  color: 'var(--theme-text, #79502A)',
   fontSize: 18,
   cursor: 'pointer'
 }

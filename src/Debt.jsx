@@ -1072,9 +1072,9 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
         onClick={() => setSelectedDebtId(debt.id)}
         style={{
           display: 'block', width: '100%', minWidth: 0, margin: 0, padding: '8px 10px 7px',
-          border: '1px solid #E9D6B7', borderRadius: 13,
-          background: debt.archived ? '#F7F1E9' : '#FFFFFF',
-          color: '#493320', textAlign: 'left', cursor: 'pointer', boxShadow: '0 1px 5px #7655220C'
+          border: paidOff ? '1px solid var(--theme-card-border, #E9D6B7)' : '1px solid #E9D6B7', borderRadius: 13,
+          background: paidOff ? 'var(--theme-card-surface, var(--theme-card, #FFFFFF))' : debt.archived ? '#F7F1E9' : '#FFFFFF',
+          color: paidOff ? 'var(--theme-text, #493320)' : '#493320', textAlign: 'left', cursor: 'pointer', boxShadow: '0 1px 5px #7655220C'
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', minWidth: 0 }}>
@@ -1082,7 +1082,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
             <strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13, lineHeight: 1.25 }}>
               {debt.name}{debt.archived ? ' · Archived' : ''}
             </strong>
-            <span style={{ display: 'block', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#9B7955', fontSize: 10, lineHeight: 1.3 }}>
+            <span style={{ display: 'block', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: paidOff ? 'var(--theme-text, #9B7955)' : '#9B7955', fontSize: 10, lineHeight: 1.3 }}>
               {debt.type}{!paidOff && dueLabel ? ` · ${dueLabel}` : ''}
               {debt.accountLast4 ? ` · ••${debt.accountLast4}` : ''}
               {getDebtAssignee(debt) ? ` · ${getDebtAssignee(debt)}` : ''}
@@ -1095,11 +1095,11 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
             )}
           </span>
           <span style={{ flexShrink: 0, textAlign: 'right' }}>
-            <span style={{ display: 'block', color: '#9B7955', fontSize: 9, lineHeight: 1.15 }}>Balance owing</span>
-            <strong style={{ color: '#79502A', fontSize: 14, lineHeight: 1.25, fontVariantNumeric: 'tabular-nums' }}>{money(debt.currentBalance)}</strong>
+            <span style={{ display: 'block', color: paidOff ? 'var(--theme-text, #9B7955)' : '#9B7955', fontSize: 9, lineHeight: 1.15 }}>Balance owing</span>
+            <strong style={{ color: paidOff ? 'var(--theme-text, #79502A)' : '#79502A', fontSize: 14, lineHeight: 1.25, fontVariantNumeric: 'tabular-nums' }}>{money(debt.currentBalance)}</strong>
           </span>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 6, color: '#79502A', fontSize: 10, lineHeight: 1.2 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 6, color: paidOff ? 'var(--theme-text, #79502A)' : '#79502A', fontSize: 10, lineHeight: 1.2 }}>
           <span>{debt.paymentSchedule?.kind === 'pay-in-4'
             ? `Next payment ${scheduleStatus.nextPaymentAmount == null ? '—' : money(scheduleStatus.nextPaymentAmount)}`
             : `Min. payment ${debt.minimumPayment == null ? '—' : money(debt.minimumPayment)}`}</span>
