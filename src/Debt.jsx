@@ -1058,6 +1058,13 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
     cursor: 'pointer'
   }
 
+  const themedSecondaryControl = {
+    ...control,
+    border: '1px solid var(--theme-card-border, #E9D6B7)',
+    background: 'var(--theme-card, #FFFFFF)',
+    color: 'var(--theme-text, #79502A)'
+  }
+
   function renderDebtCard(debt) {
     const scheduleStatus = scheduleStatusByDebt.get(debt.id)
     const paidOff = isDebtPaidOff(debt, linkedTransactions, bills)
@@ -1569,7 +1576,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
               {addMode === 'plan-scan' ? 'Scan Payment Plan' : 'Scan Statement'}
             </h2>
             <StatementAutofill
-              initialOpen currentValues={{}} fieldStyle={inputStyle} buttonStyle={control} extract={statementExtractor}
+              initialOpen currentValues={{}} fieldStyle={inputStyle} buttonStyle={themedSecondaryControl} extract={statementExtractor}
               mode={addMode === 'plan-scan' ? 'payment plan' : 'debt'}
               onManual={addMode === 'plan-scan' ? openNewPaymentPlan : openNewDebt} onClose={() => { setAddMode(null); addMenuRef.current?.querySelector('button')?.focus() }}
               onExtract={result => {
@@ -1660,7 +1667,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
               {(editingDebt || (!isNewPaymentPlan && isPlanForm)) && <StatementAutofill
                 currentValues={formValues}
                 fieldStyle={inputStyle}
-                buttonStyle={control}
+                buttonStyle={themedSecondaryControl}
                 extract={statementExtractor}
                 mode={isPlanForm ? 'payment plan' : 'debt'}
                 onApply={(values, result) => {
@@ -1709,7 +1716,7 @@ export default function Debt({ statementExtractor, initialSelectedDebtId = null,
                 <p style={{ margin: 0, fontSize: 11 }}>{planBalanceOverridden
                   ? 'Your entered or saved balance is kept, even if it differs from the installments.'
                   : 'Calculated from unpaid installments when the schedule is complete. You can enter a verified balance instead.'}</p>
-                {planBalanceOverridden && calculatedPlanBalance != null && <button type="button" style={control}
+                {planBalanceOverridden && calculatedPlanBalance != null && <button type="button" className="theme-secondary-action" style={themedSecondaryControl}
                   onClick={() => setPlanBalanceOverridden(false)}>Use unpaid installment balance ({money(calculatedPlanBalance)})</button>}
               </>}
               {!isPlanForm && <>
